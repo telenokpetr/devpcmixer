@@ -1,8 +1,10 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using DeckPanel.Agent.Audio;
 using DeckPanel.Agent.Metrics;
 using DeckPanel.Agent.Server;
 using DeckPanel.Agent.Tray;
+using DeckPanel.Core.Audio;
 using DeckPanel.Core.Config;
 using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Pairing;
@@ -78,10 +80,13 @@ internal static class Program
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(pairing);
         builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
+        builder.Services.AddSingleton(_ => new MixerService(
+            config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend()));
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();
 
         var app = builder.Build();
+        app.Services.GetRequiredService<MixerService>().Start();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.MapAgentEndpoints();
 

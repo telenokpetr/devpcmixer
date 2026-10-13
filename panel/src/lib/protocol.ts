@@ -25,8 +25,26 @@ export interface MetricsInfoMsg { type: 'metrics_info'; hardware: HardwareInfo; 
 /** v: значение метрики по id; null или отсутствие ключа означает, что датчик недоступен. */
 export interface MetricsMsg { type: 'metrics'; t: number; v: Record<string, number | null>; cores: number[] }
 
+export type MixName = 'creator' | 'audience'
+
+export interface ChannelState {
+  id: string; creator: number; audience: number
+  creatorMuted: boolean; audienceMuted: boolean
+  /** false: у канала нет источника (нет микрофона, нет линейного входа) */
+  available: boolean
+  /** true: канал управляет громкостью приложений; пока false, приложения сохраняют свою громкость */
+  engaged: boolean
+}
+export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean }
+export interface MixerMsg {
+  type: 'mixer'; activeMix: MixName; link: boolean; muteAll: boolean
+  device?: string; channels: ChannelState[]; apps: AppState[]
+}
+/** levels: уровень сигнала по каналам, целое 0..100 по шкале от -60 до 0 дБ */
+export interface VuMsg { type: 'vu'; t: number; levels: Record<string, number> }
+
 export type ServerMsg =
-  | WelcomeMsg | PairedMsg | PongMsg | SnapshotMsg | StateMsg | ErrorMsg | MetricsInfoMsg | MetricsMsg
+  | WelcomeMsg | PairedMsg | PongMsg | SnapshotMsg | StateMsg | ErrorMsg | MetricsInfoMsg | MetricsMsg | MixerMsg | VuMsg
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
@@ -37,3 +55,9 @@ export type ClientMsg =
   | { type: 'set_profile'; profileId: string }
   | { type: 'subscribe'; streams: string[] }
   | { type: 'unsubscribe'; streams: string[] }
+  | { type: 'set_volume'; channel: string; mix: MixName; value: number }
+  | { type: 'set_mute'; channel: string; mix: MixName; muted: boolean }
+  | { type: 'set_mix'; mix: MixName }
+  | { type: 'set_link'; link: boolean }
+  | { type: 'set_mute_all'; muted: boolean }
+  | { type: 'assign_app'; process: string; channel: string }

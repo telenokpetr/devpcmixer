@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DeckPanel.Core.Audio;
 using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Models;
 
@@ -20,6 +21,12 @@ public static class MessageTypes
     public const string SetProfile = "set_profile";
     public const string Subscribe = "subscribe";
     public const string Unsubscribe = "unsubscribe";
+    public const string SetVolume = "set_volume";
+    public const string SetMute = "set_mute";
+    public const string SetMix = "set_mix";
+    public const string SetLink = "set_link";
+    public const string SetMuteAll = "set_mute_all";
+    public const string AssignApp = "assign_app";
 
     // агент → панель
     public const string Welcome = "welcome";
@@ -29,6 +36,8 @@ public static class MessageTypes
     public const string State = "state";
     public const string MetricsInfo = "metrics_info";
     public const string Metrics = "metrics";
+    public const string Mixer = "mixer";
+    public const string Vu = "vu";
     public const string Error = "error";
 }
 
@@ -86,6 +95,7 @@ public sealed record ErrorMessage(string Code, string Message, string? ReplyTo =
 public static class Streams
 {
     public const string Metrics = "metrics";
+    public const string Vu = "vu";
 }
 
 /// <summary>Сведения об оборудовании и каталог метрик. Шлётся при подписке на поток metrics.</summary>
@@ -98,4 +108,24 @@ public sealed record MetricsInfoMessage(HardwareInfo Hardware, IReadOnlyList<Met
 public sealed record MetricsMessage(long T, IReadOnlyDictionary<string, double?> V, IReadOnlyList<double> Cores)
 {
     public string Type => MessageTypes.Metrics;
+}
+
+/// <summary>Состояние микшера. Рассылается всем авторизованным панелям при каждом изменении.</summary>
+public sealed record MixerMessage(
+    string ActiveMix,
+    bool Link,
+    bool MuteAll,
+    string? Device,
+    IReadOnlyList<ChannelState> Channels,
+    IReadOnlyList<AppState> Apps)
+{
+    public string Type => MessageTypes.Mixer;
+
+    public static MixerMessage From(MixerState s) => new(s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps);
+}
+
+/// <summary>Уровни сигнала по каналам, 0..100. Шлётся 25 раз в секунду подписанным на поток vu.</summary>
+public sealed record VuMessage(long T, IReadOnlyDictionary<string, int> Levels)
+{
+    public string Type => MessageTypes.Vu;
 }

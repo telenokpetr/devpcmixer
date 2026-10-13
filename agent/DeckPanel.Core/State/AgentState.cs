@@ -17,6 +17,9 @@ public sealed class AgentState
     public string Version { get; }
     public string ConfigPath => _store.Path;
 
+    /// <summary>Общий замок конфига. Другие сервисы (микшер) меняют свои разделы конфига под ним, чтобы сохранение не гонялось с записью.</summary>
+    public object SyncRoot => _lock;
+
     public event Action<StateMessage>? Changed;
 
     public AgentState(ConfigStore store, AgentConfig config, string version)

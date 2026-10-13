@@ -1,0 +1,40 @@
+namespace DeckPanel.Core.Audio;
+
+/// <summary>Одна аудиосессия Windows (одно приложение может иметь несколько, например браузер).</summary>
+public sealed record AudioSession(
+    string Id,
+    int ProcessId,
+    string Process,
+    string Name,
+    bool IsSystem,
+    bool Active,
+    float Volume,
+    bool Muted);
+
+/// <summary>Состояние микрофона по умолчанию.</summary>
+public sealed record MicState(float Volume, bool Muted);
+
+/// <summary>
+/// Доступ к звуковой подсистеме. Все вызовы идут из одного потока микшера, поэтому реализации
+/// не обязаны быть потокобезопасными, но обязаны жить в том же COM-апартаменте, где созданы.
+/// </summary>
+public interface IAudioBackend : IDisposable
+{
+    /// <summary>Имя устройства вывода по умолчанию или null, если звука нет.</summary>
+    string? DeviceName { get; }
+
+    /// <summary>Перечитать сессии устройства вывода по умолчанию. Дорогая операция, вызывается раз в секунду.</summary>
+    IReadOnlyList<AudioSession> GetSessions();
+
+    void SetSession(string sessionId, float? volume, bool? muted);
+
+    /// <summary>Пиковый уровень сессии, 0..1 (линейная амплитуда). Дешёвый вызов, годится для 25 Гц.</summary>
+    float GetPeak(string sessionId);
+
+    /// <summary>Микрофон по умолчанию или null, если его нет.</summary>
+    MicState? GetMic();
+
+    void SetMic(float? volume, bool? muted);
+
+    float GetMicPeak();
+}

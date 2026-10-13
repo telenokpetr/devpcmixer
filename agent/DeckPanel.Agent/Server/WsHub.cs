@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using DeckPanel.Core.Audio;
 using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.Protocol;
@@ -16,17 +17,21 @@ public sealed class WsHub
     private readonly AgentState _state;
     private readonly PairingService _pairing;
     private readonly MetricsService _metrics;
+    private readonly MixerService _mixer;
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
 
-    public WsHub(AgentState state, PairingService pairing, MetricsService metrics, ILogger<WsHub> log)
+    public WsHub(AgentState state, PairingService pairing, MetricsService metrics, MixerService mixer, ILogger<WsHub> log)
     {
         _state = state;
         _pairing = pairing;
         _metrics = metrics;
+        _mixer = mixer;
         _log = log;
         _state.Changed += s => _ = BroadcastAsync(s);
         _metrics.Sampled += OnMetricsSampled;
+        _mixer.StateChanged += st => _ = BroadcastAsync(MixerMessage.From(st));
+        _mixer.VuSampled += v => _ = BroadcastToStreamAsync(Streams.Vu, new VuMessage(v.Timestamp, v.Levels));
     }
 
     private void OnMetricsSampled(MetricsSample sample) =>
@@ -57,6 +62,7 @@ public sealed class WsHub
         {
             _sessions.TryRemove(session.Id, out _);
             if (session.RemoveStream(Streams.Metrics)) _metrics.Unsubscribe();
+            if (session.RemoveStream(Streams.Vu)) _mixer.UnsubscribeVu();
             _log.LogInformation("Панель отключилась: {Remote} ({Id})", remote, session.Id);
             if (socket.State == WebSocketState.Open)
             {
@@ -107,7 +113,57 @@ public sealed class WsHub
             {
                 case MessageTypes.GetSnapshot:
                     await s.SendAsync(_state.Snapshot(), ct);
+                    await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
                     break;
+
+                case MessageTypes.SetVolume:
+                {
+                    if (!TryChannelAndMix(root, out var channel, out var mix) || !root.TryGetProperty("value", out var v) || !v.TryGetDouble(out var value))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны поля channel, mix и value (число 0..100)", id), ct);
+                    else
+                        _mixer.SetVolume(channel, mix, value);
+                    break;
+                }
+
+                case MessageTypes.SetMute:
+                {
+                    if (!TryChannelAndMix(root, out var channel, out var mix) || !root.TryGetProperty("muted", out var m) || m.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны поля channel, mix и muted (true или false)", id), ct);
+                    else
+                        _mixer.SetMute(channel, mix, m.GetBoolean());
+                    break;
+                }
+
+                case MessageTypes.SetMix:
+                {
+                    var mix = root.TryGetProperty("mix", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                    if (!MixNames.IsValid(mix)) await s.SendAsync(new ErrorMessage("bad_request", "mix должен быть creator или audience", id), ct);
+                    else _mixer.SetMix(mix!);
+                    break;
+                }
+
+                case MessageTypes.SetLink:
+                case MessageTypes.SetMuteAll:
+                {
+                    var key = type == MessageTypes.SetLink ? "link" : "muted";
+                    if (!root.TryGetProperty(key, out var b) || b.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    {
+                        await s.SendAsync(new ErrorMessage("bad_request", $"Нужно поле {key} (true или false)", id), ct);
+                        break;
+                    }
+                    if (type == MessageTypes.SetLink) _mixer.SetLink(b.GetBoolean());
+                    else _mixer.SetMuteAll(b.GetBoolean());
+                    break;
+                }
+
+                case MessageTypes.AssignApp:
+                {
+                    var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                    var channel = root.TryGetProperty("channel", out var ch) && ch.ValueKind == JsonValueKind.String ? ch.GetString() : null;
+                    if (process is null || channel is null || !_mixer.AssignApp(process, channel))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны process и channel (известный канал, кроме микрофона)", id), ct);
+                    break;
+                }
 
                 case MessageTypes.SetPage:
                 {
@@ -147,25 +203,40 @@ public sealed class WsHub
 
         foreach (var el in arr.EnumerateArray())
         {
-            var name = el.GetString();
-            if (name != Streams.Metrics)
+            var name = el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+            switch (name)
             {
-                await s.SendAsync(new ErrorMessage("unknown_stream", $"Неизвестный поток: {name}", id), ct);
-                continue;
-            }
+                case Streams.Metrics when subscribe:
+                    if (!s.AddStream(Streams.Metrics)) break; // уже подписан
+                    _metrics.Subscribe();
+                    // Первый замер может занять секунды. Не блокируем цикл приёма: ping и другие команды должны отвечать сразу.
+                    _ = SendMetricsInfoAsync(s, ct);
+                    break;
 
-            if (subscribe)
-            {
-                if (!s.AddStream(Streams.Metrics)) continue; // уже подписан
-                _metrics.Subscribe();
-                // Первый замер может занять секунды. Не блокируем цикл приёма: ping и другие команды должны отвечать сразу.
-                _ = SendMetricsInfoAsync(s, ct);
-            }
-            else if (s.RemoveStream(Streams.Metrics))
-            {
-                _metrics.Unsubscribe();
+                case Streams.Metrics:
+                    if (s.RemoveStream(Streams.Metrics)) _metrics.Unsubscribe();
+                    break;
+
+                case Streams.Vu when subscribe:
+                    if (s.AddStream(Streams.Vu)) _mixer.SubscribeVu();
+                    break;
+
+                case Streams.Vu:
+                    if (s.RemoveStream(Streams.Vu)) _mixer.UnsubscribeVu();
+                    break;
+
+                default:
+                    await s.SendAsync(new ErrorMessage("unknown_stream", $"Неизвестный поток: {name}", id), ct);
+                    break;
             }
         }
+    }
+
+    private static bool TryChannelAndMix(JsonElement root, out string channel, out string mix)
+    {
+        channel = root.TryGetProperty("channel", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : "";
+        mix = root.TryGetProperty("mix", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? "" : "";
+        return channel.Length > 0 && MixNames.IsValid(mix);
     }
 
     private async Task SendMetricsInfoAsync(WsSession s, CancellationToken ct)
@@ -206,7 +277,10 @@ public sealed class WsHub
         var agent = new AgentInfo(_state.Config.AgentName, _state.Version, _state.Config.Port);
         await s.SendAsync(new WelcomeMessage(agent, s.Authenticated, s.DeviceId), ct);
         if (s.Authenticated)
+        {
             await s.SendAsync(_state.Snapshot(), ct);
+            await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
+        }
     }
 
     private async Task HandlePairAsync(WsSession s, JsonElement root, string? id, CancellationToken ct)
@@ -228,6 +302,7 @@ public sealed class WsHub
         _log.LogInformation("Сопряжена панель «{Name}» с {Remote}", result.Device.Name, s.Remote);
         await s.SendAsync(new PairedMessage(result.Token!, result.Device.Id), ct);
         await s.SendAsync(_state.Snapshot(), ct);
+        await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
     }
 
     public async Task BroadcastAsync<T>(T message)

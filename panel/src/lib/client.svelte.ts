@@ -1,6 +1,11 @@
-import type { ClientMsg, HardwareInfo, MetricDef, Page, Profile, ServerMsg, SnapshotMsg } from './protocol'
+import type { ChannelState, ClientMsg, HardwareInfo, MetricDef, MixName, MixerMsg, Page, Profile, ServerMsg, SnapshotMsg } from './protocol'
 
 export const HISTORY_LENGTH = 60
+
+/** Как быстро падает индикатор уровня после пика, в пунктах шкалы на одно сообщение (25 в секунду). */
+const VU_DECAY = 5
+/** Интервал отправки громкости при движении фейдера. */
+const VOLUME_SEND_MS = 40
 
 export type Status = 'idle' | 'connecting' | 'pairing' | 'online' | 'offline'
 
@@ -43,6 +48,14 @@ export class PanelClient {
   cores = $state.raw<number[]>([])
   history = $state.raw<Record<string, number[]>>({})
   metricsAt = $state(0)
+
+  // Микшер. mixer то, что видит пользователь (с оптимистичными правками), serverMixer последнее состояние от агента.
+  mixer = $state.raw<MixerMsg | null>(null)
+  vu = $state.raw<Record<string, number>>({})
+  private serverMixer: MixerMsg | null = null
+  private dragging = new Set<string>()
+  private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
+  private vuWatchers = 0
 
   activeProfile = $derived.by<Profile | null>(() =>
     this.snapshot?.profiles.find(p => p.id === this.snapshot!.activeProfileId) ?? null)
@@ -106,6 +119,104 @@ export class PanelClient {
     }
   }
 
+  /** Начинает получать уровни сигнала (25 раз в секунду). Возвращает функцию отписки. */
+  watchVu(): () => void {
+    if (this.vuWatchers++ === 0) this.send({ type: 'subscribe', streams: ['vu'] })
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      if (--this.vuWatchers === 0) {
+        this.send({ type: 'unsubscribe', streams: ['vu'] })
+        this.vu = {}
+      }
+    }
+  }
+
+  channelState(id: string): ChannelState | undefined {
+    return this.mixer?.channels.find(c => c.id === id)
+  }
+
+  /** Фейдер начали тянуть: пока тянем, эхо от агента не должно дёргать ползунок. */
+  beginDrag(channel: string) { this.dragging.add(channel) }
+
+  endDrag(channel: string) {
+    this.dragging.delete(channel)
+    this.flushVolume(channel)
+    if (this.serverMixer) this.mixer = this.merge(this.serverMixer)
+  }
+
+  /** Громкость канала. Интерфейс обновляется сразу, на агент уходит не чаще раза в VOLUME_SEND_MS. */
+  setVolume(channel: string, mix: MixName, value: number) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    this.patchChannel(channel, mix === 'creator' ? { creator: v } : { audience: v })
+
+    const key = `${channel}:${mix}`
+    const slot = this.volumeTimers.get(key)
+    if (slot) { slot.pending = v; return }
+
+    this.send({ type: 'set_volume', channel, mix, value: v })
+    const entry = { pending: null as number | null, timer: 0 }
+    const tick = () => {
+      if (entry.pending === null) { this.volumeTimers.delete(key); return }
+      const next = entry.pending
+      entry.pending = null
+      this.send({ type: 'set_volume', channel, mix, value: next })
+      entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    }
+    entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    this.volumeTimers.set(key, entry)
+  }
+
+  private flushVolume(channel: string) {
+    for (const [key, slot] of [...this.volumeTimers]) {
+      if (!key.startsWith(channel + ':')) continue
+      clearTimeout(slot.timer)
+      this.volumeTimers.delete(key)
+      if (slot.pending !== null) {
+        const mix = key.split(':')[1] as MixName
+        this.send({ type: 'set_volume', channel, mix, value: slot.pending })
+      }
+    }
+  }
+
+  setMute(channel: string, mix: MixName, muted: boolean) {
+    this.patchChannel(channel, mix === 'creator' ? { creatorMuted: muted } : { audienceMuted: muted })
+    this.send({ type: 'set_mute', channel, mix, muted })
+  }
+
+  setMix(mix: MixName) {
+    if (this.mixer) this.mixer = { ...this.mixer, activeMix: mix }
+    this.send({ type: 'set_mix', mix })
+  }
+
+  setLink(link: boolean) {
+    if (this.mixer) this.mixer = { ...this.mixer, link }
+    this.send({ type: 'set_link', link })
+  }
+
+  setMuteAll(muted: boolean) {
+    if (this.mixer) this.mixer = { ...this.mixer, muteAll: muted }
+    this.send({ type: 'set_mute_all', muted })
+  }
+
+  assignApp(process: string, channel: string) {
+    if (this.mixer) this.mixer = { ...this.mixer, apps: this.mixer.apps.map(a => a.process === process ? { ...a, channel } : a) }
+    this.send({ type: 'assign_app', process, channel })
+  }
+
+  private patchChannel(channel: string, patch: Partial<ChannelState>) {
+    if (!this.mixer) return
+    this.mixer = { ...this.mixer, channels: this.mixer.channels.map(c => c.id === channel ? { ...c, ...patch } : c) }
+  }
+
+  /** Состояние агента с сохранением локальных значений тех каналов, фейдер которых сейчас тянут. */
+  private merge(server: MixerMsg): MixerMsg {
+    if (this.dragging.size === 0 || !this.mixer) return server
+    const local = new Map(this.mixer.channels.map(c => [c.id, c]))
+    return { ...server, channels: server.channels.map(c => (this.dragging.has(c.id) ? local.get(c.id) ?? c : c)) }
+  }
+
   setPage(pageId: string) { this.send({ type: 'set_page', pageId }) }
   setProfile(profileId: string) { this.send({ type: 'set_profile', profileId }) }
 
@@ -131,6 +242,19 @@ export class PanelClient {
         this.startPing()
         this.resubscribe()
         break
+      case 'mixer':
+        this.serverMixer = msg
+        this.mixer = this.merge(msg)
+        break
+      case 'vu': {
+        // мгновенная атака и плавное падение, как у настоящего индикатора
+        const next: Record<string, number> = {}
+        for (const [id, level] of Object.entries(msg.levels)) {
+          next[id] = Math.max(level, (this.vu[id] ?? 0) - VU_DECAY)
+        }
+        this.vu = next
+        break
+      }
       case 'metrics_info':
         this.hardware = msg.hardware
         this.catalog = msg.catalog
@@ -172,6 +296,7 @@ export class PanelClient {
   /** После переподключения подписки на сервере нет, восстанавливаем её. */
   private resubscribe() {
     if (this.metricsWatchers > 0) this.send({ type: 'subscribe', streams: ['metrics'] })
+    if (this.vuWatchers > 0) this.send({ type: 'subscribe', streams: ['vu'] })
   }
 
   private token(): string | null {

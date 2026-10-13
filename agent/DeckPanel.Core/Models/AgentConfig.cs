@@ -10,6 +10,49 @@ public sealed class AgentConfig
     public string ActiveProfileId { get; set; } = "";
     public List<Profile> Profiles { get; set; } = new();
     public List<PairedDevice> PairedDevices { get; set; } = new();
+    public MixerConfig Mixer { get; set; } = new();
+}
+
+/// <summary>Настройки микшера: активный микс, режимы, уровни каналов и привязка приложений к каналам.</summary>
+public sealed class MixerConfig
+{
+    public string ActiveMix { get; set; } = "creator";
+    public bool Link { get; set; }
+    public bool MuteAll { get; set; }
+
+    /// <summary>Канал для приложений без правила. Приложения, которых нет в Rules, попадают сюда.</summary>
+    public string FallbackChannel { get; set; } = Models.Channels.Game;
+
+    public Dictionary<string, ChannelLevel> Channels { get; set; } = new();
+
+    /// <summary>Имя процесса в нижнем регистре без .exe → идентификатор канала.</summary>
+    public Dictionary<string, string> Rules { get; set; } = DefaultRules();
+
+    public static Dictionary<string, string> DefaultRules()
+    {
+        var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in new[] { "discord", "discordptb", "discordcanary", "telegram", "teams", "ms-teams", "zoom", "skype", "slack", "viber", "whatsapp", "teamspeak", "mumble" })
+            rules[p] = Models.Channels.Chat;
+        foreach (var p in new[] { "spotify", "vlc", "foobar2000", "musicbee", "itunes", "aimp", "yandexmusic", "wmplayer", "winamp", "tidal", "applemusic", "deezer", "amazon music" })
+            rules[p] = Models.Channels.Music;
+        rules["systemsounds"] = Models.Channels.System;
+        return rules;
+    }
+}
+
+/// <summary>Уровни одного канала. Audience хранится, но на реальный звук пока не влияет.</summary>
+public sealed class ChannelLevel
+{
+    public double Creator { get; set; } = 100;
+    public double Audience { get; set; } = 100;
+    public bool CreatorMuted { get; set; }
+    public bool AudienceMuted { get; set; }
+
+    /// <summary>
+    /// Пока false, канал не трогает громкость приложений: показывает их текущую громкость, как есть в Windows.
+    /// Становится true, когда пользователь первый раз двигает фейдер или mute. Это защищает от скачка громкости при старте.
+    /// </summary>
+    public bool Engaged { get; set; }
 }
 
 /// <summary>Профиль: набор страниц и назначений (до 12 штук, как в Stream Control).</summary>
