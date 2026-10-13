@@ -22,8 +22,15 @@ public sealed partial class LhmMetricsSource : IMetricsSource
     private bool _sampled;
     private readonly string? _openError;
 
+    // Нагрузка называется "CPU Core #1", а частота "Core #1" и "Core #1 (Effective)": префикс зависит от типа датчика.
     [GeneratedRegex(@"^CPU Core #(\d+)$")]
     private static partial Regex CoreName();
+
+    [GeneratedRegex(@"^(?:CPU )?Core #\d+$")]
+    private static partial Regex CoreClockName();
+
+    [GeneratedRegex(@"^(?:CPU )?Core #\d+ \(Effective\)$")]
+    private static partial Regex CoreEffectiveClockName();
 
     private static readonly string[] CpuTempPriority =
         { "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core Max", "Core Average", "CPU Total" };
@@ -118,14 +125,24 @@ public sealed partial class LhmMetricsSource : IMetricsSource
                 v[MetricCatalog.CpuPower] = PositiveOrNull(PackagePower(sensors));
 
                 var clocks = new List<double>();
+                var effective = new List<double>();
                 foreach (var s in sensors)
                 {
-                    var m = CoreName().Match(s.Name);
-                    if (!m.Success || s.Value is not { } val || float.IsNaN(val)) continue;
-                    if (s.SensorType == SensorType.Load) coreLoads[int.Parse(m.Groups[1].Value)] = Math.Round(val, 1);
-                    else if (s.SensorType == SensorType.Clock) clocks.Add(val);
+                    if (s.Value is not { } val || float.IsNaN(val)) continue;
+                    if (s.SensorType == SensorType.Load)
+                    {
+                        var m = CoreName().Match(s.Name);
+                        if (m.Success) coreLoads[int.Parse(m.Groups[1].Value)] = Math.Round(val, 1);
+                    }
+                    else if (s.SensorType == SensorType.Clock && val > 0)
+                    {
+                        if (CoreClockName().IsMatch(s.Name)) clocks.Add(val);
+                        else if (CoreEffectiveClockName().IsMatch(s.Name)) effective.Add(val);
+                    }
                 }
-                v[MetricCatalog.CpuClock] = clocks.Count > 0 ? Math.Round(clocks.Average()) : null;
+                // Обычная частота ядер важнее эффективной (та учитывает простой ядер и почти всегда ниже).
+                var clockSource = clocks.Count > 0 ? clocks : effective;
+                v[MetricCatalog.CpuClock] = clockSource.Count > 0 ? Math.Round(clockSource.Average()) : null;
                 _cpuTempSeen |= v[MetricCatalog.CpuTemp] is not null;
             }
 
