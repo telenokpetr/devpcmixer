@@ -18,7 +18,15 @@ export interface SnapshotMsg {
 export interface StateMsg { type: 'state'; activeProfileId: string; activePageId: string }
 export interface ErrorMsg { type: 'error'; code: string; message: string; replyTo?: string }
 
-export type ServerMsg = WelcomeMsg | PairedMsg | PongMsg | SnapshotMsg | StateMsg | ErrorMsg
+export interface DriveInfo { letter: string; label: string; totalGb: number }
+export interface HardwareInfo { cpuName?: string; cpuCores: number; gpuName?: string; ramTotalGb: number; drives: DriveInfo[] }
+export interface MetricDef { id: string; label: string; unit: string; group: string; max?: number }
+export interface MetricsInfoMsg { type: 'metrics_info'; hardware: HardwareInfo; catalog: MetricDef[]; warnings: string[] }
+/** v: значение метрики по id; null или отсутствие ключа означает, что датчик недоступен. */
+export interface MetricsMsg { type: 'metrics'; t: number; v: Record<string, number | null>; cores: number[] }
+
+export type ServerMsg =
+  | WelcomeMsg | PairedMsg | PongMsg | SnapshotMsg | StateMsg | ErrorMsg | MetricsInfoMsg | MetricsMsg
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
@@ -27,3 +35,5 @@ export type ClientMsg =
   | { type: 'get_snapshot' }
   | { type: 'set_page'; pageId: string }
   | { type: 'set_profile'; profileId: string }
+  | { type: 'subscribe'; streams: string[] }
+  | { type: 'unsubscribe'; streams: string[] }

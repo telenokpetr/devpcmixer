@@ -53,8 +53,28 @@ jobs:
         with:
           name: test-results
           path: agent/**/TestResults/*.trx
-      - name: Publish agent (self-contained, win-x64)
+      - name: Publish agent (framework-dependent, win-x64)
         run: dotnet publish DeckPanel.Agent -c Release -r win-x64 --self-contained false -o ../publish
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Smoke tests against the published agent
+        shell: pwsh
+        working-directory: .
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'deckpanel-config.json'
+          $agent = Start-Process -FilePath (Resolve-Path publish/DeckPanel.Agent.exe) `
+            -ArgumentList '--no-tray','--exit-after','240','--config',$cfg -PassThru
+          $up = $false
+          foreach ($i in 1..40) {
+            try { Invoke-RestMethod http://localhost:4780/api/info -TimeoutSec 2 | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $up) { throw 'agent did not start within 40 seconds' }
+          node tests/smoke/protocol.mjs ws://localhost:4780/ws
+          if ($LASTEXITCODE -ne 0) { throw 'protocol smoke test failed' }
+          node tests/smoke/metrics.mjs ws://localhost:4780/ws --print
+          if ($LASTEXITCODE -ne 0) { throw 'metrics smoke test failed' }
+          Stop-Process -Id $agent.Id -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
           name: DeckPanel.Agent-win-x64

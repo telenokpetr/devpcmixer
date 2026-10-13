@@ -1,8 +1,10 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using DeckPanel.Agent.Metrics;
 using DeckPanel.Agent.Server;
 using DeckPanel.Agent.Tray;
 using DeckPanel.Core.Config;
+using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.State;
 
@@ -32,8 +34,21 @@ internal static class Program
     private static int Main(string[] args)
     {
         var opts = CliOptions.Parse(args);
+
+        // --elevate: перезапуститься от администратора. Если UAC отклонён, работаем как есть.
+        if (opts.Elevate && !Elevation.IsAdministrator() && Elevation.TryRestartElevated(args, waitForThisProcess: false))
+            return 0;
+        if (opts.WaitPid is { } pid) Elevation.WaitForExit(pid, TimeSpan.FromSeconds(15));
+
         EnsureConsole(opts.Console);
         try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { /* нет консоли */ }
+
+        if (args.Contains("--dump-sensors"))
+        {
+            using var src = new LhmMetricsSource();
+            foreach (var line in src.DumpSensors()) Console.WriteLine(line);
+            return 0;
+        }
 
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
         var store = new ConfigStore(opts.ConfigPath ?? ConfigStore.DefaultPath());
@@ -62,6 +77,7 @@ internal static class Program
 
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(pairing);
+        builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();
 
@@ -77,6 +93,10 @@ internal static class Program
 
         var hostTask = app.RunAsync();
 
+        // Для тестов и CI: завершить процесс сам, чтобы не оставлять фоновых агентов.
+        if (opts.ExitAfterSeconds is { } secs)
+            _ = Task.Delay(TimeSpan.FromSeconds(secs)).ContinueWith(async _ => { await app.StopAsync(); Environment.Exit(0); });
+
         if (opts.NoTray)
         {
             hostTask.GetAwaiter().GetResult();
@@ -86,19 +106,19 @@ internal static class Program
         // Трей живёт в главном STA-потоке, веб-сервер — в фоне.
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync());
+        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync(), args);
         Application.Run(tray);
         hostTask.GetAwaiter().GetResult();
         return 0;
     }
 }
 
-internal sealed record CliOptions(bool Console, bool NoTray, bool Verbose, int? Port, string? ConfigPath)
+internal sealed record CliOptions(bool Console, bool NoTray, bool Verbose, bool Elevate, int? Port, string? ConfigPath, int? WaitPid, int? ExitAfterSeconds)
 {
     public static CliOptions Parse(string[] args)
     {
-        bool console = false, noTray = false, verbose = false;
-        int? port = null;
+        bool console = false, noTray = false, verbose = false, elevate = false;
+        int? port = null, waitPid = null, exitAfter = null;
         string? configPath = null;
         for (var i = 0; i < args.Length; i++)
         {
@@ -107,10 +127,13 @@ internal sealed record CliOptions(bool Console, bool NoTray, bool Verbose, int? 
                 case "--console": console = true; break;
                 case "--no-tray": noTray = true; console = true; break;
                 case "--verbose" or "-v": verbose = true; break;
+                case "--elevate": elevate = true; break;
+                case "--exit-after" when i + 1 < args.Length && int.TryParse(args[i + 1], out var ea): exitAfter = ea; i++; break;
+                case "--wait-pid" when i + 1 < args.Length && int.TryParse(args[i + 1], out var wp): waitPid = wp; i++; break;
                 case "--port" when i + 1 < args.Length && int.TryParse(args[i + 1], out var p): port = p; i++; break;
                 case "--config" when i + 1 < args.Length: configPath = args[++i]; break;
             }
         }
-        return new CliOptions(console, noTray, verbose, port, configPath);
+        return new CliOptions(console, noTray, verbose, elevate, port, configPath, waitPid, exitAfter);
     }
 }

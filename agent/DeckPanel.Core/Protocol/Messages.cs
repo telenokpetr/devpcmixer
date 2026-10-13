@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Models;
 
 namespace DeckPanel.Core.Protocol;
@@ -17,6 +18,8 @@ public static class MessageTypes
     public const string GetSnapshot = "get_snapshot";
     public const string SetPage = "set_page";
     public const string SetProfile = "set_profile";
+    public const string Subscribe = "subscribe";
+    public const string Unsubscribe = "unsubscribe";
 
     // агент → панель
     public const string Welcome = "welcome";
@@ -24,6 +27,8 @@ public static class MessageTypes
     public const string Pong = "pong";
     public const string Snapshot = "snapshot";
     public const string State = "state";
+    public const string MetricsInfo = "metrics_info";
+    public const string Metrics = "metrics";
     public const string Error = "error";
 }
 
@@ -75,4 +80,22 @@ public sealed record StateMessage(string ActiveProfileId, string ActivePageId)
 public sealed record ErrorMessage(string Code, string Message, string? ReplyTo = null)
 {
     public string Type => MessageTypes.Error;
+}
+
+/// <summary>Имена потоков для subscribe и unsubscribe.</summary>
+public static class Streams
+{
+    public const string Metrics = "metrics";
+}
+
+/// <summary>Сведения об оборудовании и каталог метрик. Шлётся при подписке на поток metrics.</summary>
+public sealed record MetricsInfoMessage(HardwareInfo Hardware, IReadOnlyList<MetricDef> Catalog, IReadOnlyList<string> Warnings)
+{
+    public string Type => MessageTypes.MetricsInfo;
+}
+
+/// <summary>Замер метрик. Значение null или отсутствие ключа означает, что датчик недоступен.</summary>
+public sealed record MetricsMessage(long T, IReadOnlyDictionary<string, double?> V, IReadOnlyList<double> Cores)
+{
+    public string Type => MessageTypes.Metrics;
 }

@@ -2,11 +2,22 @@
   import { client } from '../client.svelte'
   import TrackSlot from './TrackSlot.svelte'
   import ActionSlot from './ActionSlot.svelte'
+  import Metrics from './Metrics.svelte'
 
   // Локальные состояния кнопок-режимов. На этапе 1 переедут в агент.
   let mix = $state<'creator' | 'audience'>('creator')
   let link = $state(false)
   let muteAll = $state(false)
+
+  type View = 'deck' | 'system'
+  const VIEW_KEY = 'deckpanel.view'
+  let view = $state<View>((() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'system' ? 'system' : 'deck' } catch { return 'deck' }
+  })())
+  function setView(v: View) {
+    view = v
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* приватный режим */ }
+  }
 
   const profile = $derived(client.activeProfile)
   const page = $derived(client.activePage)
@@ -17,6 +28,10 @@
     <strong>{client.agentName}</strong>
     <span class="muted">v{client.agentVersion}{client.latencyMs !== null ? ` · ${client.latencyMs} мс` : ''}</span>
   </div>
+  <div class="views" role="tablist">
+    <button role="tab" aria-selected={view === 'deck'} class:active={view === 'deck'} onclick={() => setView('deck')}>Микшер</button>
+    <button role="tab" aria-selected={view === 'system'} class:active={view === 'system'} onclick={() => setView('system')}>Система</button>
+  </div>
   {#if client.snapshot && client.snapshot.profiles.length > 1}
     <select value={client.snapshot.activeProfileId} onchange={e => client.setProfile((e.target as HTMLSelectElement).value)}>
       {#each client.snapshot.profiles as p}<option value={p.id}>{p.name}</option>{/each}
@@ -26,7 +41,9 @@
   {/if}
 </header>
 
-{#if profile && page}
+{#if view === 'system'}
+  <div class="system"><Metrics /></div>
+{:else if profile && page}
   <nav class="pages">
     {#each profile.pages as p, i}
       <button class:active={p.id === page.id} onclick={() => client.setPage(p.id)}>{i + 1}</button>
@@ -56,6 +73,10 @@
 <style>
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .title { display: flex; flex-direction: column; line-height: 1.2; }
+  .views { display: flex; gap: 4px; padding: 3px; background: var(--well); border-radius: 12px; }
+  .views button { border: 0; background: transparent; padding: 7px 16px; border-radius: 9px; font-weight: 500; }
+  .views button.active { background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+  .system { padding-top: 12px; }
   .pages { display: flex; gap: 8px; padding: 10px 16px; }
   .pages button { width: 44px; height: 36px; }
   .pages button.active { background: var(--accent); color: #000; border-color: var(--accent); }

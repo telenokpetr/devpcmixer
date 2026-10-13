@@ -30,6 +30,23 @@ cd agent && dotnet build && dotnet run --project DeckPanel.Agent -- --console
 
 Разработка панели с горячей перезагрузкой: `cd panel && npm run dev` (запросы `/ws` и `/api` проксируются на агент).
 
-Тесты: `cd agent && dotnet test`.
+Тесты: `cd agent && dotnet test`. Живые проверки протокола против запущенного агента: `node tests/smoke/protocol.mjs`,
+`node tests/smoke/metrics.mjs --print`, `node tests/smoke/pairing.mjs <ip:порт> <PIN>` (нужен Node 22).
+Эти же проверки, кроме сопряжения, выполняются в CI.
 
 Конфиг: `%AppData%\DeckPanel\config.json`.
+
+## Метрики системы и права администратора
+
+Экран «Система» показывает CPU, GPU, память, сеть и диски. Данные собирает LibreHardwareMonitor и датчики Windows.
+Часть датчиков требует прав администратора: температура, мощность и частота CPU, активность и скорость дисков.
+Запустить от администратора можно из трея («Перезапустить от администратора») или флагом `--elevate`.
+Для температуры процессоров AMD и новых Intel дополнительно нужен драйвер PawnIO (`winget install namazso.PawnIO`).
+Все датчики, которые видит библиотека, выводит `DeckPanel.Agent.exe --dump-sensors`.
+
+Флаги агента: `--console`, `--no-tray`, `--verbose`, `--port N`, `--config путь`, `--elevate`, `--exit-after секунды`.
+
+## Шрифт
+
+Интерфейс панели использует Helvetica Neue (начертания Light, Roman, Medium, Bold в `panel/public/fonts`).
+Это коммерческий шрифт: репозиторий должен оставаться приватным, пока не появится лицензия на распространение.

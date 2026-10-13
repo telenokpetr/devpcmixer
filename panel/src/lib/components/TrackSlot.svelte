@@ -39,7 +39,7 @@
   .slot.empty { align-items: center; justify-content: center; border-style: dashed; }
   .head { display: flex; align-items: center; gap: 8px; }
   .icon { font-size: 22px; }
-  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meters { flex: 1; display: flex; gap: 6px; }
   .meter { flex: 1; background: var(--well); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; opacity: 0.45; }
   .meter.fg { opacity: 1; }

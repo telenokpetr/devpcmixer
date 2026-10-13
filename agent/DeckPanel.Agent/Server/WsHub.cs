@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.Protocol;
 using DeckPanel.Core.State;
@@ -14,16 +15,22 @@ public sealed class WsHub
 {
     private readonly AgentState _state;
     private readonly PairingService _pairing;
+    private readonly MetricsService _metrics;
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
 
-    public WsHub(AgentState state, PairingService pairing, ILogger<WsHub> log)
+    public WsHub(AgentState state, PairingService pairing, MetricsService metrics, ILogger<WsHub> log)
     {
         _state = state;
         _pairing = pairing;
+        _metrics = metrics;
         _log = log;
         _state.Changed += s => _ = BroadcastAsync(s);
+        _metrics.Sampled += OnMetricsSampled;
     }
+
+    private void OnMetricsSampled(MetricsSample sample) =>
+        _ = BroadcastToStreamAsync(Streams.Metrics, new MetricsMessage(sample.Timestamp, sample.Values, sample.CoreLoads));
 
     public int SessionCount => _sessions.Count;
 
@@ -49,6 +56,7 @@ public sealed class WsHub
         finally
         {
             _sessions.TryRemove(session.Id, out _);
+            if (session.RemoveStream(Streams.Metrics)) _metrics.Unsubscribe();
             _log.LogInformation("Панель отключилась: {Remote} ({Id})", remote, session.Id);
             if (socket.State == WebSocketState.Open)
             {
@@ -117,12 +125,65 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.Subscribe:
+                case MessageTypes.Unsubscribe:
+                    await HandleSubscriptionAsync(s, root, type == MessageTypes.Subscribe, id, ct);
+                    break;
+
                 default:
                     await s.SendAsync(new ErrorMessage("unknown_type", $"Неизвестный тип сообщения: {type}", id), ct);
                     break;
             }
         }
     }
+
+    private async Task HandleSubscriptionAsync(WsSession s, JsonElement root, bool subscribe, string? id, CancellationToken ct)
+    {
+        if (!root.TryGetProperty("streams", out var arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            await s.SendAsync(new ErrorMessage("bad_request", "Нужно поле streams: массив имён потоков", id), ct);
+            return;
+        }
+
+        foreach (var el in arr.EnumerateArray())
+        {
+            var name = el.GetString();
+            if (name != Streams.Metrics)
+            {
+                await s.SendAsync(new ErrorMessage("unknown_stream", $"Неизвестный поток: {name}", id), ct);
+                continue;
+            }
+
+            if (subscribe)
+            {
+                if (!s.AddStream(Streams.Metrics)) continue; // уже подписан
+                _metrics.Subscribe();
+                // Первый замер может занять секунды. Не блокируем цикл приёма: ping и другие команды должны отвечать сразу.
+                _ = SendMetricsInfoAsync(s, ct);
+            }
+            else if (s.RemoveStream(Streams.Metrics))
+            {
+                _metrics.Unsubscribe();
+            }
+        }
+    }
+
+    private async Task SendMetricsInfoAsync(WsSession s, CancellationToken ct)
+    {
+        try
+        {
+            var first = await _metrics.WaitForSampleAsync(TimeSpan.FromSeconds(8), ct);
+            if (!s.HasStream(Streams.Metrics)) return; // успели отписаться
+            await s.SendAsync(new MetricsInfoMessage(_metrics.Info, BuildCatalog(_metrics.Info), _metrics.Warnings), ct);
+            if (first is not null)
+                await s.SendAsync(new MetricsMessage(first.Timestamp, first.Values, first.CoreLoads), ct);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _log.LogDebug("metrics_info не отправлен в {Id}: {Message}", s.Id, ex.Message); }
+    }
+
+    internal static IReadOnlyList<MetricDef> BuildCatalog(HardwareInfo info) =>
+        MetricCatalog.Fixed.Concat(info.Drives.Select(d => MetricCatalog.DiskUsed(d.Letter))).ToList();
 
     private async Task HandleHelloAsync(WsSession s, JsonElement root, CancellationToken ct)
     {
@@ -180,6 +241,17 @@ public sealed class WsHub
         }
     }
 
+    public async Task BroadcastToStreamAsync<T>(string stream, T message)
+    {
+        var json = ProtocolJson.Serialize(message);
+        foreach (var s in _sessions.Values)
+        {
+            if (!s.Authenticated || !s.HasStream(stream)) continue;
+            try { await s.SendRawAsync(json, CancellationToken.None); }
+            catch (Exception ex) { _log.LogDebug("Не удалось отправить в {Id}: {Message}", s.Id, ex.Message); }
+        }
+    }
+
     private static async Task<string?> ReceiveTextAsync(WebSocket socket, byte[] buffer, CancellationToken ct)
     {
         using var ms = new MemoryStream();
@@ -205,6 +277,13 @@ public sealed class WsSession
     public bool Authenticated { get; set; }
     public string? DeviceId { get; set; }
     public string ClientName { get; set; } = "";
+
+    private readonly HashSet<string> _streams = new();
+
+    /// <summary>Подписки читаются из потока рассылки и меняются из цикла приёма, поэтому доступ под замком.</summary>
+    public bool AddStream(string name) { lock (_streams) return _streams.Add(name); }
+    public bool RemoveStream(string name) { lock (_streams) return _streams.Remove(name); }
+    public bool HasStream(string name) { lock (_streams) return _streams.Contains(name); }
 
     public WsSession(WebSocket socket, IPAddress remote)
     {

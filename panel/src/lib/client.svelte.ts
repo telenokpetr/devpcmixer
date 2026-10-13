@@ -1,4 +1,6 @@
-import type { ClientMsg, Page, Profile, ServerMsg, SnapshotMsg } from './protocol'
+import type { ClientMsg, HardwareInfo, MetricDef, Page, Profile, ServerMsg, SnapshotMsg } from './protocol'
+
+export const HISTORY_LENGTH = 60
 
 export type Status = 'idle' | 'connecting' | 'pairing' | 'online' | 'offline'
 
@@ -33,6 +35,15 @@ export class PanelClient {
   pairError = $state('')
   latencyMs = $state<number | null>(null)
 
+  // Метрики системы. history хранит последние HISTORY_LENGTH значений по каждой метрике для графиков.
+  hardware = $state.raw<HardwareInfo | null>(null)
+  catalog = $state.raw<MetricDef[]>([])
+  metricWarnings = $state.raw<string[]>([])
+  metrics = $state.raw<Record<string, number | null>>({})
+  cores = $state.raw<number[]>([])
+  history = $state.raw<Record<string, number[]>>({})
+  metricsAt = $state(0)
+
   activeProfile = $derived.by<Profile | null>(() =>
     this.snapshot?.profiles.find(p => p.id === this.snapshot!.activeProfileId) ?? null)
   activePage = $derived.by<Page | null>(() =>
@@ -43,6 +54,7 @@ export class PanelClient {
   private pingTimer: number | null = null
   private pingSentAt = 0
   private manualClose = false
+  private metricsWatchers = 0
 
   connect(host = this.host) {
     this.disconnect()
@@ -83,6 +95,17 @@ export class PanelClient {
     this.send({ type: 'pair', pin: pin.trim(), clientName: this.clientName })
   }
 
+  /** Начинает получать метрики. Возвращает функцию отписки, вызывайте её при уходе с экрана. */
+  watchMetrics(): () => void {
+    if (this.metricsWatchers++ === 0) this.send({ type: 'subscribe', streams: ['metrics'] })
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      if (--this.metricsWatchers === 0) this.send({ type: 'unsubscribe', streams: ['metrics'] })
+    }
+  }
+
   setPage(pageId: string) { this.send({ type: 'set_page', pageId }) }
   setProfile(profileId: string) { this.send({ type: 'set_profile', profileId }) }
 
@@ -100,13 +123,32 @@ export class PanelClient {
         this.agentName = msg.agent.name
         this.agentVersion = msg.agent.version
         this.status = msg.paired ? 'online' : 'pairing'
-        if (msg.paired) this.startPing()
+        if (msg.paired) { this.startPing(); this.resubscribe() }
         break
       case 'paired':
         try { localStorage.setItem(tokenKey(this.host), msg.token) } catch { /* ignore */ }
         this.status = 'online'
         this.startPing()
+        this.resubscribe()
         break
+      case 'metrics_info':
+        this.hardware = msg.hardware
+        this.catalog = msg.catalog
+        this.metricWarnings = msg.warnings
+        break
+      case 'metrics': {
+        this.metrics = msg.v
+        this.cores = msg.cores
+        this.metricsAt = msg.t
+        const next: Record<string, number[]> = { ...this.history }
+        for (const [id, val] of Object.entries(msg.v)) {
+          if (val === null || val === undefined) continue
+          const arr = next[id] ? [...next[id], val] : [val]
+          next[id] = arr.length > HISTORY_LENGTH ? arr.slice(arr.length - HISTORY_LENGTH) : arr
+        }
+        this.history = next
+        break
+      }
       case 'snapshot':
         this.snapshot = msg
         break
@@ -125,6 +167,11 @@ export class PanelClient {
         else this.lastError = msg.message
         break
     }
+  }
+
+  /** После переподключения подписки на сервере нет, восстанавливаем её. */
+  private resubscribe() {
+    if (this.metricsWatchers > 0) this.send({ type: 'subscribe', streams: ['metrics'] })
   }
 
   private token(): string | null {
