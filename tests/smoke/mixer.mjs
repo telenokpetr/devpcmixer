@@ -77,6 +77,33 @@ if (channel(mixer, 'aux').engaged) fail('audience change must not engage the cha
 ok('audience volume is stored and does not engage the channel')
 send({ type: 'set_volume', channel: 'aux', mix: 'audience', value: audienceBefore })
 
+// --- устройства вывода и маршрутизация Audience
+if (!Array.isArray(mixer.devices)) fail('expected mixer.devices array')
+ok(`audio devices reported: ${mixer.devices.length} devices available`)
+const defaultDev = mixer.devices.find(d => d.isDefault)
+if (mixer.devices.length > 0 && !defaultDev) fail('expected a default audio device in mixer.devices')
+if (defaultDev) ok(`current default audio device: "${defaultDev.name}" (vol: ${Math.round(defaultDev.volume * 100)}%)`)
+
+const origAudience = mixer.audienceDeviceId ?? null
+const testAudienceId = mixer.devices.find(d => d.id !== origAudience)?.id ?? 'test-aud-device'
+const idxDev = inbox.length
+send({ type: 'set_audience_device', deviceId: testAudienceId })
+mixer = await waitFor(m => m.type === 'mixer' && m.audienceDeviceId === testAudienceId, 4000, 'audience device set', idxDev)
+ok(`set_audience_device is broadcast (audienceDeviceId: ${mixer.audienceDeviceId})`)
+
+// restore original audience device
+send({ type: 'set_audience_device', deviceId: origAudience })
+await waitFor(m => m.type === 'mixer' && (m.audienceDeviceId ?? null) === origAudience, 4000, 'audience device restore', idxDev)
+ok('original audience device restored')
+
+// safe default device call (re-setting current default device)
+if (defaultDev) {
+  const idxDef = inbox.length
+  send({ type: 'set_default_device', deviceId: defaultDev.id })
+  await waitFor(m => m.type === 'mixer' && m.devices?.find(d => d.isDefault)?.id === defaultDev.id, 4000, 'set_default_device ack', idxDef)
+  ok('set_default_device executed successfully')
+}
+
 // --- ошибки
 for (const [msg, label] of [
   [{ type: 'set_volume', channel: 'nope', mix: 'creator', value: 10, id: 'e1' }, 'unknown channel is ignored silently'],

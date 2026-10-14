@@ -1,4 +1,23 @@
-import type { ChannelState, ClientMsg, HardwareInfo, MetricDef, MixName, MixerMsg, Page, Profile, ServerMsg, SnapshotMsg } from './protocol'
+import type {
+  ActionDescriptor,
+  ActionSlotState,
+  ActionsStateMsg,
+  ChannelState,
+  ClientMsg,
+  DisplayMonitor,
+  DisplayProfile,
+  HardwareInfo,
+  MediaState,
+  MetricDef,
+  MixName,
+  MixerMsg,
+  MonitorsMsg,
+  ObsState,
+  Page,
+  Profile,
+  ServerMsg,
+  SnapshotMsg,
+} from './protocol'
 
 export const HISTORY_LENGTH = 60
 
@@ -56,6 +75,26 @@ export class PanelClient {
   private dragging = new Set<string>()
   private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
   private vuWatchers = 0
+
+  // Мониторы и профили дисплеев
+  monitors = $state.raw<DisplayMonitor[]>([])
+  displayProfiles = $state.raw<DisplayProfile[]>([])
+  activeDisplayProfileId = $state.raw<string | null>(null)
+  currentTopology = $state.raw<string | null>(null)
+  private monitorTimers = new Map<string, { timer: number; pending: number | null }>()
+
+  // Действия, плагины и динамическое состояние слотов
+  actionDescriptors = $state.raw<ActionDescriptor[]>([])
+  actionsState = $state.raw<ActionsStateMsg | null>(null)
+  media = $derived(this.actionsState?.media ?? null)
+  obs = $derived(this.actionsState?.obs ?? null)
+  discord = $derived(this.actionsState?.discord ?? null)
+
+  // Устройства вывода звука
+  devices = $derived(this.mixer?.devices ?? [])
+  audienceDeviceId = $derived(this.mixer?.audienceDeviceId ?? null)
+  audienceDevice = $derived(this.devices.find(d => d.id === this.audienceDeviceId) ?? null)
+  defaultDevice = $derived(this.devices.find(d => d.isDefault) ?? null)
 
   activeProfile = $derived.by<Profile | null>(() =>
     this.snapshot?.profiles.find(p => p.id === this.snapshot!.activeProfileId) ?? null)
@@ -220,6 +259,198 @@ export class PanelClient {
   setPage(pageId: string) { this.send({ type: 'set_page', pageId }) }
   setProfile(profileId: string) { this.send({ type: 'set_profile', profileId }) }
 
+  createProfile(name?: string, copyFromProfileId?: string) {
+    this.send({ type: 'create_profile', name, copyFromProfileId })
+  }
+
+  renameProfile(profileId: string, name: string) {
+    this.send({ type: 'rename_profile', profileId, name })
+  }
+
+  duplicateProfile(profileId: string, name?: string) {
+    this.send({ type: 'duplicate_profile', profileId, name })
+  }
+
+  deleteProfile(profileId: string) {
+    this.send({ type: 'delete_profile', profileId })
+  }
+
+  createPage(profileId?: string, name?: string) {
+    this.send({ type: 'create_page', profileId, name })
+  }
+
+  renamePage(pageId: string, name: string, profileId?: string) {
+    this.send({ type: 'rename_page', pageId, name, profileId })
+  }
+
+  deletePage(pageId: string, profileId?: string) {
+    this.send({ type: 'delete_page', pageId, profileId })
+  }
+
+  movePage(pageId: string, delta: number, profileId?: string) {
+    this.send({ type: 'move_page', pageId, delta, profileId })
+  }
+
+  setBrightness(monitorId: string, value: number) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    this.monitors = this.monitors.map(m => m.id === monitorId ? { ...m, brightness: v } : m)
+
+    const key = `b:${monitorId}`
+    const slot = this.monitorTimers.get(key)
+    if (slot) { slot.pending = v; return }
+
+    this.send({ type: 'set_brightness', monitorId, value: v })
+    const entry = { pending: null as number | null, timer: 0 }
+    const tick = () => {
+      if (entry.pending === null) { this.monitorTimers.delete(key); return }
+      const next = entry.pending
+      entry.pending = null
+      this.send({ type: 'set_brightness', monitorId, value: next })
+      entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    }
+    entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    this.monitorTimers.set(key, entry)
+  }
+
+  setContrast(monitorId: string, value: number) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    this.monitors = this.monitors.map(m => m.id === monitorId ? { ...m, contrast: v } : m)
+
+    const key = `c:${monitorId}`
+    const slot = this.monitorTimers.get(key)
+    if (slot) { slot.pending = v; return }
+
+    this.send({ type: 'set_contrast', monitorId, value: v })
+    const entry = { pending: null as number | null, timer: 0 }
+    const tick = () => {
+      if (entry.pending === null) { this.monitorTimers.delete(key); return }
+      const next = entry.pending
+      entry.pending = null
+      this.send({ type: 'set_contrast', monitorId, value: next })
+      entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    }
+    entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
+    this.monitorTimers.set(key, entry)
+  }
+
+  setAllBrightness(value: number) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    for (const m of this.monitors) {
+      if (m.supportedCapabilities.includes('brightness')) {
+        this.setBrightness(m.id, v)
+      }
+    }
+  }
+
+  setMonitorInput(monitorId: string, inputCode: number) {
+    this.monitors = this.monitors.map(m => m.id === monitorId ? { ...m, activeInput: inputCode } : m)
+    this.send({ type: 'set_monitor_input', monitorId, inputCode })
+  }
+
+  setDisplayTopology(topology: string) {
+    this.currentTopology = topology
+    this.send({ type: 'set_display_topology', topology })
+  }
+
+  saveDisplayProfile(name: string) {
+    this.send({ type: 'save_display_profile', name })
+  }
+
+  applyDisplayProfile(profileId: string) {
+    this.activeDisplayProfileId = profileId
+    this.send({ type: 'apply_display_profile', profileId })
+  }
+
+  deleteDisplayProfile(profileId: string) {
+    this.send({ type: 'delete_display_profile', profileId })
+  }
+
+  runAction(slotIndex: number) {
+    this.send({ type: 'run_action', slotIndex })
+  }
+
+  runActionDirect(actionType: string, params: Record<string, string> = {}) {
+    this.send({ type: 'run_action', actionType, params })
+  }
+
+  setActionSlot(pageId: string, index: number, actionType: string | null, name: string, icon: string, params: Record<string, string> = {}) {
+    this.send({ type: 'set_action_slot', pageId, index, actionType, name, icon, params })
+    if (this.snapshot) {
+      for (const p of this.snapshot.profiles) {
+        for (const pg of p.pages) {
+          if (pg.id === pageId) {
+            const slot = pg.actions.find(a => a.index === index)
+            if (slot) {
+              slot.actionType = actionType
+              slot.name = name
+              slot.icon = icon
+              slot.params = params
+            }
+          }
+        }
+      }
+    }
+  }
+
+  setTrackSlot(pageId: string, index: number, channel: string | null, name: string, icon: string, color: string) {
+    this.send({ type: 'set_track_slot', pageId, index, channel, name, icon, color })
+    if (this.snapshot) {
+      for (const p of this.snapshot.profiles) {
+        for (const pg of p.pages) {
+          if (pg.id === pageId) {
+            const slot = pg.tracks.find(t => t.index === index)
+            if (slot) {
+              slot.channel = channel
+              slot.name = name
+              slot.icon = icon
+              slot.color = color
+            }
+          }
+        }
+      }
+    }
+  }
+
+  connectObs(url?: string, password?: string) {
+    this.send({ type: 'obs_connect', url, password })
+  }
+
+  getActionSlotState(index: number): ActionSlotState | undefined {
+    return this.actionsState?.slots?.[index]
+  }
+
+  setDefaultDevice(deviceId: string) {
+    if (this.mixer?.devices) {
+      this.mixer = {
+        ...this.mixer,
+        devices: this.mixer.devices.map(d => ({ ...d, isDefault: d.id === deviceId })),
+      }
+    }
+    this.send({ type: 'set_default_device', deviceId })
+  }
+
+  setAudienceDevice(deviceId: string | null) {
+    if (this.mixer) {
+      this.mixer = { ...this.mixer, audienceDeviceId: deviceId }
+    }
+    this.send({ type: 'set_audience_device', deviceId })
+  }
+
+  setDeviceVolume(deviceId: string, value: number, muted?: boolean) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    if (this.mixer?.devices) {
+      this.mixer = {
+        ...this.mixer,
+        devices: this.mixer.devices.map(d =>
+          d.id === deviceId
+            ? { ...d, volume: v / 100, muted: muted !== undefined ? muted : d.muted }
+            : d
+        ),
+      }
+    }
+    this.send({ type: 'set_device_volume', deviceId, value: v, muted })
+  }
+
   forgetPairing() {
     try { localStorage.removeItem(tokenKey(this.host)) } catch { /* ignore */ }
   }
@@ -285,6 +516,21 @@ export class PanelClient {
         break
       case 'pong':
         this.latencyMs = Date.now() - this.pingSentAt
+        break
+      case 'monitors':
+        this.monitors = msg.monitors
+        this.displayProfiles = msg.profiles
+        this.activeDisplayProfileId = msg.activeProfileId ?? null
+        this.currentTopology = msg.currentTopology ?? null
+        break
+      case 'action_descriptors':
+        this.actionDescriptors = msg.descriptors
+        break
+      case 'actions_state':
+        this.actionsState = msg
+        break
+      case 'action_result':
+        if (!msg.success && msg.error) this.lastError = msg.error
         break
       case 'error':
         if (msg.code.startsWith('pin_')) this.pairError = msg.message

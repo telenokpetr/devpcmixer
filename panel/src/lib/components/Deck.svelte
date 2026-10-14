@@ -1,43 +1,115 @@
 <script lang="ts">
   import { client } from '../client.svelte'
+  import type { ActionSlot as ActionSlotType, TrackSlot as TrackSlotType } from '../protocol'
   import TrackSlot from './TrackSlot.svelte'
   import ActionSlot from './ActionSlot.svelte'
+  import ActionEditorModal from './ActionEditorModal.svelte'
+  import TrackEditorModal from './TrackEditorModal.svelte'
+  import ObsModal from './ObsModal.svelte'
+  import DeviceSelectorModal from './DeviceSelectorModal.svelte'
   import Metrics from './Metrics.svelte'
   import Apps from './Apps.svelte'
+  import Monitors from './Monitors.svelte'
+  import ProfileManagerModal from './ProfileManagerModal.svelte'
 
-  type View = 'deck' | 'apps' | 'system'
+  type View = 'deck' | 'apps' | 'monitors' | 'system'
   const VIEW_KEY = 'deckpanel.view'
   const VIEWS: { id: View; label: string }[] = [
     { id: 'deck', label: 'Микшер' },
     { id: 'apps', label: 'Приложения' },
+    { id: 'monitors', label: 'Мониторы' },
     { id: 'system', label: 'Система' },
   ]
 
   let view = $state<View>((() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY)
-      return saved === 'system' || saved === 'apps' ? saved : 'deck'
+      return saved === 'system' || saved === 'apps' || saved === 'monitors' ? (saved as View) : 'deck'
     } catch { return 'deck' }
   })())
+
+  let editingSlot = $state<ActionSlotType | null>(null)
+  let editingTrack = $state<TrackSlotType | null>(null)
+  let showObsModal = $state(false)
+  let showDeviceModal = $state(false)
+  let showProfileModal = $state(false)
 
   function setView(v: View) {
     view = v
     try { localStorage.setItem(VIEW_KEY, v) } catch { /* приватный режим */ }
   }
 
-  // Уровни сигнала нужны только на экране микшера, на остальных поток не гоняем.
   $effect(() => {
-    if (view === 'deck') return client.watchVu()
+    ;(window as any).__deckSetView = setView
+    return () => { delete (window as any).__deckSetView }
+  })
+
+  // Уровни сигнала и датчики метрик нужны на экране микшера
+  $effect(() => {
+    if (view === 'deck') {
+      const unwatchVu = client.watchVu()
+      const unwatchMetrics = client.watchMetrics()
+      return () => {
+        unwatchVu()
+        unwatchMetrics()
+      }
+    }
   })
 
   const profile = $derived(client.activeProfile)
   const page = $derived(client.activePage)
   const mixer = $derived(client.mixer)
+  const obs = $derived(client.obs)
+  const media = $derived(client.media)
+  const discord = $derived(client.discord)
+  const audienceDevice = $derived(client.audienceDevice)
 </script>
 
 <header class="bar">
   <div class="title">
-    <strong>{client.agentName}</strong>
+    <div class="brand-row">
+      <strong>{client.agentName}</strong>
+      <button
+        type="button"
+        class="obs-badge"
+        class:connected={obs?.connected}
+        class:streaming={obs?.streaming}
+        class:recording={obs?.recording}
+        onclick={() => (showObsModal = true)}
+        title="Настройки OBS Studio"
+      >
+        {#if obs?.recording}
+          <span class="dot rec"></span> REC
+        {:else if obs?.streaming}
+          <span class="dot live"></span> LIVE
+        {:else if obs?.connected}
+          <span class="dot ok"></span> OBS
+        {:else}
+          <span class="dot"></span> OBS
+        {/if}
+      </button>
+
+      {#if discord}
+        <button
+          type="button"
+          class="discord-badge"
+          class:connected={discord.connected}
+          class:muted={discord.muted}
+          class:deafened={discord.deafened}
+          onclick={() => client.runActionDirect('discord:mute_toggle')}
+          title="{discord.connected ? `Discord: @${discord.username ?? ''} (${discord.muted ? 'Микрофон заглушен' : 'Микрофон активен'})` : 'Discord: клик = переключить Mute (хоткей)'}"
+        >
+          <span class="dot" class:ok={discord.connected && !discord.muted} class:rec={discord.muted}></span>
+          {#if discord.muted}
+            🔇 MUTE
+          {:else if discord.deafened}
+            🔕 DEAF
+          {:else}
+            DISCORD
+          {/if}
+        </button>
+      {/if}
+    </div>
     <span class="muted">v{client.agentVersion}{client.latencyMs !== null ? ` · ${client.latencyMs} мс` : ''}</span>
   </div>
   <div class="views" role="tablist">
@@ -45,36 +117,71 @@
       <button role="tab" aria-selected={view === v.id} class:active={view === v.id} onclick={() => setView(v.id)}>{v.label}</button>
     {/each}
   </div>
-  {#if client.snapshot && client.snapshot.profiles.length > 1}
-    <select value={client.snapshot.activeProfileId} onchange={e => client.setProfile((e.target as HTMLSelectElement).value)}>
-      {#each client.snapshot.profiles as p}<option value={p.id}>{p.name}</option>{/each}
-    </select>
-  {:else if profile}
-    <span class="muted">{profile.name}</span>
-  {/if}
+  <div class="profile-box">
+    {#if client.snapshot && client.snapshot.profiles.length > 1}
+      <select value={client.snapshot.activeProfileId} onchange={e => client.setProfile((e.target as HTMLSelectElement).value)}>
+        {#each client.snapshot.profiles as p}<option value={p.id}>{p.name}</option>{/each}
+      </select>
+    {:else if profile}
+      <span class="muted profile-name">{profile.name}</span>
+    {/if}
+    <button
+      type="button"
+      class="profile-manage-btn"
+      onclick={() => (showProfileModal = true)}
+      title="Управление профилями и страницами"
+    >
+      ⚙
+    </button>
+  </div>
 </header>
 
 {#if view === 'system'}
   <div class="system"><Metrics /></div>
 {:else if view === 'apps'}
   <Apps />
+{:else if view === 'monitors'}
+  <Monitors />
 {:else if profile && page}
   <nav class="pages">
     {#each profile.pages as p, i}
       <button class:active={p.id === page.id} onclick={() => client.setPage(p.id)}>{i + 1}</button>
     {/each}
-    {#if mixer?.device}<span class="device muted" title="Устройство вывода по умолчанию">🔊 {mixer.device}</span>{/if}
+
+    {#if media?.title}
+      <div class="media-ticker" title="{media.artist ? media.artist + ' — ' : ''}{media.title}">
+        <span class="media-icon">{media.isPlaying ? '▶' : '⏸'}</span>
+        <span class="media-title"><strong>{media.title}</strong>{#if media.artist}<span class="muted"> · {media.artist}</span>{/if}</span>
+        <div class="mini-controls">
+          <button type="button" class="mini-btn" onclick={() => client.runActionDirect('media:prev')} title="Назад">⏮</button>
+          <button type="button" class="mini-btn" onclick={() => client.runActionDirect('media:play_pause')} title="Пауза/Пуск">{media.isPlaying ? '⏸' : '▶'}</button>
+          <button type="button" class="mini-btn" onclick={() => client.runActionDirect('media:next')} title="Вперёд">⏭</button>
+        </div>
+      </div>
+    {/if}
+
+    <button
+      type="button"
+      class="device-pill"
+      onclick={() => (showDeviceModal = true)}
+      title="Настройка аудиоустройств и выхода Audience"
+    >
+      <span class="dev-main">🔊 {mixer?.device ?? 'Аудио'}</span>
+      {#if audienceDevice}
+        <span class="dev-aud" title="Выход Audience в OBS: {audienceDevice.name}">👥 {audienceDevice.name}</span>
+      {/if}
+    </button>
   </nav>
 
   <section class="deck">
     <div class="tracks">
       {#each page.tracks as t (t.index)}
-        <TrackSlot track={t} />
+        <TrackSlot track={t} onedit={slot => (editingTrack = slot)} />
       {/each}
     </div>
     <div class="actions">
       {#each page.actions as a (a.index)}
-        <ActionSlot action={a} />
+        <ActionSlot action={a} onedit={slot => (editingSlot = slot)} />
       {/each}
     </div>
     <aside class="side">
@@ -86,13 +193,92 @@
   </section>
 
   {#if mixer?.activeMix === 'audience'}
-    <p class="note muted">Audience: уровни сохраняются, но отдельного выхода для зрителей пока нет, на звук они не влияют.</p>
+    {#if audienceDevice}
+      <p class="note ok-note">
+        Audience: микс зрителей выводится на <strong>{audienceDevice.name}</strong>. В OBS укажите это устройство источником звука.
+        <button type="button" class="link-btn" onclick={() => (showDeviceModal = true)}>Сменить</button>
+      </p>
+    {:else}
+      <p class="note muted">
+        Audience: отдельный аудиовыход не выбран (уровни сохраняются).
+        <button type="button" class="link-btn" onclick={() => (showDeviceModal = true)}>Выбрать устройство (например, VB-Cable)</button>
+      </p>
+    {/if}
   {/if}
+{/if}
+
+{#if editingSlot && page}
+  <ActionEditorModal
+    slot={editingSlot}
+    pageId={page.id}
+    onclose={() => (editingSlot = null)}
+  />
+{/if}
+
+{#if editingTrack && page}
+  <TrackEditorModal
+    track={editingTrack}
+    pageId={page.id}
+    onclose={() => (editingTrack = null)}
+  />
+{/if}
+
+{#if showObsModal}
+  <ObsModal onclose={() => (showObsModal = false)} />
+{/if}
+
+{#if showDeviceModal}
+  <DeviceSelectorModal onclose={() => (showDeviceModal = false)} />
+{/if}
+
+{#if showProfileModal}
+  <ProfileManagerModal onclose={() => (showProfileModal = false)} />
 {/if}
 
 <style>
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .profile-box { display: flex; align-items: center; gap: 6px; }
+  .profile-name { font-size: 13px; font-weight: 500; }
+  .profile-manage-btn {
+    padding: 3px 7px; font-size: 13px; border-radius: 6px;
+    background: var(--well); border: 1px solid var(--line); color: var(--fg-muted); cursor: pointer;
+    line-height: 1;
+  }
+  .profile-manage-btn:hover { color: var(--fg); border-color: var(--accent); }
   .title { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-row { display: flex; align-items: center; gap: 8px; }
+
+  .obs-badge {
+    padding: 2px 7px; font-size: 11px; font-weight: 600; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 5px; height: 22px;
+    background: var(--well); border: 1px solid var(--line); color: var(--fg-muted);
+  }
+  .obs-badge:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .obs-badge.connected { color: var(--fg); border-color: rgba(70, 194, 138, 0.4); }
+  .obs-badge.streaming { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border-color: #3b82f6; }
+  .obs-badge.recording { background: rgba(229, 72, 77, 0.2); color: var(--danger); border-color: var(--danger); }
+
+  .discord-badge {
+    padding: 2px 7px; font-size: 11px; font-weight: 600; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 5px; height: 22px;
+    background: var(--well); border: 1px solid var(--line); color: var(--fg-muted);
+    cursor: pointer;
+  }
+  .discord-badge:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .discord-badge.connected { color: #8ea1e1; border-color: rgba(142, 161, 225, 0.4); }
+  .discord-badge.muted { background: rgba(229, 72, 77, 0.2); color: var(--danger); border-color: var(--danger); }
+  .discord-badge.deafened { background: rgba(255, 149, 0, 0.2); color: #ff9500; border-color: #ff9500; }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-muted); }
+  .dot.ok { background: var(--ok); }
+  .dot.live { background: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+  .dot.rec { background: var(--danger); box-shadow: 0 0 6px var(--danger); animation: pulse 1s infinite alternate; }
+
+  @keyframes pulse {
+    from { opacity: 0.6; }
+    to { opacity: 1; }
+  }
+
   .views { display: flex; gap: 4px; padding: 3px; background: var(--well); border-radius: 12px; }
   .views button { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-weight: 500; }
   .views button.active { background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
@@ -100,7 +286,47 @@
   .pages { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
   .pages button { width: 44px; height: 36px; }
   .pages button.active { background: var(--accent); color: #000; border-color: var(--accent); }
-  .device { margin-left: auto; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+  .media-ticker {
+    display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+    background: var(--well); border: 1px solid var(--line); border-radius: 8px;
+    font-size: 12px; max-width: 380px; overflow: hidden;
+  }
+  .media-icon { font-size: 11px; color: var(--accent); }
+  .media-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .mini-controls { display: flex; gap: 2px; }
+  .mini-btn {
+    padding: 2px 6px; font-size: 11px; height: 24px; border-radius: 4px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+
+  .device-pill {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    max-width: 340px;
+    color: var(--fg);
+  }
+  .device-pill:hover { border-color: var(--accent); }
+  .dev-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .dev-aud {
+    padding: 1px 6px;
+    background: rgba(124, 92, 255, 0.15);
+    border: 1px solid rgba(124, 92, 255, 0.35);
+    color: var(--accent);
+    border-radius: 4px;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .deck {
     flex: 1; display: grid; gap: 12px; padding: 0 16px 16px;
@@ -115,6 +341,17 @@
   .mode.on { background: var(--accent); color: #000; border-color: var(--accent); }
   .mode.danger.on { background: var(--danger); border-color: var(--danger); color: #fff; }
   .note { padding: 0 16px 16px; font-size: 13px; }
+  .ok-note { color: var(--ok); }
+  .link-btn {
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+    padding: 0 4px;
+  }
+  .link-btn:hover { color: var(--fg); }
 
   @media (max-width: 720px) {
     .deck { grid-template-columns: 1fr; grid-template-areas: "tracks" "actions" "side"; }
@@ -123,5 +360,6 @@
     .tracks { grid-template-columns: repeat(2, 1fr); }
     .actions { grid-template-columns: repeat(2, 1fr); }
     .views button { padding: 7px 10px; font-size: 14px; }
+    .media-ticker { max-width: 200px; }
   }
 </style>

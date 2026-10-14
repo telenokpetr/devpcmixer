@@ -3,23 +3,177 @@
   import { client } from '../client.svelte'
   import Fader from './Fader.svelte'
 
-  let { track }: { track: TrackSlot } = $props()
+  let {
+    track,
+    onedit,
+  }: {
+    track: TrackSlot
+    onedit?: (track: TrackSlot) => void
+  } = $props()
 
-  const channel = $derived(track.channel ? client.channelState(track.channel) : undefined)
+  const isMetric = $derived(Boolean(track.channel?.startsWith('metric:')))
+  const channel = $derived(!isMetric && track.channel ? client.channelState(track.channel) : undefined)
   const mix = $derived(client.mixer?.activeMix ?? 'creator')
-  const level = $derived(track.channel ? client.vu[track.channel] ?? 0 : 0)
+  const audioLevel = $derived(!isMetric && track.channel ? client.vu[track.channel] ?? 0 : 0)
 
   const value = $derived(channel ? (mix === 'creator' ? channel.creator : channel.audience) : 0)
   const muted = $derived(channel ? (mix === 'creator' ? channel.creatorMuted : channel.audienceMuted) || !!client.mixer?.muteAll : false)
   const empty = $derived(!track.channel)
-  const unavailable = $derived(!!channel && !channel.available)
-  const color = $derived(track.color || 'var(--accent)')
+  const unavailable = $derived(!isMetric && !!channel && !channel.available)
+  const trackColor = $derived(track.color || 'var(--accent)')
+
+  // --- Метрики (OpenStream100 style) ---
+  const metricId = $derived(isMetric ? track.channel!.slice('metric:'.length) : '')
+  const rawMetricVal = $derived(isMetric ? client.metrics[metricId] : null)
+  const metricHistory = $derived(isMetric && metricId ? (client.history[metricId] ?? []) : [])
+
+  const metricData = $derived.by(() => {
+    if (!isMetric) return null
+    const val = rawMetricVal ?? 0
+    let pct = 0
+    let text = '...'
+    let unit = ''
+
+    if (metricId === 'ram.free') {
+      const total = client.hardware?.ramTotalGb ?? 0
+      const used = client.metrics['ram.used'] ?? 0
+      const free = Math.max(0, total - used)
+      pct = total > 0 ? Math.round((free / total) * 100) : 0
+      text = total > 0 ? `${free.toFixed(1)}` : '...'
+      unit = 'ГБ своб.'
+    } else if (metricId === 'ram.used') {
+      const total = client.hardware?.ramTotalGb ?? 0
+      pct = total > 0 ? Math.round(((val) / total) * 100) : 0
+      text = (val).toFixed(1)
+      unit = 'ГБ'
+    } else if (metricId.endsWith('.temp')) {
+      pct = Math.min(100, Math.max(0, val))
+      text = `${Math.round(val)}`
+      unit = '°C'
+    } else if (metricId.endsWith('.load') || metricId.includes('activity')) {
+      pct = Math.min(100, Math.max(0, val))
+      text = `${Math.round(val)}`
+      unit = '%'
+    } else if (metricId.startsWith('net.')) {
+      pct = Math.min(100, Math.max(0, (val / (10 * 1024 * 1024)) * 100))
+      if (val >= 1024 * 1024) { text = (val / (1024 * 1024)).toFixed(1); unit = 'МБ/с' }
+      else if (val >= 1024) { text = (val / 1024).toFixed(0); unit = 'КБ/с' }
+      else { text = val.toFixed(0); unit = 'Б/с' }
+    } else {
+      pct = Math.min(100, Math.max(0, val))
+      text = `${Math.round(val)}`
+    }
+
+    const isAlert = pct >= 85
+    const isWarn = pct >= 70 && !isAlert
+    return { pct, text, unit, isAlert, isWarn }
+  })
+
+  // Генерация точек для мини-графика (SVG полилиния)
+  const sparklinePoints = $derived.by(() => {
+    if (!isMetric || metricHistory.length < 2) return ''
+    const h = metricHistory
+    const max = Math.max(...h, 1)
+    const width = 80
+    const height = 30
+    return h.map((v, i) => {
+      const x = (i / (h.length - 1)) * width
+      const y = height - (Math.min(1, Math.max(0, v / max)) * (height - 4)) - 2
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    }).join(' ')
+  })
+
+  function handleEditClick(e: MouseEvent) {
+    e.stopPropagation()
+    onedit?.(track)
+  }
 </script>
 
-<div class="slot" class:empty class:unavailable style:--vu={color}>
+<div
+  class="slot-wrapper"
+  class:empty
+  class:unavailable
+  class:is-metric={isMetric}
+  class:alert={metricData?.isAlert}
+  style:--vu={trackColor}
+>
   {#if empty}
-    <span class="muted-text">пусто</span>
+    <button type="button" class="empty-btn" onclick={handleEditClick} title="Нажмите, чтобы настроить этот трек">
+      <span class="plus-icon">+</span>
+      <span class="empty-label">Настроить трек</span>
+    </button>
+  {:else if isMetric}
+    <!-- OpenStream100 Style Hardware Metric Monitor Strip -->
+    <div class="head">
+      <span class="icon">{track.icon || '📊'}</span>
+      <span class="name" title="{track.name}">{track.name}</span>
+      <span class="metric-tag" class:alert={metricData?.isAlert} class:warn={metricData?.isWarn}>
+        {metricData?.isAlert ? 'HOT' : (metricData?.isWarn ? 'WARN' : 'LIVE')}
+      </span>
+    </div>
+
+    <div class="metric-body">
+      <!-- Вертикальный цветной уровень (Gauge) -->
+      <div class="vu-wrapper">
+        <div class="vu" aria-hidden="true">
+          <div
+            class="vu-bar metric-bar"
+            class:alert={metricData?.isAlert}
+            class:warn={metricData?.isWarn}
+            style:clip-path="inset({100 - (metricData?.pct ?? 0)}% 0 0 0)"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Центральный цифровой блок и мини-график тренда -->
+      <div class="metric-center">
+        <div class="big-metric">
+          <span class="big-num num">{metricData?.text ?? '...'}</span>
+          {#if metricData?.unit}
+            <span class="metric-unit muted">{metricData.unit}</span>
+          {/if}
+        </div>
+
+        {#if sparklinePoints}
+          <div class="sparkline-container" title="История значений">
+            <svg viewBox="0 0 80 30" class="sparkline" preserveAspectRatio="none">
+              <polyline
+                fill="none"
+                stroke={metricData?.isAlert ? 'var(--danger)' : trackColor}
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                points={sparklinePoints}
+              />
+            </svg>
+          </div>
+        {/if}
+
+        <div class="pct-bar-bg">
+          <div
+            class="pct-bar-fill"
+            class:alert={metricData?.isAlert}
+            class:warn={metricData?.isWarn}
+            style:width="{metricData?.pct ?? 0}%"
+            style:background={trackColor}
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span class="pct num">{metricData?.pct ?? 0}%</span>
+      <button
+        type="button"
+        class="sys-btn"
+        onclick={() => (window.__deckSetView ? window.__deckSetView('system') : null)}
+        title="Перейти к подробному мониторингу системы"
+      >
+        SYS
+      </button>
+    </div>
   {:else}
+    <!-- Regular Audio Channel Track -->
     <div class="head">
       <span class="icon">{track.icon}</span>
       <span class="name">{track.name}</span>
@@ -27,11 +181,11 @@
 
     <div class="body">
       <div class="vu" aria-hidden="true">
-        <div class="vu-bar" style:clip-path="inset({100 - level}% 0 0 0)"></div>
+        <div class="vu-bar" style:clip-path="inset({100 - audioLevel}% 0 0 0)"></div>
       </div>
       <Fader
         {value}
-        {color}
+        color={trackColor}
         {muted}
         disabled={!channel || unavailable}
         label="Громкость {track.name}"
@@ -53,27 +207,109 @@
       >{muted ? 'MUTE' : 'M'}</button>
     </div>
   {/if}
+
+  {#if onedit}
+    <button
+      type="button"
+      class="edit-trigger"
+      onclick={handleEditClick}
+      title="Настроить трек"
+      aria-label="Настроить трек"
+    >
+      ⚙
+    </button>
+  {/if}
 </div>
 
 <style>
-  .slot {
+  .slot-wrapper {
+    position: relative;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 240px; min-width: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .slot.empty { align-items: center; justify-content: center; border-style: dashed; }
-  .muted-text { color: var(--fg-muted); }
-  .head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .icon { font-size: 20px; }
-  .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot-wrapper:hover { border-color: var(--fg-muted); }
+  .slot-wrapper.alert {
+    border-color: var(--danger);
+    box-shadow: 0 0 12px rgba(229, 72, 77, 0.25);
+  }
+  .slot-wrapper.empty { align-items: stretch; justify-content: stretch; border-style: dashed; padding: 0; }
+
+  .empty-btn {
+    width: 100%; height: 100%; min-height: 240px;
+    background: transparent; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; color: var(--fg-muted); border-radius: 14px;
+  }
+  .empty-btn:hover { color: var(--accent); }
+  .plus-icon { font-size: 26px; line-height: 1; font-weight: 300; }
+  .empty-label { font-size: 12px; }
+
+  .head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 20px; }
+  .icon { font-size: 20px; flex-shrink: 0; }
+  .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: 14px; }
+
+  .metric-tag {
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+    background: rgba(70, 194, 138, 0.2); color: var(--ok); letter-spacing: 0.5px;
+  }
+  .metric-tag.warn { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+  .metric-tag.alert { background: rgba(229, 72, 77, 0.2); color: var(--danger); }
 
   .body { flex: 1; display: flex; justify-content: center; gap: 8px; min-height: 140px; }
   .body :global(.fader) { max-width: 104px; }
-  .vu { width: 12px; border-radius: 6px; background: var(--well); border: 1px solid var(--line); overflow: hidden; position: relative; }
+
+  /* Metric Body (OpenStream100 Hardware Monitor) */
+  .metric-body {
+    flex: 1; display: flex; align-items: stretch; gap: 10px; min-height: 140px;
+  }
+  .vu-wrapper { display: flex; }
+  .vu { width: 14px; border-radius: 6px; background: var(--well); border: 1px solid var(--line); overflow: hidden; position: relative; }
   .vu-bar {
     position: absolute; inset: 0;
     background: linear-gradient(to top, var(--ok) 0 62%, var(--accent) 62% 86%, var(--danger) 86% 100%);
-    transition: clip-path 40ms linear;
+    transition: clip-path 80ms ease-out;
   }
+  .metric-bar {
+    background: linear-gradient(to top, var(--ok) 0 60%, #f59e0b 60% 85%, var(--danger) 85% 100%);
+  }
+  .metric-bar.warn {
+    background: linear-gradient(to top, #f59e0b 0 85%, var(--danger) 85% 100%);
+  }
+  .metric-bar.alert {
+    background: var(--danger);
+  }
+
+  .metric-center {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+    min-width: 0; padding: 4px 0;
+  }
+  .big-metric {
+    display: flex; flex-direction: column; align-items: flex-start; line-height: 1;
+  }
+  .big-num {
+    font-size: 28px; font-weight: 700; letter-spacing: -0.5px;
+  }
+  .metric-unit {
+    font-size: 11px; margin-top: 2px;
+  }
+
+  .sparkline-container {
+    width: 100%; height: 32px; margin: 4px 0;
+    background: var(--well); border: 1px solid var(--line); border-radius: 6px;
+    padding: 2px; overflow: hidden;
+  }
+  .sparkline { width: 100%; height: 100%; }
+
+  .pct-bar-bg {
+    width: 100%; height: 6px; border-radius: 3px; background: var(--well);
+    border: 1px solid var(--line); overflow: hidden;
+  }
+  .pct-bar-fill {
+    height: 100%; border-radius: 3px; transition: width 150ms ease;
+  }
+  .pct-bar-fill.warn { background: #f59e0b !important; }
+  .pct-bar-fill.alert { background: var(--danger) !important; }
 
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .pct { font-size: 18px; font-weight: 300; }
@@ -81,4 +317,24 @@
   .mute { min-width: 48px; padding: 6px 10px; font-weight: 500; font-size: 13px; }
   .mute.on { background: var(--danger); border-color: var(--danger); color: #fff; }
   .unavailable { opacity: 0.6; }
+
+  .sys-btn {
+    min-width: 48px; padding: 6px 10px; font-weight: 600; font-size: 11px;
+    background: var(--well); border: 1px solid var(--line); color: var(--fg-muted);
+    border-radius: 6px; cursor: pointer;
+  }
+  .sys-btn:hover { color: var(--fg); border-color: var(--accent); }
+
+  .edit-trigger {
+    position: absolute; top: 8px; right: 8px;
+    width: 22px; height: 22px; padding: 0; border-radius: 6px;
+    background: rgba(15, 17, 21, 0.85); border: 1px solid var(--line);
+    color: var(--fg-muted); font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s ease, color 0.15s ease;
+    z-index: 2; cursor: pointer;
+  }
+  .slot-wrapper:hover .edit-trigger,
+  .edit-trigger:focus { opacity: 1; }
+  .edit-trigger:hover { color: var(--fg); border-color: var(--accent); }
 </style>

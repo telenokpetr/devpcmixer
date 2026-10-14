@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DeckPanel.Core.Actions;
 using DeckPanel.Core.Audio;
 using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Models;
+using DeckPanel.Core.Monitors;
 
 namespace DeckPanel.Core.Protocol;
 
@@ -19,6 +21,14 @@ public static class MessageTypes
     public const string GetSnapshot = "get_snapshot";
     public const string SetPage = "set_page";
     public const string SetProfile = "set_profile";
+    public const string CreateProfile = "create_profile";
+    public const string RenameProfile = "rename_profile";
+    public const string DuplicateProfile = "duplicate_profile";
+    public const string DeleteProfile = "delete_profile";
+    public const string CreatePage = "create_page";
+    public const string RenamePage = "rename_page";
+    public const string DeletePage = "delete_page";
+    public const string MovePage = "move_page";
     public const string Subscribe = "subscribe";
     public const string Unsubscribe = "unsubscribe";
     public const string SetVolume = "set_volume";
@@ -27,6 +37,22 @@ public static class MessageTypes
     public const string SetLink = "set_link";
     public const string SetMuteAll = "set_mute_all";
     public const string AssignApp = "assign_app";
+    public const string SetDefaultDevice = "set_default_device";
+    public const string SetAudienceDevice = "set_audience_device";
+    public const string SetDeviceVolume = "set_device_volume";
+    public const string SetBrightness = "set_brightness";
+    public const string SetContrast = "set_contrast";
+    public const string SetMonitorInput = "set_monitor_input";
+    public const string SetDisplayTopology = "set_display_topology";
+    public const string SaveDisplayProfile = "save_display_profile";
+    public const string ApplyDisplayProfile = "apply_display_profile";
+    public const string DeleteDisplayProfile = "delete_display_profile";
+    public const string GetMonitors = "get_monitors";
+    public const string RunAction = "run_action";
+    public const string SetActionSlot = "set_action_slot";
+    public const string SetTrackSlot = "set_track_slot";
+    public const string GetActionDescriptors = "get_action_descriptors";
+    public const string ObsConnect = "obs_connect";
 
     // агент → панель
     public const string Welcome = "welcome";
@@ -38,6 +64,10 @@ public static class MessageTypes
     public const string Metrics = "metrics";
     public const string Mixer = "mixer";
     public const string Vu = "vu";
+    public const string Monitors = "monitors";
+    public const string ActionDescriptors = "action_descriptors";
+    public const string ActionsState = "actions_state";
+    public const string ActionResult = "action_result";
     public const string Error = "error";
 }
 
@@ -117,11 +147,14 @@ public sealed record MixerMessage(
     bool MuteAll,
     string? Device,
     IReadOnlyList<ChannelState> Channels,
-    IReadOnlyList<AppState> Apps)
+    IReadOnlyList<AppState> Apps,
+    IReadOnlyList<AudioDeviceDef>? Devices = null,
+    string? AudienceDeviceId = null)
 {
     public string Type => MessageTypes.Mixer;
 
-    public static MixerMessage From(MixerState s) => new(s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps);
+    public static MixerMessage From(MixerState s) => new(
+        s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps, s.Devices, s.AudienceDeviceId);
 }
 
 /// <summary>Уровни сигнала по каналам, 0..100. Шлётся 25 раз в секунду подписанным на поток vu.</summary>
@@ -129,3 +162,39 @@ public sealed record VuMessage(long T, IReadOnlyDictionary<string, int> Levels)
 {
     public string Type => MessageTypes.Vu;
 }
+
+/// <summary>Состояние мониторов и профилей дисплеев. Рассылается при подключении и при любых изменениях.</summary>
+public sealed record MonitorsMessage(
+    IReadOnlyList<DisplayMonitor> Monitors,
+    IReadOnlyList<DisplayProfile> Profiles,
+    string? ActiveProfileId,
+    string? CurrentTopology)
+{
+    public string Type => MessageTypes.Monitors;
+
+    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology);
+}
+
+/// <summary>Каталог доступных действий и их параметров. Шлётся при подключении или по запросу.</summary>
+public sealed record ActionDescriptorsMessage(IReadOnlyList<ActionDescriptor> Descriptors)
+{
+    public string Type => MessageTypes.ActionDescriptors;
+}
+
+/// <summary>Динамическое состояние слотов действий, медиаплеера, OBS и Discord. Рассылается при изменениях.</summary>
+public sealed record ActionsStateMessage(
+    MediaState? Media,
+    ObsState? Obs,
+    IReadOnlyDictionary<int, ActionSlotState> Slots,
+    DiscordState? Discord = null)
+{
+    public string Type => MessageTypes.ActionsState;
+}
+
+/// <summary>Результат выполнения действия (в ответ на run_action с полем id).</summary>
+public sealed record ActionResultMessage(bool Success, string? Error, string? ReplyTo)
+{
+    public string Type => MessageTypes.ActionResult;
+}
+
+

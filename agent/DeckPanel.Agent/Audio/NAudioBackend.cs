@@ -133,6 +133,97 @@ public sealed class NAudioBackend : IAudioBackend
         catch (COMException) { return 0; }
     }
 
+    public IReadOnlyList<AudioDeviceDef> GetDevices()
+    {
+        var list = new List<AudioDeviceDef>();
+        string? defaultMultimediaId = null;
+        string? defaultCommunicationsId = null;
+
+        try
+        {
+            using var def = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            defaultMultimediaId = def.ID;
+        }
+        catch (COMException) { }
+
+        try
+        {
+            using var defComm = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Communications);
+            defaultCommunicationsId = defComm.ID;
+        }
+        catch (COMException) { }
+
+        try
+        {
+            var collection = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+            for (var i = 0; i < collection.Count; i++)
+            {
+                var d = collection[i];
+                try
+                {
+                    float vol = 1.0f;
+                    bool muted = false;
+                    try
+                    {
+                        vol = d.AudioEndpointVolume.MasterVolumeLevelScalar;
+                        muted = d.AudioEndpointVolume.Mute;
+                    }
+                    catch (COMException) { }
+
+                    list.Add(new AudioDeviceDef(
+                        d.ID,
+                        d.FriendlyName,
+                        d.ID == defaultMultimediaId,
+                        d.ID == defaultCommunicationsId,
+                        "render",
+                        vol,
+                        muted));
+                }
+                finally
+                {
+                    d.Dispose();
+                }
+            }
+        }
+        catch (COMException) { }
+
+        return list;
+    }
+
+    public bool SetDefaultDevice(string deviceId)
+    {
+        try
+        {
+            var ok1 = WindowsPolicyConfig.SetDefaultEndpoint(deviceId, ERole.eConsole);
+            var ok2 = WindowsPolicyConfig.SetDefaultEndpoint(deviceId, ERole.eMultimedia);
+            return ok1 || ok2;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
+    {
+        try
+        {
+            var device = _enumerator.GetDevice(deviceId);
+            if (device is null) return;
+            try
+            {
+                var ep = device.AudioEndpointVolume;
+                if (volume is { } v) ep.MasterVolumeLevelScalar = Math.Clamp(v, 0f, 1f);
+                if (muted is { } m) ep.Mute = m;
+            }
+            finally
+            {
+                device.Dispose();
+            }
+        }
+        catch (COMException) { }
+    }
+
     /// <summary>Имя процесса и понятное название приложения. Кэшируется: чтение версии файла не бесплатно.</summary>
     private (string Process, string Description) Describe(int pid)
     {

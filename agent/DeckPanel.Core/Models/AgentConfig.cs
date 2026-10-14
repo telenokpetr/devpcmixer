@@ -11,6 +11,32 @@ public sealed class AgentConfig
     public List<Profile> Profiles { get; set; } = new();
     public List<PairedDevice> PairedDevices { get; set; } = new();
     public MixerConfig Mixer { get; set; } = new();
+    public MonitorsConfig Monitors { get; set; } = new();
+    public HardwareConfig Hardware { get; set; } = new();
+}
+
+/// <summary>Настройки аппаратного моста (контроллеры ESP32 / Arduino через USB-Serial COM-порт).</summary>
+public sealed class HardwareConfig
+{
+    public bool Enabled { get; set; } = true;
+    public string PortName { get; set; } = "auto";
+    public int BaudRate { get; set; } = 115200;
+    public double VolumeStep { get; set; } = 2.0;
+}
+
+/// <summary>Настройки мониторов и сохранённые профили дисплеев.</summary>
+public sealed class MonitorsConfig
+{
+    public string? ActiveProfileId { get; set; }
+    public List<DisplayProfileConfig> Profiles { get; set; } = new();
+}
+
+public sealed class DisplayProfileConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Профиль";
+    public string? Topology { get; set; }
+    public string? EncodedConfig { get; set; }
 }
 
 /// <summary>Настройки микшера: активный микс, режимы, уровни каналов и привязка приложений к каналам.</summary>
@@ -22,6 +48,9 @@ public sealed class MixerConfig
 
     /// <summary>Канал для приложений без правила. Приложения, которых нет в Rules, попадают сюда.</summary>
     public string FallbackChannel { get; set; } = Models.Channels.Game;
+
+    /// <summary>Идентификатор устройства вывода для Audience (микс зрителей в OBS) или null.</summary>
+    public string? AudienceDeviceId { get; set; }
 
     public Dictionary<string, ChannelLevel> Channels { get; set; } = new();
 

@@ -72,10 +72,16 @@ jobs:
           if (-not $up) { throw 'agent did not start within 40 seconds' }
           node tests/smoke/protocol.mjs ws://localhost:4780/ws
           if ($LASTEXITCODE -ne 0) { throw 'protocol smoke test failed' }
+          node tests/smoke/profiles.mjs ws://localhost:4780/ws --print
+          if ($LASTEXITCODE -ne 0) { throw 'profiles smoke test failed' }
           node tests/smoke/metrics.mjs ws://localhost:4780/ws --print
           if ($LASTEXITCODE -ne 0) { throw 'metrics smoke test failed' }
           node tests/smoke/mixer.mjs ws://localhost:4780/ws --print
           if ($LASTEXITCODE -ne 0) { throw 'mixer smoke test failed' }
+          node tests/smoke/monitors.mjs ws://localhost:4780/ws --print
+          if ($LASTEXITCODE -ne 0) { throw 'monitors smoke test failed' }
+          node tests/smoke/actions.mjs ws://localhost:4780/ws --print
+          if ($LASTEXITCODE -ne 0) { throw 'actions smoke test failed' }
           Stop-Process -Id $agent.Id -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:

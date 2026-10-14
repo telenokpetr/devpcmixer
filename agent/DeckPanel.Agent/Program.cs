@@ -1,12 +1,17 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using DeckPanel.Agent.Actions;
 using DeckPanel.Agent.Audio;
+using DeckPanel.Agent.Hardware;
 using DeckPanel.Agent.Metrics;
+using DeckPanel.Agent.Monitors;
 using DeckPanel.Agent.Server;
 using DeckPanel.Agent.Tray;
+using DeckPanel.Core.Actions;
 using DeckPanel.Core.Audio;
 using DeckPanel.Core.Config;
 using DeckPanel.Core.Metrics;
+using DeckPanel.Core.Monitors;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.State;
 
@@ -82,11 +87,33 @@ internal static class Program
         builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
         builder.Services.AddSingleton(_ => new MixerService(
             config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend()));
+        builder.Services.AddSingleton(_ => new MonitorsService(
+            config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend()));
+        builder.Services.AddSingleton<ActionsService>();
+        builder.Services.AddSingleton<BuiltinActionHandler>();
+        builder.Services.AddSingleton<WindowsMediaActionHandler>();
+        builder.Services.AddSingleton<ObsActionHandler>();
+        builder.Services.AddSingleton<DiscordActionHandler>();
+        builder.Services.AddSingleton<MetricsActionHandler>();
+        builder.Services.AddSingleton<SerialHardwareBridge>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<SerialHardwareBridge>());
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();
 
         var app = builder.Build();
-        app.Services.GetRequiredService<MixerService>().Start();
+        var mixer = app.Services.GetRequiredService<MixerService>();
+        var hwBridge = app.Services.GetRequiredService<SerialHardwareBridge>();
+        mixer.VuSampled += s => hwBridge.SendVuLevels(s.Levels);
+        mixer.Start();
+        app.Services.GetRequiredService<MonitorsService>().Start();
+
+        var actions = app.Services.GetRequiredService<ActionsService>();
+        actions.RegisterHandler(app.Services.GetRequiredService<BuiltinActionHandler>());
+        actions.RegisterHandler(app.Services.GetRequiredService<WindowsMediaActionHandler>());
+        actions.RegisterHandler(app.Services.GetRequiredService<ObsActionHandler>());
+        actions.RegisterHandler(app.Services.GetRequiredService<DiscordActionHandler>());
+        actions.RegisterHandler(app.Services.GetRequiredService<MetricsActionHandler>());
+
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.MapAgentEndpoints();
 

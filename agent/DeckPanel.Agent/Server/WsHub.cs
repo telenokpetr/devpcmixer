@@ -3,8 +3,11 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using DeckPanel.Agent.Actions;
+using DeckPanel.Core.Actions;
 using DeckPanel.Core.Audio;
 using DeckPanel.Core.Metrics;
+using DeckPanel.Core.Monitors;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.Protocol;
 using DeckPanel.Core.State;
@@ -18,20 +21,37 @@ public sealed class WsHub
     private readonly PairingService _pairing;
     private readonly MetricsService _metrics;
     private readonly MixerService _mixer;
+    private readonly MonitorsService _monitors;
+    private readonly ActionsService _actions;
+    private readonly ObsActionHandler? _obsHandler;
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
 
-    public WsHub(AgentState state, PairingService pairing, MetricsService metrics, MixerService mixer, ILogger<WsHub> log)
+    public WsHub(
+        AgentState state,
+        PairingService pairing,
+        MetricsService metrics,
+        MixerService mixer,
+        MonitorsService monitors,
+        ActionsService actions,
+        ObsActionHandler? obsHandler,
+        ILogger<WsHub> log)
     {
         _state = state;
         _pairing = pairing;
         _metrics = metrics;
         _mixer = mixer;
+        _monitors = monitors;
+        _actions = actions;
+        _obsHandler = obsHandler;
         _log = log;
         _state.Changed += s => _ = BroadcastAsync(s);
+        _state.SnapshotChanged += snap => _ = BroadcastAsync(snap);
         _metrics.Sampled += OnMetricsSampled;
         _mixer.StateChanged += st => _ = BroadcastAsync(MixerMessage.From(st));
         _mixer.VuSampled += v => _ = BroadcastToStreamAsync(Streams.Vu, new VuMessage(v.Timestamp, v.Levels));
+        _monitors.StateChanged += ms => _ = BroadcastAsync(MonitorsMessage.From(ms));
+        _actions.StateChanged += actMsg => _ = BroadcastAsync(actMsg);
     }
 
     private void OnMetricsSampled(MetricsSample sample) =>
@@ -114,6 +134,9 @@ public sealed class WsHub
                 case MessageTypes.GetSnapshot:
                     await s.SendAsync(_state.Snapshot(), ct);
                     await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
+                    await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
+                    await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
+                    await s.SendAsync(_actions.GetState(), ct);
                     break;
 
                 case MessageTypes.SetVolume:
@@ -165,6 +188,36 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.SetDefaultDevice:
+                {
+                    var devId = root.TryGetProperty("deviceId", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(devId) || !_mixer.SetDefaultDevice(devId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось установить устройство по умолчанию", id), ct);
+                    break;
+                }
+
+                case MessageTypes.SetAudienceDevice:
+                {
+                    var devId = root.TryGetProperty("deviceId", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                    _mixer.SetAudienceDevice(devId);
+                    break;
+                }
+
+                case MessageTypes.SetDeviceVolume:
+                {
+                    var devId = root.TryGetProperty("deviceId", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                    float? vol = null;
+                    if (root.TryGetProperty("value", out var v) && v.TryGetDouble(out var dVal)) vol = (float)(dVal / 100.0);
+                    else if (root.TryGetProperty("volume", out var v2) && v2.TryGetDouble(out var dVal2)) vol = (float)(dVal2 > 1.0 ? dVal2 / 100.0 : dVal2);
+
+                    bool? muted = root.TryGetProperty("muted", out var m) && m.ValueKind is (JsonValueKind.True or JsonValueKind.False) ? m.GetBoolean() : null;
+                    if (string.IsNullOrWhiteSpace(devId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужен deviceId", id), ct);
+                    else
+                        _mixer.SetDeviceVolume(devId, vol, muted);
+                    break;
+                }
+
                 case MessageTypes.SetPage:
                 {
                     var pageId = root.TryGetProperty("pageId", out var p) ? p.GetString() : null;
@@ -178,6 +231,222 @@ public sealed class WsHub
                     var profileId = root.TryGetProperty("profileId", out var p) ? p.GetString() : null;
                     if (profileId is null || !_state.SetProfile(profileId))
                         await s.SendAsync(new ErrorMessage("not_found", "Профиль не найден", id), ct);
+                    break;
+                }
+
+                case MessageTypes.CreateProfile:
+                {
+                    var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    var copyId = root.TryGetProperty("copyFromProfileId", out var cp) && cp.ValueKind == JsonValueKind.String ? cp.GetString() : null;
+                    var prof = _state.CreateProfile(name, copyId);
+                    if (prof is null)
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось создать профиль (лимит 12 профилей)", id), ct);
+                    break;
+                }
+
+                case MessageTypes.RenameProfile:
+                {
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    if (profId is null || name is null || !_state.RenameProfile(profId, name))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось переименовать профиль", id), ct);
+                    break;
+                }
+
+                case MessageTypes.DuplicateProfile:
+                {
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    if (profId is null || _state.DuplicateProfile(profId, name) is null)
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось дублировать профиль", id), ct);
+                    break;
+                }
+
+                case MessageTypes.DeleteProfile:
+                {
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    if (profId is null || !_state.DeleteProfile(profId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нельзя удалить единственный или несуществующий профиль", id), ct);
+                    break;
+                }
+
+                case MessageTypes.CreatePage:
+                {
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    var page = _state.CreatePage(profId, name);
+                    if (page is null)
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось создать страницу (лимит 8 страниц на профиль)", id), ct);
+                    break;
+                }
+
+                case MessageTypes.RenamePage:
+                {
+                    var pageId = root.TryGetProperty("pageId", out var pg) && pg.ValueKind == JsonValueKind.String ? pg.GetString() : null;
+                    var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    if (pageId is null || name is null || !_state.RenamePage(pageId, name, profId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось переименовать страницу", id), ct);
+                    break;
+                }
+
+                case MessageTypes.DeletePage:
+                {
+                    var pageId = root.TryGetProperty("pageId", out var pg) && pg.ValueKind == JsonValueKind.String ? pg.GetString() : null;
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    if (pageId is null || !_state.DeletePage(pageId, profId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нельзя удалить единственную страницу", id), ct);
+                    break;
+                }
+
+                case MessageTypes.MovePage:
+                {
+                    var pageId = root.TryGetProperty("pageId", out var pg) && pg.ValueKind == JsonValueKind.String ? pg.GetString() : null;
+                    var delta = root.TryGetProperty("delta", out var d) && d.TryGetInt32(out var dv) ? dv : 0;
+                    var profId = root.TryGetProperty("profileId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+                    if (pageId is null || delta == 0 || !_state.MovePage(pageId, delta, profId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось переместить страницу", id), ct);
+                    break;
+                }
+
+                case MessageTypes.GetMonitors:
+                    await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
+                    break;
+
+                case MessageTypes.SetBrightness:
+                {
+                    var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
+                    if (monId is null || !root.TryGetProperty("value", out var v) || !v.TryGetInt32(out var value))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и value (число 0..100)", id), ct);
+                    else
+                        _monitors.SetBrightness(monId, value);
+                    break;
+                }
+
+                case MessageTypes.SetContrast:
+                {
+                    var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
+                    if (monId is null || !root.TryGetProperty("value", out var v) || !v.TryGetInt32(out var value))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и value (число 0..100)", id), ct);
+                    else
+                        _monitors.SetContrast(monId, value);
+                    break;
+                }
+
+                case MessageTypes.SetMonitorInput:
+                {
+                    var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
+                    if (monId is null || !root.TryGetProperty("inputCode", out var code) || !code.TryGetInt32(out var inputCode))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и inputCode (число)", id), ct);
+                    else
+                        _monitors.SetInput(monId, inputCode);
+                    break;
+                }
+
+                case MessageTypes.SetDisplayTopology:
+                {
+                    var top = root.TryGetProperty("topology", out var tEl) && tEl.ValueKind == JsonValueKind.String ? tEl.GetString() : null;
+                    if (top is null || !_monitors.SetTopology(top))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Неверная топология дисплея", id), ct);
+                    break;
+                }
+
+                case MessageTypes.SaveDisplayProfile:
+                {
+                    var name = root.TryGetProperty("name", out var nEl) && nEl.ValueKind == JsonValueKind.String ? nEl.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(name) || !_monitors.SaveProfile(name))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось сохранить профиль дисплеев", id), ct);
+                    break;
+                }
+
+                case MessageTypes.ApplyDisplayProfile:
+                {
+                    var profId = root.TryGetProperty("profileId", out var pEl) && pEl.ValueKind == JsonValueKind.String ? pEl.GetString() : null;
+                    if (profId is null || !_monitors.ApplyProfile(profId))
+                        await s.SendAsync(new ErrorMessage("not_found", "Профиль дисплеев не найден", id), ct);
+                    break;
+                }
+
+                case MessageTypes.DeleteDisplayProfile:
+                {
+                    var profId = root.TryGetProperty("profileId", out var pEl) && pEl.ValueKind == JsonValueKind.String ? pEl.GetString() : null;
+                    if (profId is null || !_monitors.DeleteProfile(profId))
+                        await s.SendAsync(new ErrorMessage("not_found", "Профиль дисплеев не найден", id), ct);
+                    break;
+                }
+
+                case MessageTypes.GetActionDescriptors:
+                    await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
+                    break;
+
+                case MessageTypes.RunAction:
+                {
+                    if (root.TryGetProperty("slotIndex", out var si) && si.TryGetInt32(out var slotIdx))
+                    {
+                        var res = await _actions.ExecuteSlotAsync(slotIdx, ct);
+                        await s.SendAsync(new ActionResultMessage(res.Success, res.Error, id), ct);
+                    }
+                    else if (root.TryGetProperty("actionType", out var at) && at.ValueKind == JsonValueKind.String)
+                    {
+                        var pDict = new Dictionary<string, string>();
+                        if (root.TryGetProperty("params", out var pObj) && pObj.ValueKind == JsonValueKind.Object)
+                        {
+                            foreach (var prop in pObj.EnumerateObject())
+                                pDict[prop.Name] = prop.Value.ToString();
+                        }
+                        var res = await _actions.ExecuteActionAsync(at.GetString()!, pDict, ct);
+                        await s.SendAsync(new ActionResultMessage(res.Success, res.Error, id), ct);
+                    }
+                    else
+                    {
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужен slotIndex или actionType", id), ct);
+                    }
+                    break;
+                }
+
+                case MessageTypes.SetActionSlot:
+                {
+                    var pageId = root.TryGetProperty("pageId", out var pg) && pg.ValueKind == JsonValueKind.String ? pg.GetString() : null;
+                    var index = root.TryGetProperty("index", out var idx) && idx.TryGetInt32(out var iVal) ? iVal : -1;
+                    var actionType = root.TryGetProperty("actionType", out var aType) && aType.ValueKind == JsonValueKind.String ? aType.GetString() : null;
+                    var name = root.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
+                    var icon = root.TryGetProperty("icon", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() ?? "" : "";
+
+                    var pDict = new Dictionary<string, string>();
+                    if (root.TryGetProperty("params", out var pObj) && pObj.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var prop in pObj.EnumerateObject())
+                            pDict[prop.Name] = prop.Value.ToString();
+                    }
+
+                    if (pageId is null || index < 0 || !_actions.SetActionSlot(pageId, index, actionType, name, icon, pDict))
+                    {
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось настроить слот действия", id), ct);
+                    }
+                    break;
+                }
+
+                case MessageTypes.SetTrackSlot:
+                {
+                    var pageId = root.TryGetProperty("pageId", out var pg) && pg.ValueKind == JsonValueKind.String ? pg.GetString() : null;
+                    var index = root.TryGetProperty("index", out var idx) && idx.TryGetInt32(out var iVal) ? iVal : -1;
+                    var channel = root.TryGetProperty("channel", out var ch) && ch.ValueKind == JsonValueKind.String ? ch.GetString() : null;
+                    var name = root.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
+                    var icon = root.TryGetProperty("icon", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() ?? "" : "";
+                    var color = root.TryGetProperty("color", out var cl) && cl.ValueKind == JsonValueKind.String ? cl.GetString() ?? "" : "";
+
+                    if (pageId is null || index < 0 || !_state.SetTrackSlot(pageId, index, channel, name, icon, color))
+                    {
+                        await s.SendAsync(new ErrorMessage("bad_request", "Не удалось настроить слот трека", id), ct);
+                    }
+                    break;
+                }
+
+                case MessageTypes.ObsConnect:
+                {
+                    var url = root.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+                    var pwd = root.TryGetProperty("password", out var pw) && pw.ValueKind == JsonValueKind.String ? pw.GetString() : null;
+                    _obsHandler?.Configure(url, pwd);
                     break;
                 }
 
@@ -280,6 +549,9 @@ public sealed class WsHub
         {
             await s.SendAsync(_state.Snapshot(), ct);
             await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
+            await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
+            await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
+            await s.SendAsync(_actions.GetState(), ct);
         }
     }
 
@@ -303,6 +575,9 @@ public sealed class WsHub
         await s.SendAsync(new PairedMessage(result.Token!, result.Device.Id), ct);
         await s.SendAsync(_state.Snapshot(), ct);
         await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
+        await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
+        await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
+        await s.SendAsync(_actions.GetState(), ct);
     }
 
     public async Task BroadcastAsync<T>(T message)

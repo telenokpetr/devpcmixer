@@ -35,22 +35,142 @@ export interface ChannelState {
   /** true: канал управляет громкостью приложений; пока false, приложения сохраняют свою громкость */
   engaged: boolean
 }
+export interface AudioDeviceDef {
+  id: string
+  name: string
+  isDefault: boolean
+  isDefaultCommunications: boolean
+  flow: string
+  volume: number
+  muted: boolean
+}
+
 export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean }
 export interface MixerMsg {
   type: 'mixer'; activeMix: MixName; link: boolean; muteAll: boolean
   device?: string; channels: ChannelState[]; apps: AppState[]
+  devices?: AudioDeviceDef[]
+  audienceDeviceId?: string | null
 }
 /** levels: уровень сигнала по каналам, целое 0..100 по шкале от -60 до 0 дБ */
 export interface VuMsg { type: 'vu'; t: number; levels: Record<string, number> }
 
+export interface MonitorInputDef { code: number; name: string }
+export interface DisplayMonitor {
+  id: string
+  name: string
+  isInternal: boolean
+  brightness: number | null
+  contrast: number | null
+  supportedCapabilities: string[]
+  inputs: MonitorInputDef[]
+  activeInput: number | null
+  isOnline: boolean
+}
+
+export interface DisplayProfile {
+  id: string
+  name: string
+  topology?: string | null
+  encodedConfig?: string | null
+}
+
+export interface MonitorsMsg {
+  type: 'monitors'
+  monitors: DisplayMonitor[]
+  profiles: DisplayProfile[]
+  activeProfileId?: string | null
+  currentTopology?: string | null
+}
+
+export interface ActionParamDef {
+  name: string
+  label: string
+  type: string
+  options?: string[] | null
+  defaultValue?: string | null
+}
+
+export interface ActionDescriptor {
+  type: string
+  name: string
+  category: string
+  defaultIcon: string
+  parameters: ActionParamDef[]
+}
+
+export interface ActionSlotState {
+  active: boolean
+  title?: string | null
+  subtitle?: string | null
+  icon?: string | null
+}
+
+export interface MediaState {
+  isPlaying: boolean
+  title?: string | null
+  artist?: string | null
+  album?: string | null
+}
+
+export interface ObsState {
+  connected: boolean
+  streaming: boolean
+  recording: boolean
+  currentScene?: string | null
+  scenes: string[]
+}
+
+export interface DiscordState {
+  connected: boolean
+  muted: boolean
+  deafened: boolean
+  username?: string | null
+}
+
+export interface ActionDescriptorsMsg {
+  type: 'action_descriptors'
+  descriptors: ActionDescriptor[]
+}
+
+export interface ActionsStateMsg {
+  type: 'actions_state'
+  media?: MediaState | null
+  obs?: ObsState | null
+  discord?: DiscordState | null
+  slots: Record<number, ActionSlotState>
+}
+
+export interface ActionResultMsg {
+  type: 'action_result'
+  success: boolean
+  error?: string | null
+  replyTo?: string | null
+}
+
 export type ServerMsg =
-  | WelcomeMsg | PairedMsg | PongMsg | SnapshotMsg | StateMsg | ErrorMsg | MetricsInfoMsg | MetricsMsg | MixerMsg | VuMsg
+  | WelcomeMsg
+  | PairedMsg
+  | PongMsg
+  | SnapshotMsg
+  | StateMsg
+  | ErrorMsg
+  | MetricsInfoMsg
+  | MetricsMsg
+  | MixerMsg
+  | VuMsg
+  | MonitorsMsg
+  | ActionDescriptorsMsg
+  | ActionsStateMsg
+  | ActionResultMsg
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
   | { type: 'pair'; pin: string; clientName: string }
   | { type: 'ping' }
   | { type: 'get_snapshot' }
+  | { type: 'get_monitors' }
+  | { type: 'get_action_descriptors' }
   | { type: 'set_page'; pageId: string }
   | { type: 'set_profile'; profileId: string }
   | { type: 'subscribe'; streams: string[] }
@@ -61,3 +181,26 @@ export type ClientMsg =
   | { type: 'set_link'; link: boolean }
   | { type: 'set_mute_all'; muted: boolean }
   | { type: 'assign_app'; process: string; channel: string }
+  | { type: 'set_brightness'; monitorId: string; value: number }
+  | { type: 'set_contrast'; monitorId: string; value: number }
+  | { type: 'set_monitor_input'; monitorId: string; inputCode: number }
+  | { type: 'set_display_topology'; topology: string }
+  | { type: 'save_display_profile'; name: string }
+  | { type: 'apply_display_profile'; profileId: string }
+  | { type: 'delete_display_profile'; profileId: string }
+  | { type: 'run_action'; slotIndex?: number; actionType?: string; params?: Record<string, string> }
+  | { type: 'set_action_slot'; pageId: string; index: number; actionType?: string | null; name: string; icon: string; params: Record<string, string> }
+  | { type: 'set_track_slot'; pageId: string; index: number; channel?: string | null; name: string; icon: string; color: string }
+  | { type: 'obs_connect'; url?: string; password?: string }
+  | { type: 'set_default_device'; deviceId: string }
+  | { type: 'set_audience_device'; deviceId: string | null }
+  | { type: 'set_device_volume'; deviceId: string; value?: number; volume?: number; muted?: boolean }
+  | { type: 'create_profile'; name?: string; copyFromProfileId?: string }
+  | { type: 'rename_profile'; profileId: string; name: string }
+  | { type: 'duplicate_profile'; profileId: string; name?: string }
+  | { type: 'delete_profile'; profileId: string }
+  | { type: 'create_page'; profileId?: string; name?: string }
+  | { type: 'rename_page'; pageId: string; name: string; profileId?: string }
+  | { type: 'delete_page'; pageId: string; profileId?: string }
+  | { type: 'move_page'; pageId: string; delta: number; profileId?: string }
+

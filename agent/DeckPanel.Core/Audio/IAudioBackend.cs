@@ -37,4 +37,13 @@ public interface IAudioBackend : IDisposable
     void SetMic(float? volume, bool? muted);
 
     float GetMicPeak();
+
+    /// <summary>Перечисление устройств вывода звука.</summary>
+    IReadOnlyList<AudioDeviceDef> GetDevices();
+
+    /// <summary>Смена устройства воспроизведения по умолчанию в Windows.</summary>
+    bool SetDefaultDevice(string deviceId);
+
+    /// <summary>Управление мастер-громкостью и mute конкретного устройства.</summary>
+    void SetDeviceVolume(string deviceId, float? volume, bool? muted);
 }

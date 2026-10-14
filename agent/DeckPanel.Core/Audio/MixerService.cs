@@ -32,6 +32,7 @@ public sealed class MixerService : IDisposable
     private volatile bool _stop;
 
     private List<AudioSession> _sessions = new();
+    private List<AudioDeviceDef> _devices = new();
     private MicState? _mic;
     private string? _device;
 
@@ -245,6 +246,47 @@ public sealed class MixerService : IDisposable
 
     public int VuSubscribers => Volatile.Read(ref _vuSubscribers);
 
+    public bool SetDefaultDevice(string deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return false;
+        bool success;
+        lock (_sync)
+        {
+            if (_backend is null) return false;
+            success = _backend.SetDefaultDevice(deviceId);
+            if (success) _refreshRequested = true;
+        }
+        if (success) RaiseChanged();
+        return success;
+    }
+
+    public bool SetAudienceDevice(string? deviceId)
+    {
+        lock (_sync)
+        {
+            _cfg.AudienceDeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
+            Touched();
+        }
+        RaiseChanged();
+        return true;
+    }
+
+    public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return;
+        lock (_sync)
+        {
+            _backend?.SetDeviceVolume(deviceId, volume, muted);
+            _refreshRequested = true;
+        }
+        RaiseChanged();
+    }
+
+    public IReadOnlyList<AudioDeviceDef> GetDevices()
+    {
+        lock (_sync) return _devices.ToList();
+    }
+
     // ------------------------------------------------------------- состояние
 
     public MixerState GetState()
@@ -292,7 +334,7 @@ public sealed class MixerService : IDisposable
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps);
+        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps, _devices, _cfg.AudienceDeviceId);
     }
 
     /// <summary>Громкость канала Creator, как её видит пользователь: заданная, если канал управляет приложениями, иначе текущая из Windows.</summary>
@@ -346,16 +388,19 @@ public sealed class MixerService : IDisposable
             IReadOnlyList<AudioSession> sessions;
             MicState? mic = null;
             string? device;
+            IReadOnlyList<AudioDeviceDef> devices;
             try
             {
                 sessions = backend.GetSessions();
                 mic = backend.GetMic();
                 device = backend.DeviceName;
+                devices = backend.GetDevices();
             }
             catch (Exception)
             {
                 sessions = Array.Empty<AudioSession>();
                 device = null;
+                devices = Array.Empty<AudioDeviceDef>();
             }
 
             lock (_sync)
@@ -363,6 +408,7 @@ public sealed class MixerService : IDisposable
                 _sessions = sessions.ToList();
                 _mic = mic;
                 _device = device;
+                _devices = devices.ToList();
                 _lastRefresh = now;
                 _refreshRequested = false;
                 var live = _sessions.Select(s => s.Id).ToHashSet();

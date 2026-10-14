@@ -31,13 +31,25 @@ public sealed record AppState(
     bool Muted,
     bool Active);
 
+/// <summary>Аудиоустройство воспроизведения или записи Windows.</summary>
+public sealed record AudioDeviceDef(
+    string Id,
+    string Name,
+    bool IsDefault,
+    bool IsDefaultCommunications,
+    string Flow = "render",
+    float Volume = 1.0f,
+    bool Muted = false);
+
 public sealed record MixerState(
     string ActiveMix,
     bool Link,
     bool MuteAll,
     string? Device,
     IReadOnlyList<ChannelState> Channels,
-    IReadOnlyList<AppState> Apps);
+    IReadOnlyList<AppState> Apps,
+    IReadOnlyList<AudioDeviceDef>? Devices = null,
+    string? AudienceDeviceId = null);
 
 /// <summary>Уровни сигнала по каналам, 0..100 по шкале от -60 до 0 дБ.</summary>
 public sealed record VuSample(long Timestamp, IReadOnlyDictionary<string, int> Levels);

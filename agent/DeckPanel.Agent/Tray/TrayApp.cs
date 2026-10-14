@@ -33,6 +33,21 @@ internal sealed class TrayApp : ApplicationContext
             menu.Items.Add(new ToolStripMenuItem("Запущен от администратора") { Enabled = false, Checked = true });
         else
             menu.Items.Add("Перезапустить от администратора", null, (_, _) => RestartElevated());
+
+        var autoStartItem = new ToolStripMenuItem("Запускать при старте Windows")
+        {
+            Checked = DeckPanel.Agent.WinSystem.AutoStartManager.IsEnabled()
+        };
+        autoStartItem.Click += (_, _) =>
+        {
+            var next = !autoStartItem.Checked;
+            if (DeckPanel.Agent.WinSystem.AutoStartManager.SetEnabled(next))
+            {
+                autoStartItem.Checked = next;
+            }
+        };
+        menu.Items.Add(autoStartItem);
+
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Exit());
 

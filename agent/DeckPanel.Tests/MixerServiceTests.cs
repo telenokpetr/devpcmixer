@@ -40,6 +40,34 @@ public class MixerServiceTests
         }
 
         public float GetMicPeak() => MicPeak;
+
+        public List<AudioDeviceDef> Devices = new()
+        {
+            new AudioDeviceDef("dev-1", "Test speakers", true, true, "render", 1.0f, false),
+            new AudioDeviceDef("dev-2", "Test headphones", false, false, "render", 0.7f, false),
+            new AudioDeviceDef("dev-vbcable", "VB-Audio Cable", false, false, "render", 1.0f, false),
+        };
+        public readonly List<(string DeviceId, float? Volume, bool? Muted)> DeviceCalls = new();
+
+        public IReadOnlyList<AudioDeviceDef> GetDevices() => Devices.ToList();
+
+        public bool SetDefaultDevice(string deviceId)
+        {
+            var found = Devices.Any(d => d.Id == deviceId);
+            if (!found) return false;
+            for (int i = 0; i < Devices.Count; i++)
+                Devices[i] = Devices[i] with { IsDefault = Devices[i].Id == deviceId };
+            return true;
+        }
+
+        public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
+        {
+            DeviceCalls.Add((deviceId, volume, muted));
+            var i = Devices.FindIndex(d => d.Id == deviceId);
+            if (i < 0) return;
+            Devices[i] = Devices[i] with { Volume = volume ?? Devices[i].Volume, Muted = muted ?? Devices[i].Muted };
+        }
+
         public void Dispose() => Disposed = true;
     }
 
@@ -569,5 +597,53 @@ public class MixerServiceTests
         var rig = new Rig();
         rig.Dispose();
         Assert.True(rig.Backend.Disposed);
+    }
+
+    [Fact]
+    public void SetDefaultDevice_UpdatesStateAndDevices()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+
+        var state = rig.Mixer.GetState();
+        Assert.NotNull(state.Devices);
+        Assert.Equal(3, state.Devices.Count);
+        Assert.True(state.Devices.First(d => d.Id == "dev-1").IsDefault);
+
+        var success = rig.Mixer.SetDefaultDevice("dev-2");
+        Assert.True(success);
+
+        rig.Tick();
+        var updated = rig.Mixer.GetState();
+        Assert.True(updated.Devices!.First(d => d.Id == "dev-2").IsDefault);
+        Assert.False(updated.Devices!.First(d => d.Id == "dev-1").IsDefault);
+    }
+
+    [Fact]
+    public void SetAudienceDevice_PersistsAndReportsInState()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+
+        Assert.Null(rig.Mixer.GetState().AudienceDeviceId);
+
+        rig.Mixer.SetAudienceDevice("dev-vbcable");
+        Assert.Equal("dev-vbcable", rig.Mixer.GetState().AudienceDeviceId);
+        Assert.Equal("dev-vbcable", rig.Cfg.AudienceDeviceId);
+
+        // Сброс устройства Audience
+        rig.Mixer.SetAudienceDevice(null);
+        Assert.Null(rig.Mixer.GetState().AudienceDeviceId);
+        Assert.Null(rig.Cfg.AudienceDeviceId);
+    }
+
+    [Fact]
+    public void SetDeviceVolume_UpdatesDeviceInBackend()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+
+        rig.Mixer.SetDeviceVolume("dev-2", 0.5f, true);
+        Assert.Contains(rig.Backend.DeviceCalls, c => c.DeviceId == "dev-2" && c.Volume == 0.5f && c.Muted == true);
     }
 }
