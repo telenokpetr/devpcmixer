@@ -13,12 +13,16 @@ public sealed class AgentConfig
     public MixerConfig Mixer { get; set; } = new();
     public MonitorsConfig Monitors { get; set; } = new();
     public HardwareConfig Hardware { get; set; } = new();
+    public Security.SecurityConfig Security { get; set; } = new();
 }
 
 /// <summary>Настройки аппаратного моста (контроллеры ESP32 / Arduino через USB-Serial COM-порт).</summary>
 public sealed class HardwareConfig
 {
-    public bool Enabled { get; set; } = true;
+    /// <summary>Выключен по умолчанию: открытие чужих COM-портов может сбросить устройство или инициировать Bluetooth-соединение.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Имя порта (COM5) или "auto": тогда пробуются только USB-порты.</summary>
     public string PortName { get; set; } = "auto";
     public int BaudRate { get; set; } = 115200;
     public double VolumeStep { get; set; } = 2.0;

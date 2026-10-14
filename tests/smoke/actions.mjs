@@ -94,15 +94,27 @@ const directRes = await waitFor(m => m.type === 'action_result' && m.replyTo ===
 if (!directRes.success) fail('direct action failed: ' + directRes.error)
 ok('direct action audio:toggle_link executed successfully')
 
-// 6b. Выполняем прямое действие discord:mute_toggle
-send({ type: 'run_action', actionType: 'discord:mute_toggle', params: { hotkey: 'Ctrl+Shift+M' }, id: 'act-discord' })
-const discordRes = await waitFor(m => m.type === 'action_result' && m.replyTo === 'act-discord', 4000, 'action_result for discord:mute_toggle')
-if (!discordRes.success) fail('discord action failed: ' + discordRes.error)
-ok('direct action discord:mute_toggle executed successfully')
+// 6b. Опасные действия (клавиши, запуск программ, питание, Discord с запасным вариантом на клавишах) нельзя вызвать
+// прямым запросом: только из настроенного слота. Скрипт ничего не нажимает на ПК, проверяется только отказ.
+for (const [type, params] of [
+  ['hotkey', { keys: 'Ctrl+Alt+Delete' }],
+  ['builtin:launch', { target: 'calc.exe' }],
+  ['system.lock', {}],
+]) {
+  const rid = 'forbid-' + type
+  send({ type: 'run_action', actionType: type, params, id: rid })
+  const e = await waitFor(m => m.type === 'error' && m.replyTo === rid, 4000, 'forbidden for ' + type)
+  if (e.code !== 'forbidden') fail(`direct ${type} must be forbidden, got ${e.code}`)
+}
+ok('dangerous actions are rejected when run directly (hotkey, launch, system)')
 
 // 7. Проверяем obs_connect
+send({ type: 'obs_connect', url: 'ws://attacker.example:4455', password: '', id: 'obs-bad' })
+const obsErr = await waitFor(m => m.type === 'error' && m.replyTo === 'obs-bad', 3000, 'obs_connect to a public host rejected')
+if (obsErr.code !== 'bad_request') fail('public OBS address must be rejected')
+ok('obs_connect to a public address is rejected')
 send({ type: 'obs_connect', url: 'ws://localhost:4455', password: '' })
-ok('obs_connect command sent')
+ok('obs_connect to localhost accepted')
 
 // 8. Проверяем отклонение некорректного run_action (без slotIndex и actionType)
 send({ type: 'run_action', id: 'act-invalid' })

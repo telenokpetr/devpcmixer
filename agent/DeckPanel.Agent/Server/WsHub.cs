@@ -10,6 +10,7 @@ using DeckPanel.Core.Metrics;
 using DeckPanel.Core.Monitors;
 using DeckPanel.Core.Pairing;
 using DeckPanel.Core.Protocol;
+using DeckPanel.Core.Security;
 using DeckPanel.Core.State;
 
 namespace DeckPanel.Agent.Server;
@@ -394,7 +395,16 @@ public sealed class WsHub
                             foreach (var prop in pObj.EnumerateObject())
                                 pDict[prop.Name] = prop.Value.ToString();
                         }
-                        var res = await _actions.ExecuteActionAsync(at.GetString()!, pDict, ct);
+                        var actionKind = at.GetString() ?? "";
+                        if (!ActionPolicy.TryPrepareDirectRun(actionKind, pDict, out var safeType, out var safeParams))
+                        {
+                            // Запуск программ, нажатие клавиш и питание можно вызывать только из настроенных слотов,
+                            // а не произвольным запросом с произвольными параметрами.
+                            _log.LogWarning("Прямой запуск действия «{Type}» отклонён (клиент {Client})", actionKind, s.ClientName);
+                            await s.SendAsync(new ErrorMessage("forbidden", "Это действие можно запускать только из слота", id), ct);
+                            break;
+                        }
+                        var res = await _actions.ExecuteActionAsync(safeType, safeParams, ct);
                         await s.SendAsync(new ActionResultMessage(res.Success, res.Error, id), ct);
                     }
                     else
@@ -446,6 +456,11 @@ public sealed class WsHub
                 {
                     var url = root.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
                     var pwd = root.TryGetProperty("password", out var pw) && pw.ValueKind == JsonValueKind.String ? pw.GetString() : null;
+                    if (url is not null && !UrlPolicy.IsAllowedObsUrl(url))
+                    {
+                        await s.SendAsync(new ErrorMessage("bad_request", "Адрес OBS должен быть ws:// или wss:// на localhost, имя в локальной сети или частный IP", id), ct);
+                        break;
+                    }
                     _obsHandler?.Configure(url, pwd);
                     break;
                 }
@@ -530,9 +545,10 @@ public sealed class WsHub
         s.ClientName = root.TryGetProperty("clientName", out var n) ? n.GetString() ?? "" : "";
         var token = root.TryGetProperty("token", out var tk) ? tk.GetString() : null;
 
-        if (IPAddress.IsLoopback(s.Remote))
+        if (AuthPolicy.IsLocalTrusted(s.Remote, Elevation.IsAdministrator(), _state.Config.Security))
         {
-            // Панель на самом ПК доверенная: сопряжение не требуется.
+            // Панель на самом ПК доверенная: сопряжение не требуется. Это отключено, если агент запущен от администратора
+            // (иначе любой локальный процесс управлял бы им с повышенными правами) или выключено в security.trustLocalhost.
             s.Authenticated = true;
             s.DeviceId = "local";
         }
