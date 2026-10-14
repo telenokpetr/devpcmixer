@@ -123,81 +123,66 @@ public sealed class SerialHardwareBridge : BackgroundService
 
         if (string.Equals(portName, "auto", StringComparison.OrdinalIgnoreCase))
         {
-            var ports = SerialPort.GetPortNames();
-            if (ports.Length == 0)
+            // Автопоиск трогает только USB-порты и только отвечающие на PING; остальные порты закрываются сразу.
+            var candidates = UsbSerialPorts.Find();
+            if (candidates.Count == 0)
             {
-                _log.LogDebug("COM-порты для подключения контроллера не обнаружены.");
+                _log.LogDebug("USB-порты для подключения контроллера не обнаружены.");
                 return;
             }
 
-            foreach (var p in ports)
+            var found = SerialProbe.FindController(
+                candidates,
+                name => new SerialProbePort(name, hwCfg.BaudRate),
+                (name, ex) => _log.LogDebug("Порт {Port} не подошёл: {Message}", name, ex.Message),
+                ct);
+
+            if (found is SerialProbePort probe)
             {
-                if (ct.IsCancellationRequested) return;
-
-                try
-                {
-                    var testPort = new SerialPort(p, hwCfg.BaudRate)
-                    {
-                        ReadTimeout = 1000,
-                        WriteTimeout = 1000,
-                        DtrEnable = true,
-                        RtsEnable = true,
-                    };
-                    testPort.Open();
-
-                    // Отправляем PING для проверки
-                    testPort.WriteLine("PING");
-                    var reply = testPort.ReadLine()?.Trim();
-                    if (reply is "PONG" or "WELCOME" || reply?.StartsWith("DECKPANEL") == true)
-                    {
-                        _port = testPort;
-                        _log.LogInformation("Обнаружен и подключен контроллер DeckPanel на порту {Port}!", p);
-                        OnConnected();
-                        return;
-                    }
-
-                    // Если контроллер молчит при PING, но это единственный USB-Serial порт, подключаемся
-                    if (ports.Length == 1)
-                    {
-                        _port = testPort;
-                        _log.LogInformation("Подключен единственный доступный порт {Port} (скорость {Baud})", p, hwCfg.BaudRate);
-                        OnConnected();
-                        return;
-                    }
-
-                    testPort.Close();
-                }
-                catch (Exception)
-                {
-                    // Порт занят другим приложением или недоступен
-                }
-            }
-        }
-        else
-        {
-            try
-            {
-                var sp = new SerialPort(portName, hwCfg.BaudRate)
-                {
-                    ReadTimeout = 1000,
-                    WriteTimeout = 1000,
-                    DtrEnable = true,
-                    RtsEnable = true,
-                };
-                sp.Open();
-                _port = sp;
-                _log.LogInformation("Успешно открыт COM-порт {Port} для DeckPanel", portName);
+                _port = probe.Port;
+                _log.LogInformation("Обнаружен и подключен контроллер DeckPanel на порту {Port}", probe.Port.PortName);
                 OnConnected();
             }
-            catch (Exception ex)
+            return;
+        }
+
+        SerialPort? sp = null;
+        try
+        {
+            sp = new SerialPort(portName, hwCfg.BaudRate)
             {
-                _log.LogDebug("Не удалось открыть COM-порт {Port}: {Message}", portName, ex.Message);
-            }
+                ReadTimeout = 1000,
+                WriteTimeout = 1000,
+                DtrEnable = true,
+                RtsEnable = true,
+            };
+            sp.Open();
+            _port = sp;
+            sp = null; // порт передан мосту, закрывать здесь нельзя
+            _log.LogInformation("Успешно открыт COM-порт {Port} для DeckPanel", portName);
+            OnConnected();
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug("Не удалось открыть COM-порт {Port}: {Message}", portName, ex.Message);
+        }
+        finally
+        {
+            sp?.Dispose(); // не удалось открыть: освобождаем, чтобы порт не оставался занятым
         }
     }
 
+    private bool _vuSubscribed;
+
     private void OnConnected()
     {
+        // Микшер снимает уровни только при наличии подписчиков. Без этого VU на консоли работал бы,
+        // лишь пока в браузере открыт экран микшера.
+        if (!_vuSubscribed)
+        {
+            _mixer.SubscribeVu();
+            _vuSubscribed = true;
+        }
         SendLine($"WELCOME DeckPanel {_state.Version}");
         SyncAllTracks();
     }
@@ -269,6 +254,11 @@ public sealed class SerialHardwareBridge : BackgroundService
 
     private void ClosePort()
     {
+        if (_vuSubscribed)
+        {
+            _mixer.UnsubscribeVu();
+            _vuSubscribed = false;
+        }
         lock (_writeLock)
         {
             if (_port is not null)
