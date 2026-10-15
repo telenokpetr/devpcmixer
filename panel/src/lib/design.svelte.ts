@@ -4,10 +4,11 @@
  * Базовая тема «NRA» по макету: почти чёрный фон, фиолетовый акцент #7C47F6, светлый акцент #A78BFA, скругление 14 px.
  */
 
-export type Scheme = 'nra' | 'pixel' | 'amber' | 'light' | 'amoled'
+export type Scheme = 'nra' | 'forest' | 'pixel' | 'amber' | 'light' | 'amoled'
 
 export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; accent: string }[] = [
   { id: 'nra', name: 'NRA', bg: '#07090C', panel: '#0D1117', accent: '#7C47F6' },
+  { id: 'forest', name: 'Тёмно-зелёная', bg: '#050A07', panel: '#0B130E', accent: '#2FD27A' },
   { id: 'pixel', name: 'Pixel', bg: '#131314', panel: '#1E1F20', accent: '#A8C7FA' },
   { id: 'amber', name: 'Янтарная', bg: '#0f1115', panel: '#171a21', accent: '#ffc83d' },
   { id: 'amoled', name: 'AMOLED', bg: '#000000', panel: '#0A0A0C', accent: '#7C47F6' },

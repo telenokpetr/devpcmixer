@@ -49,6 +49,12 @@
   font-size: 16px;
   -webkit-tap-highlight-color: transparent;
 }
+/* Тёмно-зелёная: чёрный с зелёным оттенком и ярко-зелёный акцент */
+:root[data-theme='forest'] {
+  --bg: #050A07; --panel: #0B130E; --panel-2: #121D16; --well: #040806; --line: rgba(120, 255, 170, 0.12);
+  --fg: #E6F2EA; --fg-muted: #98AFA2; --accent: #2FD27A; --accent-hi: #7CF0AE; --accent-rgb: 47, 210, 122;
+  --on-accent: #04170B; --danger: #E5544B; --ok: #2FD27A;
+}
 /* Pixel: тёмная тема в духе Material You телефонов Pixel: мягкий графит, голубой акцент, крупные скругления */
 :root[data-theme='pixel'] {
   --bg: #131314; --panel: #1E1F20; --panel-2: #282A2C; --well: #0E0E0F; --line: rgba(255, 255, 255, 0.1);
