@@ -103,6 +103,12 @@ public sealed class SecurityConfig
 
     /// <summary>Дополнительные имена хостов, по которым панель открывают в сети (например, DNS-имя в домашней сети).</summary>
     public List<string> AllowedHosts { get; set; } = new();
+
+    /// <summary>
+    /// Узнавать ранее подключённое устройство по MAC-адресу без PIN (после очистки данных приложения или переустановки).
+    /// Работает только внутри той же локальной сети. MAC-адрес можно подделать, поэтому для строгой защиты выключите.
+    /// </summary>
+    public bool TrustKnownMac { get; set; } = true;
 }
 
 public static class AuthPolicy

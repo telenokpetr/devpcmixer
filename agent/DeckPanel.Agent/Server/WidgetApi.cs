@@ -2,7 +2,10 @@ using System.Text.Json;
 using DeckPanel.Core.Actions;
 using DeckPanel.Core.Audio;
 using DeckPanel.Core.Models;
+using DeckPanel.Core.Metrics;
+using DeckPanel.Core.Monitors;
 using DeckPanel.Core.Pairing;
+using DeckPanel.Core.Tools;
 using DeckPanel.Core.State;
 
 namespace DeckPanel.Agent.Server;
@@ -15,7 +18,8 @@ namespace DeckPanel.Agent.Server;
 internal static class WidgetApi
 {
     private static readonly string[] Commands =
-        { "state", "mute_all", "mic_mute", "volume_up", "volume_down", "media_play_pause", "media_next", "media_prev" };
+        { "state", "mute_all", "mic_mute", "volume_up", "volume_down", "media_play_pause", "media_next", "media_prev",
+          "monitor_blank", "monitor_release", "script_toggle" };
 
     public static void Map(WebApplication app)
     {
@@ -23,13 +27,20 @@ internal static class WidgetApi
         var pairing = app.Services.GetRequiredService<PairingService>();
         var mixer = app.Services.GetRequiredService<MixerService>();
         var actions = app.Services.GetRequiredService<ActionsService>();
+        var metrics = app.Services.GetRequiredService<MetricsService>();
+        var monitors = app.Services.GetRequiredService<MonitorsService>();
+        var tools = app.Services.GetRequiredService<ToolsService>();
 
         app.MapPost("/api/widget/pair", async (HttpContext ctx) =>
         {
             var body = await ReadJson(ctx);
             var pin = body?.TryGetProperty("pin", out var p) == true ? p.GetString() ?? "" : "";
             var name = body?.TryGetProperty("name", out var n) == true ? n.GetString() ?? "Виджет Android" : "Виджет Android";
-            var result = pairing.TryPair(state.Config, pin, name);
+            var mac = NetworkMac.Lookup(ctx.Connection.RemoteIpAddress);
+            // Без PIN подключается только устройство, которое уже подключалось: его узнают по MAC-адресу в этой же сети
+            var result = string.IsNullOrEmpty(pin) && state.Config.Security.TrustKnownMac
+                ? pairing.RecognizeByMac(state.Config, mac) ?? PairResult.Fail("pin_required", "Введите PIN: это устройство ещё не подключалось.")
+                : pairing.TryPair(state.Config, pin, name, mac);
             if (!result.Success)
                 return Results.Json(new { error = result.ErrorCode, message = result.ErrorMessage }, statusCode: StatusCodes.Status403Forbidden);
             state.Persist();
@@ -41,6 +52,7 @@ internal static class WidgetApi
             if (!Authorized(ctx, state, pairing)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
             var body = await ReadJson(ctx);
             var cmd = body?.TryGetProperty("cmd", out var c) == true ? c.GetString() : null;
+            var arg = body?.TryGetProperty("arg", out var ar) == true ? ar.ToString() : null;
             if (cmd is null || !Commands.Contains(cmd)) return Results.Json(new { error = "bad_command", commands = Commands }, statusCode: StatusCodes.Status400BadRequest);
 
             var s = mixer.GetState();
@@ -58,17 +70,29 @@ internal static class WidgetApi
                     if (device is not null)
                         mixer.SetDeviceVolume(device.Id, Math.Clamp(device.Volume + (cmd == "volume_up" ? 0.05f : -0.05f), 0f, 1f), false);
                     break;
+                case "monitor_blank":
+                {
+                    // arg: номер монитора с нуля; повторная команда возвращает экран
+                    var list = monitors.GetState().Monitors.Where(m => m.Width > 0).ToList();
+                    if (int.TryParse(arg, out var index) && index >= 0 && index < list.Count)
+                        monitors.SetDim(list[index].Id, list[index].Dim >= 100 ? 0 : 100);
+                    break;
+                }
+                case "monitor_release": monitors.ReleaseScreenTools(); break;
+                case "script_toggle":
+                    if (arg is not null) tools.ToggleScript(arg);
+                    break;
                 case "media_play_pause": await actions.ExecuteActionAsync("media.play_pause", new Dictionary<string, string>()); break;
                 case "media_next": await actions.ExecuteActionAsync("media.next", new Dictionary<string, string>()); break;
                 case "media_prev": await actions.ExecuteActionAsync("media.prev", new Dictionary<string, string>()); break;
             }
-            await Task.Delay(250); // микшер применяет команду в своём потоке: даём ему закончить, чтобы ответ показал новое состояние
-            return Results.Json(Snapshot(mixer, actions));
+            await Task.Delay(250); // службы применяют команду в своих потоках: даём им закончить, чтобы ответ показал новое состояние
+            return Results.Json(await Snapshot(mixer, actions, metrics, monitors, tools));
         });
 
-        app.MapGet("/api/widget/state", (HttpContext ctx) =>
+        app.MapGet("/api/widget/state", async (HttpContext ctx) =>
             Authorized(ctx, state, pairing)
-                ? Results.Json(Snapshot(mixer, actions))
+                ? Results.Json(await Snapshot(mixer, actions, metrics, monitors, tools))
                 : Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized));
     }
 
@@ -79,11 +103,19 @@ internal static class WidgetApi
         return pairing.Validate(state.Config, token) is not null;
     }
 
-    private static object Snapshot(MixerService mixer, ActionsService actions)
+    private static async Task<object> Snapshot(MixerService mixer, ActionsService actions, MetricsService metrics, MonitorsService monitors, ToolsService tools)
     {
         var s = mixer.GetState();
         var device = s.Devices?.FirstOrDefault(d => d.Flow == "render" && d.IsDefault);
         var mic = s.Channels.FirstOrDefault(x => x.Id == Channels.Microphone);
+
+        // Показатели собираются только пока кто-то подписан: берём свежий отсчёт, при необходимости ждём его не дольше двух секунд
+        MetricsSample? sample;
+        metrics.Subscribe();
+        try { sample = metrics.Last ?? await metrics.WaitForSampleAsync(TimeSpan.FromSeconds(2)); }
+        finally { metrics.Unsubscribe(); }
+        double? Metric(string key) => sample is not null && sample.Values.TryGetValue(key, out var v) ? v : null;
+
         return new
         {
             muteAll = s.MuteAll,
@@ -92,6 +124,13 @@ internal static class WidgetApi
             muted = device?.Muted ?? false,
             title = actions.Media?.Title,
             playing = actions.Media?.IsPlaying ?? false,
+            cpu = Metric(MetricCatalog.CpuLoad),
+            cpuTemp = Metric(MetricCatalog.CpuTemp),
+            gpu = Metric(MetricCatalog.GpuLoad),
+            gpuTemp = Metric(MetricCatalog.GpuTemp),
+            ram = Metric(MetricCatalog.RamLoad),
+            monitors = monitors.GetState().Monitors.Where(m => m.Width > 0).Select(m => new { name = m.Name, dim = m.Dim, primary = m.IsPrimary }).ToList(),
+            scripts = tools.GetState().Scripts.Select(x => new { id = x.Id, name = x.Name, running = x.Running }).ToList(),
         };
     }
 

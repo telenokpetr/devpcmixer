@@ -30,6 +30,8 @@ declarations = """
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deckpanel_widget_info" />
         </receiver>
+        <activity android:name="app.deckpanel.panel.WidgetPickActivity" android:exported="false"
+            android:label="Приложение для виджета" android:theme="@android:style/Theme.DeviceDefault.Dialog" />
         <activity android:name="app.deckpanel.panel.WidgetSetupActivity" android:exported="true"
             android:label="Подключить виджет DeckPanel" android:theme="@android:style/Theme.DeviceDefault.Dialog">
             <intent-filter>

@@ -44,7 +44,7 @@ public sealed class PairingService
         }
     }
 
-    public PairResult TryPair(AgentConfig config, string pin, string clientName)
+    public PairResult TryPair(AgentConfig config, string pin, string clientName, string? mac = null)
     {
         lock (_lock)
         {
@@ -62,12 +62,17 @@ public sealed class PairingService
             }
 
             var token = GenerateToken();
-            var device = new PairedDevice
+            var normalizedMac = NormalizeMac(mac);
+            // То же устройство подключается повторно (например, после переустановки): обновляем запись, а не плодим дубликаты
+            var device = normalizedMac.Length > 0 ? config.PairedDevices.FirstOrDefault(d => d.Mac == normalizedMac) : null;
+            if (device is null)
             {
-                Name = string.IsNullOrWhiteSpace(clientName) ? "Панель" : clientName.Trim(),
-                TokenHash = Hash(token),
-            };
-            config.PairedDevices.Add(device);
+                device = new PairedDevice();
+                config.PairedDevices.Add(device);
+            }
+            device.Name = string.IsNullOrWhiteSpace(clientName) ? "Панель" : clientName.Trim();
+            device.TokenHash = Hash(token);
+            device.Mac = normalizedMac;
             _pin = null; // одноразовый
             return PairResult.Ok(token, device);
         }
@@ -86,6 +91,33 @@ public sealed class PairingService
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Устройство с таким MAC-адресом уже подключалось: выдаёт ему новый токен без PIN. Старый токен перестаёт действовать.
+    /// Возвращает null, если такого устройства нет.
+    /// </summary>
+    public PairResult? RecognizeByMac(AgentConfig config, string? mac)
+    {
+        var normalized = NormalizeMac(mac);
+        if (normalized.Length == 0) return null;
+        lock (_lock)
+        {
+            var device = config.PairedDevices.FirstOrDefault(d => d.Mac == normalized);
+            if (device is null) return null;
+            var token = GenerateToken();
+            device.TokenHash = Hash(token);
+            device.LastSeen = _clock();
+            return PairResult.Ok(token, device);
+        }
+    }
+
+    /// <summary>Шесть байт в нижнем регистре без разделителей: «AA-BB-CC-DD-EE-FF» → «aabbccddeeff». Некорректное значение даёт пустую строку.</summary>
+    public static string NormalizeMac(string? mac)
+    {
+        if (string.IsNullOrWhiteSpace(mac)) return "";
+        var hex = new string(mac.Where(Uri.IsHexDigit).ToArray()).ToLowerInvariant();
+        return hex.Length == 12 && hex != "000000000000" && hex != "ffffffffffff" ? hex : "";
     }
 
     public static string GenerateToken()

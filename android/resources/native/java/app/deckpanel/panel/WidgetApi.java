@@ -2,6 +2,7 @@ package app.deckpanel.panel;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import org.json.JSONObject;
 
@@ -34,6 +35,10 @@ final class WidgetApi {
         return p.getString("address", "").length() > 0 && p.getString("token", "").length() > 0;
     }
 
+    static boolean hasAddress(Context ctx) {
+        return prefs(ctx).getString("address", "").length() > 0;
+    }
+
     static void save(Context ctx, String address, String token) {
         prefs(ctx).edit().putString("address", address).putString("token", token).apply();
     }
@@ -62,18 +67,46 @@ final class WidgetApi {
         }
     }
 
-    static Result command(Context ctx, String cmd) {
+    static Result command(Context ctx, String cmd, String arg) {
+        Result r = commandOnce(ctx, cmd, arg);
+        if (r.status == 401 && reconnect(ctx)) r = commandOnce(ctx, cmd, arg);
+        return r;
+    }
+
+    static Result state(Context ctx) {
+        Result r = stateOnce(ctx);
+        if (r.status == 401 && reconnect(ctx)) r = stateOnce(ctx);
+        return r;
+    }
+
+    /**
+     * Токен не подошёл (приложение переустановили или устройство удалили в DeckPanel): просим агента узнать это устройство
+     * без PIN. Агент делает это по MAC-адресу, если устройство подключалось раньше и находится в той же сети.
+     */
+    private static boolean reconnect(Context ctx) {
+        String address = prefs(ctx).getString("address", "");
+        if (address.isEmpty()) return false;
+        Result r = pair(address, "", "Виджет " + Build.MODEL);
+        if (r.ok() && r.json != null && r.json.optString("token").length() > 0) {
+            save(ctx, address, r.json.optString("token"));
+            return true;
+        }
+        return false;
+    }
+
+    private static Result commandOnce(Context ctx, String cmd, String arg) {
         SharedPreferences p = prefs(ctx);
         try {
             JSONObject body = new JSONObject();
             body.put("cmd", cmd);
+            if (arg != null) body.put("arg", arg);
             return request(p.getString("address", ""), "POST", "/api/widget/command", p.getString("token", ""), body);
         } catch (Exception e) {
             return new Result(0, null);
         }
     }
 
-    static Result state(Context ctx) {
+    private static Result stateOnce(Context ctx) {
         SharedPreferences p = prefs(ctx);
         return request(p.getString("address", ""), "GET", "/api/widget/state", p.getString("token", ""), null);
     }
@@ -83,7 +116,7 @@ final class WidgetApi {
         try {
             c = (HttpURLConnection) new URL("http://" + address + path).openConnection();
             c.setConnectTimeout(4000);
-            c.setReadTimeout(5000);
+            c.setReadTimeout(6000);
             c.setRequestMethod(method);
             if (token != null && token.length() > 0) c.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {

@@ -46,7 +46,7 @@ public class WidgetSetupActivity extends Activity {
         root.addView(address);
 
         final EditText pin = new EditText(this);
-        pin.setHint("PIN из 6 цифр");
+        pin.setHint("PIN из 6 цифр (не нужен, если уже подключались)");
         pin.setInputType(InputType.TYPE_CLASS_NUMBER);
         root.addView(pin);
 
@@ -63,8 +63,8 @@ public class WidgetSetupActivity extends Activity {
             @Override public void onClick(View v) {
                 final String addr = WidgetApi.normalizeAddress(address.getText().toString());
                 final String code = pin.getText().toString().trim();
-                if (addr.isEmpty() || code.length() != 6) {
-                    status.setText("Введите адрес и PIN из 6 цифр");
+                if (addr.isEmpty() || (code.length() != 6 && code.length() != 0)) {
+                    status.setText("Введите адрес и PIN из 6 цифр (PIN можно пропустить, если это устройство уже подключалось)");
                     return;
                 }
                 connect.setEnabled(false);

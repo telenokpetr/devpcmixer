@@ -169,6 +169,9 @@ public sealed class PairedDevice
     public string TokenHash { get; set; } = "";
     public DateTimeOffset PairedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset LastSeen { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>MAC-адрес устройства (шесть байт в нижнем регистре без разделителей), если агент смог его определить при подключении.</summary>
+    public string Mac { get; set; } = "";
 }
 
 /// <summary>Фиксированный набор каналов по образцу Stream 200 XLR. Список расширяемый.</summary>

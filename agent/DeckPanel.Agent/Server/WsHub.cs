@@ -718,8 +718,24 @@ public sealed class WsHub
             _state.Persist(); // обновили LastSeen
         }
 
+        // Токена нет или он потерян (очистили данные, переустановили приложение): устройство, которое уже подключалось, узнаём по MAC-адресу
+        PairResult? recognized = null;
+        if (!s.Authenticated && _state.Config.Security.TrustKnownMac && NetworkMac.Lookup(s.Remote) is { } mac)
+        {
+            recognized = _pairing.RecognizeByMac(_state.Config, mac);
+            if (recognized is { Success: true })
+            {
+                s.Authenticated = true;
+                s.DeviceId = recognized.Device!.Id;
+                _state.Persist();
+                _log.LogInformation("Устройство «{Name}» узнано по MAC-адресу, подключение без PIN ({Remote})", recognized.Device.Name, s.Remote);
+            }
+        }
+
         var agent = new AgentInfo(_state.Config.AgentName, _state.Version, _state.Config.Port);
         await s.SendAsync(new WelcomeMessage(agent, s.Authenticated, s.DeviceId), ct);
+        // Узнанное устройство получает новый токен: дальше оно подключается по нему, как после обычного PIN
+        if (recognized is { Success: true }) await s.SendAsync(new PairedMessage(recognized.Token!, recognized.Device!.Id), ct);
         if (s.Authenticated)
         {
             await s.SendAsync(_state.Snapshot(), ct);
@@ -736,7 +752,7 @@ public sealed class WsHub
         var pin = root.TryGetProperty("pin", out var p) ? p.GetString() ?? "" : "";
         var name = root.TryGetProperty("clientName", out var n) ? n.GetString() ?? s.ClientName : s.ClientName;
 
-        var result = _pairing.TryPair(_state.Config, pin, name);
+        var result = _pairing.TryPair(_state.Config, pin, name, NetworkMac.Lookup(s.Remote));
         if (!result.Success)
         {
             _log.LogWarning("Неудачная попытка подключения с {Remote}: {Code}", s.Remote, result.ErrorCode);
