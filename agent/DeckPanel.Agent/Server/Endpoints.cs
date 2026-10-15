@@ -46,6 +46,8 @@ internal static class Endpoints
             product = "deckpanel",
         }));
 
+        WidgetApi.Map(app);
+
         app.Map("/ws", async ctx =>
         {
             if (!ctx.WebSockets.IsWebSocketRequest)

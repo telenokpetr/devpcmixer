@@ -128,6 +128,7 @@ internal static class Program
         var hwBridge = app.Services.GetRequiredService<SerialHardwareBridge>();
         mixer.VuSampled += s => hwBridge.SendVuLevels(s.Levels);
         mixer.Start();
+        var widget = new DeckPanel.Agent.Widget.MiniMixerHost(mixer, config.Widget, state.Persist);
         app.Services.GetRequiredService<MonitorsService>().Start();
 
         var actions = app.Services.GetRequiredService<ActionsService>();
@@ -139,6 +140,7 @@ internal static class Program
         actions.RegisterHandler(new ScreenActionHandler(app.Services.GetRequiredService<MonitorsService>()));
         var tools = app.Services.GetRequiredService<DeckPanel.Core.Tools.ToolsService>();
         actions.RegisterHandler(new ToolsActionHandler(tools));
+        actions.RegisterHandler(new DeckPanel.Agent.Widget.WidgetActionHandler(widget));
         // Горячие клавиши запускают те же действия, что и кнопки пульта
         tools.ExecuteAction = (type, parameters) => actions.ExecuteActionAsync(type, parameters);
         tools.Start();
@@ -167,7 +169,7 @@ internal static class Program
         // Трей живёт в главном STA-потоке, веб-сервер — в фоне.
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync(), args, app.Services.GetRequiredService<MonitorsService>().ReleaseScreenTools);
+        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync(), args, app.Services.GetRequiredService<MonitorsService>().ReleaseScreenTools, widget.Toggle);
         Application.Run(tray);
         hostTask.GetAwaiter().GetResult();
         return 0;

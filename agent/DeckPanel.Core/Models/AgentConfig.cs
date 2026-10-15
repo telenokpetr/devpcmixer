@@ -15,6 +15,15 @@ public sealed class AgentConfig
     public HardwareConfig Hardware { get; set; } = new();
     public Security.SecurityConfig Security { get; set; } = new();
     public Tools.ToolsConfig Tools { get; set; } = new();
+    public WidgetConfig Widget { get; set; } = new();
+}
+
+/// <summary>Мини-микшер на рабочем столе ПК: показан ли он и где стоит.</summary>
+public sealed class WidgetConfig
+{
+    public bool Visible { get; set; }
+    public int? X { get; set; }
+    public int? Y { get; set; }
 }
 
 /// <summary>Настройки аппаратного моста (контроллеры ESP32 / Arduino через USB-Serial COM-порт).</summary>

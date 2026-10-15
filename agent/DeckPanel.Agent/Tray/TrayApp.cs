@@ -16,10 +16,12 @@ internal sealed class TrayApp : ApplicationContext
     private readonly Func<Task> _shutdown;
     private readonly string[] _args;
     private readonly Action? _releaseScreen;
+    private readonly Action? _toggleWidget;
 
-    public TrayApp(AgentState state, PairingService pairing, ILogger log, Func<Task> shutdown, string[] args, Action? releaseScreen = null)
+    public TrayApp(AgentState state, PairingService pairing, ILogger log, Func<Task> shutdown, string[] args, Action? releaseScreen = null, Action? toggleWidget = null)
     {
         _releaseScreen = releaseScreen;
+        _toggleWidget = toggleWidget;
         _args = args;
         _state = state;
         _pairing = pairing;
@@ -28,6 +30,7 @@ internal sealed class TrayApp : ApplicationContext
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть панель", null, (_, _) => OpenPanel());
+        menu.Items.Add("Мини-микшер на рабочем столе", null, (_, _) => _toggleWidget?.Invoke());
         menu.Items.Add("Справка (руководство)", null, (_, _) => OpenPanel("help.html"));
         menu.Items.Add("Подключить планшет (PIN)…", null, (_, _) => ShowPairing());
         var firewallItem = new ToolStripMenuItem("Разрешить доступ из сети (брандмауэр)…");

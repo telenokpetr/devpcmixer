@@ -90,6 +90,19 @@
     <div class="notice" role="status">{tools.notice}</div>
   {/if}
 
+  <!-- ===================== Мини-микшер ===================== -->
+  <article class="card">
+    <header>
+      <h2>Мини-микшер на рабочем столе ПК</h2>
+      <span class="muted">Маленькое окно поверх остальных: основной звук, микрофон и приложения. Перетаскивается мышью, положение запоминается.</span>
+    </header>
+    <div class="actions">
+      <button type="button" class="primary" onclick={() => client.runActionDirect('widget.show')}>Показать на ПК</button>
+      <button type="button" onclick={() => client.runActionDirect('widget.hide')}>Скрыть</button>
+    </div>
+    <p class="muted hint">Тот же виджет можно включить из меню значка в трее или назначить на кнопку пульта и горячую клавишу («Мини-микшер на ПК»). Виджет для рабочего стола Android ставится из приложения DeckPanel для Android.</p>
+  </article>
+
   <!-- ===================== Скрипты ===================== -->
   <article class="card">
     <header>

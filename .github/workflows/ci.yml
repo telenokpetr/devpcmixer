@@ -173,6 +173,8 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+      - name: Add the native home-screen widget
+        run: python3 apply_native.py
       - name: Replace the launcher icons with the DeckPanel mixer icon
         run: |
           res=android/app/src/main/res

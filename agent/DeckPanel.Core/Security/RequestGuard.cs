@@ -123,7 +123,7 @@ public static class AuthPolicy
 public static class ActionPolicy
 {
     // Всё, что запускает программы, нажимает клавиши или управляет питанием, нельзя исполнять по произвольному запросу.
-    private static readonly string[] SafePrefixes = { "audio.", "navigation.", "media.", "obs.", "metric." };
+    private static readonly string[] SafePrefixes = { "audio.", "navigation.", "media.", "obs.", "metric.", "widget." };
 
     /// <summary>Приводит тип действия к каноническому виду так же, как это делает ActionsService.</summary>
     public static string Normalize(string actionType)
