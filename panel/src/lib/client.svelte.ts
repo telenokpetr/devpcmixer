@@ -13,6 +13,8 @@ import type {
   MixerMsg,
   MonitorsMsg,
   PairInfoMsg,
+  ToolsMsg,
+  HotkeyDraft,
   MonitorsNotice,
   ObsState,
   Page,
@@ -76,6 +78,8 @@ export class PanelClient {
   private serverMixer: MixerMsg | null = null
   /** PIN и адреса для подключения ещё одного устройства (приходит по запросу requestPairInfo) */
   pairInfo = $state<PairInfoMsg | null>(null)
+  /** Скрипты, автокликер и горячие клавиши */
+  tools = $state<ToolsMsg | null>(null)
   private dragging = new Set<string>()
   private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
   private vuWatchers = 0
@@ -370,6 +374,18 @@ export class PanelClient {
     }
   }
 
+  toolsScript(op: 'add' | 'remove' | 'start' | 'stop' | 'toggle' | 'restart' | 'autostart', args: { id?: string; path?: string; name?: string; value?: boolean } = {}) {
+    this.send({ type: 'tools_script', op, ...args })
+  }
+
+  toolsClicker(args: { op?: 'start' | 'stop' | 'toggle'; intervalMs?: number; button?: string }) {
+    this.send({ type: 'tools_clicker', ...args })
+  }
+
+  toolsHotkeys(items: HotkeyDraft[]) {
+    this.send({ type: 'tools_hotkeys', items })
+  }
+
   /** Устройство вывода звука для приложения; null возвращает устройство по умолчанию */
   setAppOutput(process: string, deviceId: string | null) {
     if (this.mixer) this.mixer = { ...this.mixer, apps: this.mixer.apps.map(a => a.process === process ? { ...a, output: deviceId } : a) }
@@ -548,6 +564,14 @@ export class PanelClient {
         this.startPing()
         this.resubscribe()
         break
+      case 'tools': {
+        // Список скриптов виден в каталоге действий: при изменении имён запрашиваем каталог заново
+        const names = (m: ToolsMsg | null) => (m?.scripts ?? []).map(s => s.name).join('|')
+        const changed = this.tools !== null && names(this.tools) !== names(msg)
+        this.tools = msg
+        if (changed) this.send({ type: 'get_snapshot' })
+        break
+      }
       case 'pair_info':
         this.pairInfo = msg
         break

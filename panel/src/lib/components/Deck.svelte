@@ -12,6 +12,7 @@
   import Apps from './Apps.svelte'
   import QuickMix from './QuickMix.svelte'
   import Monitors from './Monitors.svelte'
+  import Tools from './Tools.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
 
@@ -19,6 +20,7 @@
     { id: 'deck', label: 'Микшер' },
     { id: 'apps', label: 'Приложения' },
     { id: 'monitors', label: 'Мониторы' },
+    { id: 'tools', label: 'Инструменты' },
     { id: 'system', label: 'Система' },
   ]
 
@@ -143,6 +145,8 @@
   <Apps />
 {:else if view === 'monitors'}
   <Monitors />
+{:else if view === 'tools'}
+  <Tools />
 {:else if profile && page}
   <nav class="pages">
     {#each profile.pages as p, i}

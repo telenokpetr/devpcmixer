@@ -51,6 +51,10 @@ public static class MessageTypes
     public const string MonitorPrimary = "monitor_primary";
     public const string MonitorRelease = "monitor_release";
     public const string SetAppMonitor = "set_app_monitor";
+    public const string Tools = "tools";
+    public const string ToolsScript = "tools_script";
+    public const string ToolsClicker = "tools_clicker";
+    public const string ToolsHotkeys = "tools_hotkeys";
     public const string SetAppMouseLock = "set_app_mouse_lock";
     public const string SetContrast = "set_contrast";
     public const string SetMonitorInput = "set_monitor_input";
@@ -195,6 +199,20 @@ public sealed record MonitorsMessage(
     public string Type => MessageTypes.Monitors;
 
     public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors, s.AppMouseLock);
+}
+
+/// <summary>Скрипты, автокликер и горячие клавиши. Рассылается при подключении и при любых изменениях.</summary>
+public sealed record ToolsMessage(
+    IReadOnlyList<DeckPanel.Core.Tools.ScriptState> Scripts,
+    IReadOnlyList<DeckPanel.Core.Tools.DetectedScript> Detected,
+    DeckPanel.Core.Tools.AutoClickerState AutoClicker,
+    IReadOnlyList<DeckPanel.Core.Tools.HotkeyState> Hotkeys,
+    bool ScriptEngineAvailable,
+    string? Notice = null)
+{
+    public string Type => MessageTypes.Tools;
+
+    public static ToolsMessage From(DeckPanel.Core.Tools.ToolsState s) => new(s.Scripts, s.Detected, s.AutoClicker, s.Hotkeys, s.ScriptEngineAvailable, s.Notice);
 }
 
 /// <summary>Каталог доступных действий и их параметров. Шлётся при подключении или по запросу.</summary>

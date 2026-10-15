@@ -177,6 +177,20 @@ export interface ActionResultMsg {
 
 export interface PairInfoMsg { type: 'pair_info'; pin: string; expiresAt: number; addresses: string[] }
 
+export interface ScriptState { id: string; name: string; path: string; kind: string; running: boolean; pid: number | null; autoStart: boolean; missing: boolean; args: string }
+export interface DetectedScript { name: string; path: string; pid: number }
+export interface HotkeyState { id: string; keys: string; actionType: string; params: Record<string, string>; registered: boolean; error?: string | null }
+export interface HotkeyDraft { id: string; keys: string; actionType: string; params: Record<string, string> }
+export interface ToolsMsg {
+  type: 'tools'
+  scripts: ScriptState[]
+  detected: DetectedScript[]
+  autoClicker: { running: boolean; intervalMs: number; button: string; clicks: number }
+  hotkeys: HotkeyState[]
+  scriptEngineAvailable: boolean
+  notice?: string | null
+}
+
 export type ServerMsg =
   | WelcomeMsg
   | PairedMsg
@@ -193,6 +207,7 @@ export type ServerMsg =
   | ActionsStateMsg
   | ActionResultMsg
   | PairInfoMsg
+  | ToolsMsg
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
@@ -218,6 +233,9 @@ export type ClientMsg =
   | { type: 'monitor_dim'; monitorId: string; value: number }
   | { type: 'monitor_primary'; monitorId: string }
   | { type: 'monitor_release' }
+  | { type: 'tools_script'; op: 'add' | 'remove' | 'start' | 'stop' | 'toggle' | 'restart' | 'autostart'; id?: string; path?: string; name?: string; value?: boolean }
+  | { type: 'tools_clicker'; op?: 'start' | 'stop' | 'toggle'; intervalMs?: number; button?: string }
+  | { type: 'tools_hotkeys'; items: HotkeyDraft[] }
   | { type: 'set_app_output'; process: string; deviceId: string | null }
   | { type: 'set_app_monitor'; process: string; monitorId: string | null }
   | { type: 'set_app_mouse_lock'; process: string; enabled: boolean }

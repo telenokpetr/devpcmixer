@@ -1,7 +1,7 @@
-export type View = 'deck' | 'apps' | 'monitors' | 'system'
+export type View = 'deck' | 'apps' | 'monitors' | 'tools' | 'system'
 
 const VIEW_KEY = 'deckpanel.view'
-const VIEWS: readonly View[] = ['deck', 'apps', 'monitors', 'system']
+const VIEWS: readonly View[] = ['deck', 'apps', 'monitors', 'tools', 'system']
 
 function loadView(): View {
   try {

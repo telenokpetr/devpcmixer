@@ -34,6 +34,45 @@ public static class HotkeyParser
         return new ParseResult(keys, null);
     }
 
+    public const uint ModAlt = 0x1, ModControl = 0x2, ModShift = 0x4, ModWin = 0x8, ModNoRepeat = 0x4000;
+
+    /// <summary>
+    /// Разбирает сочетание для глобальной горячей клавиши (RegisterHotKey): модификаторы и одна основная клавиша.
+    /// Основная клавиша без модификаторов допустима только для F1..F24 и медиаклавиш: иначе обычная буква перестала бы печататься.
+    /// </summary>
+    public static bool TryParseRegistration(string? combo, out uint modifiers, out uint virtualKey, out string? error)
+    {
+        modifiers = 0;
+        virtualKey = 0;
+        var parsed = Parse(combo);
+        if (!parsed.Success) { error = parsed.Error; return false; }
+
+        foreach (var vk in parsed.Keys)
+        {
+            switch (vk)
+            {
+                case 0x11: modifiers |= ModControl; break;
+                case 0x12: modifiers |= ModAlt; break;
+                case 0x10: modifiers |= ModShift; break;
+                case 0x5B: modifiers |= ModWin; break;
+                default:
+                    if (virtualKey != 0) { error = "В сочетании должна быть одна основная клавиша и любые Ctrl, Alt, Shift, Win"; return false; }
+                    virtualKey = vk;
+                    break;
+            }
+        }
+        if (virtualKey == 0) { error = "Кроме Ctrl, Alt, Shift и Win нужна ещё одна клавиша"; return false; }
+
+        var functionOrMedia = virtualKey is >= 0x70 and <= 0x87 or >= 0xAD and <= 0xB3;
+        if (modifiers == 0 && !functionOrMedia)
+        {
+            error = "Обычная клавиша без Ctrl, Alt, Shift или Win перестала бы печататься. Добавьте модификатор или выберите F1–F24";
+            return false;
+        }
+        error = null;
+        return true;
+    }
+
     /// <summary>
     /// Клавиши, которым при эмуляции нужен флаг расширенных. Без него стрелки, Home, End, Insert и Delete
     /// воспринимаются как клавиши цифровой панели и при выключенном NumLock работают неверно.

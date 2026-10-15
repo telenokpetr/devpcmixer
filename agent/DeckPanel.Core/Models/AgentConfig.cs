@@ -14,6 +14,7 @@ public sealed class AgentConfig
     public MonitorsConfig Monitors { get; set; } = new();
     public HardwareConfig Hardware { get; set; } = new();
     public Security.SecurityConfig Security { get; set; } = new();
+    public Tools.ToolsConfig Tools { get; set; } = new();
 }
 
 /// <summary>Настройки аппаратного моста (контроллеры ESP32 / Arduino через USB-Serial COM-порт).</summary>

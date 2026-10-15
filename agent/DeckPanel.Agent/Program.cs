@@ -107,6 +107,11 @@ internal static class Program
         builder.Services.AddSingleton(_ => new MonitorsService(
             config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend(),
             screenBackendFactory: () => new WindowsScreenBackend()));
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Tools.ToolsService(
+            config.Tools, state.SyncRoot, state.Persist,
+            () => new DeckPanel.Agent.Tools.WindowsScriptRunner(),
+            () => new DeckPanel.Agent.Tools.WindowsMouseClicker(),
+            () => new DeckPanel.Agent.Tools.WindowsHotkeyBackend()));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();
@@ -132,6 +137,11 @@ internal static class Program
         actions.RegisterHandler(app.Services.GetRequiredService<DiscordActionHandler>());
         actions.RegisterHandler(app.Services.GetRequiredService<MetricsActionHandler>());
         actions.RegisterHandler(new ScreenActionHandler(app.Services.GetRequiredService<MonitorsService>()));
+        var tools = app.Services.GetRequiredService<DeckPanel.Core.Tools.ToolsService>();
+        actions.RegisterHandler(new ToolsActionHandler(tools));
+        // Горячие клавиши запускают те же действия, что и кнопки пульта
+        tools.ExecuteAction = (type, parameters) => actions.ExecuteActionAsync(type, parameters);
+        tools.Start();
 
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.MapAgentEndpoints();
