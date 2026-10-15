@@ -220,6 +220,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: DeckPanel-Setup
@@ -232,9 +233,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" release/* --clobber --repo "${{ github.repository }}"
+          tag="${{ github.ref_name }}"
+          version="${tag#v}"
+          # Текст релиза: раздел версии из CHANGELOG.md (если есть), иначе список коммитов
+          awk -v v="$version" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Установщик для Windows и приложение для Android. Руководство: docs/USER_GUIDE.md." > notes.md
+          echo "" >> notes.md
+          echo "Релиз приватный: в сборку входит коммерческий шрифт Helvetica Neue." >> notes.md
+          if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber --repo "${{ github.repository }}"
           else
-            gh release create "${{ github.ref_name }}" release/* --repo "${{ github.repository }}" --title "DeckPanel ${{ github.ref_name }}" --generate-notes \
-              --notes "Установщик для Windows (DeckPanel-Setup-*.exe) и приложение для Android (DeckPanel-*.apk). Руководство: docs/USER_GUIDE.md. Релиз приватный: в сборку входит коммерческий шрифт Helvetica Neue."
+            gh release create "$tag" release/* --repo "${{ github.repository }}" --title "DeckPanel $tag" --notes-file notes.md
           fi
