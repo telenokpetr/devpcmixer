@@ -1,6 +1,7 @@
 <script lang="ts">
   import { client } from '../client.svelte'
   import type { ActionDescriptor, ActionSlot } from '../protocol'
+  import { LAUNCH_PRESETS, LAUNCH_GROUPS, type LaunchPreset } from '../launch-presets'
 
   let {
     slot,
@@ -51,6 +52,15 @@
       newParams[p.name] = p.defaultValue ?? ''
     }
     params = newParams
+  }
+
+  const launchDescriptor = $derived(descriptors.find(d => d.type === 'launch'))
+
+  function selectPreset(p: LaunchPreset) {
+    selectedType = 'launch'
+    name = p.name
+    icon = p.icon
+    params = { target: p.target }
   }
 
   function handleSave(e: SubmitEvent) {
@@ -124,6 +134,23 @@
         </button>
       {/each}
     </div>
+
+    {#if launchDescriptor && (categoryFilter === 'all' || categoryFilter === launchDescriptor.category)}
+      {#each LAUNCH_GROUPS as g}
+        <span class="section-title">{g === 'Игры' ? 'Популярные игры' : g === 'Программы' ? 'Популярные программы' : g}</span>
+        <div class="descriptors-grid">
+          {#each LAUNCH_PRESETS.filter(p => p.group === g) as p}
+            <button type="button" class="desc-card" class:selected={selectedType === 'launch' && params.target === p.target} onclick={() => selectPreset(p)}>
+              <span class="desc-icon">{p.icon}</span>
+              <div class="desc-info">
+                <span class="desc-name">{p.name}</span>
+                <span class="desc-cat muted">Запуск</span>
+              </div>
+            </button>
+          {/each}
+        </div>
+      {/each}
+    {/if}
 
     {#if currentDescriptor}
       <form class="config-form" onsubmit={handleSave}>

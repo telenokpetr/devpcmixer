@@ -195,7 +195,8 @@ public sealed partial class LhmMetricsSource : IMetricsSource
                     else if (s.SensorType == SensorType.Throughput && s.Name == "Write Rate") write = (write ?? 0) + val;
                 }
             }
-            if (activity is null && read is null && write is null && _diskPerf.Read() is { } perf)
+            // Счётчики Windows работают без прав администратора; LHM без них отдаёт нули, поэтому счётчики главнее
+            if (_diskPerf.Read() is { } perf)
                 (activity, read, write) = (perf.Activity, perf.Read, perf.Write);
             v[MetricCatalog.DiskActivity] = activity is null ? null : Math.Round(activity.Value, 1);
             v[MetricCatalog.DiskRead] = read is null ? null : Math.Round(read.Value);
