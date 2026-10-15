@@ -9,7 +9,8 @@ on:
 env:
   # Версия сборки: мажорная.минорная из APP_BASE и номер запуска CI. Её получают агент, установщик и APK.
   APP_BASE: '0.2'
-  APP_VERSION: 0.2.${{ github.run_number }}
+  # Для тега vX.Y.Z версия берётся из тега, поэтому файлы релиза называются так же, как релиз.
+  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && substr(github.ref_name, 1) || format('0.2.{0}', github.run_number) }}
 
 jobs:
   panel:
@@ -218,4 +219,10 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" release/* --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --generate-notes
+        run: |
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" release/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "${{ github.ref_name }}" release/* --repo "${{ github.repository }}" --title "DeckPanel ${{ github.ref_name }}" --generate-notes \
+              --notes "Установщик для Windows (DeckPanel-Setup-*.exe) и приложение для Android (DeckPanel-*.apk). Руководство: docs/USER_GUIDE.md. Релиз приватный: в сборку входит коммерческий шрифт Helvetica Neue."
+          fi
