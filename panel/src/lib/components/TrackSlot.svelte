@@ -28,6 +28,12 @@
   const unavailable = $derived(!isMetric && !isApp && !!channel && !channel.available)
   const appOffline = $derived(isApp && !app)
   const noSource = $derived(isApp ? !app : !channel || unavailable)
+
+  // Какие приложения слушаются этого канала: без них фейдер канала ничего не меняет
+  const isVolumeChannel = $derived(!isMetric && !isApp && !!track.channel && track.channel !== 'mic' && track.channel !== 'linein')
+  const members = $derived(isVolumeChannel ? (client.mixer?.apps ?? []).filter(a => a.channel === track.channel && !a.custom) : [])
+  const membersText = $derived(members.length === 0 ? '' : members.length <= 2 ? members.map(a => a.name).join(', ') : `${members[0].name} и ещё ${members.length - 1}`)
+  const emptyChannel = $derived(isVolumeChannel && members.length === 0)
   const trackColor = $derived(track.color || 'var(--accent)')
 
   // --- Метрики (OpenStream100 style) ---
@@ -186,6 +192,13 @@
       <span class="icon">{track.icon}</span>
       <span class="name">{track.name}</span>
     </div>
+    {#if isVolumeChannel}
+      <button
+        type="button" class="members" class:none={emptyChannel}
+        title={emptyChannel ? 'Фейдер канала управляет громкостью приложений, привязанных к нему. Сейчас таких нет: привяжите приложение на вкладке «Приложения».' : 'Приложения этого канала. Привязка меняется на вкладке «Приложения».'}
+        onclick={() => ui.setView('apps')}
+      >{emptyChannel ? 'нет приложений · привязать' : membersText}</button>
+    {/if}
 
     <div class="body">
       <div class="vu" aria-hidden="true">
@@ -257,6 +270,8 @@
 
   .head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 20px; }
   .icon { font-size: 20px; flex-shrink: 0; }
+  .members { background: none; border: 0; padding: 0; margin: -2px 0 0; font: inherit; font-size: 11px; color: var(--fg-muted); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .members.none { color: var(--accent); }
   .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: 14px; }
 
   .metric-tag {

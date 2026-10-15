@@ -48,6 +48,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install platformio
+      - name: Wiring diagrams match the firmware pin map
+        run: |
+          python hardware/wiring/make_wiring.py
+          git diff --exit-code hardware/wiring
       - name: Build both boards
         run: pio run -d hardware -e esp32dev -e esp32s3
 

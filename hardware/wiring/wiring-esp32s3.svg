@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1404" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<rect width="1100" height="1404" fill="#ffffff"/>
+<text x="40" y="38" font-size="22" font-weight="700" fill="#111827">Схема подключения: ESP32-S3 DevKitC-1, окружение esp32s3</text>
+<text x="40" y="62" fill="#4b5563">Кнопки и контакты энкодеров подключаются между пином и GND, внешние резисторы не нужны (внутренняя подтяжка включена в прошивке).</text>
+<rect x="40" y="88" width="190" height="1190" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+<text x="135.0" y="108" text-anchor="middle" font-weight="700" fill="#075985">ESP32</text>
+<rect x="640" y="96" width="420" height="114" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="113" font-weight="700" fill="#111827">OLED SSD1306 128×64 (I²C, адрес 0x3C)</text>
+<rect x="640" y="226" width="420" height="136" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="243" font-weight="700" fill="#111827">Энкодер 1 (EC11, трек 1)</text>
+<rect x="640" y="378" width="420" height="136" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="395" font-weight="700" fill="#111827">Энкодер 2 (EC11, трек 2)</text>
+<rect x="640" y="530" width="420" height="136" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="547" font-weight="700" fill="#111827">Энкодер 3 (EC11, трек 3)</text>
+<rect x="640" y="682" width="420" height="136" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="699" font-weight="700" fill="#111827">Энкодер 4 (EC11, трек 4)</text>
+<rect x="640" y="834" width="420" height="70" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="851" font-weight="700" fill="#111827">Кнопка действия 1</text>
+<rect x="640" y="920" width="420" height="70" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="937" font-weight="700" fill="#111827">Кнопка действия 2</text>
+<rect x="640" y="1006" width="420" height="70" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="1023" font-weight="700" fill="#111827">Кнопка действия 3</text>
+<rect x="640" y="1092" width="420" height="70" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="1109" font-weight="700" fill="#111827">Кнопка действия 4</text>
+<rect x="640" y="1178" width="420" height="92" rx="8" fill="#f9fafb" stroke="#9ca3af"/>
+<text x="652" y="1195" font-weight="700" fill="#111827">Подсветка WS2812B ×4 (опция)</text>
+<line x1="230" y1="133.0" x2="640" y2="133.0" stroke="#dc2626" stroke-width="2.4"/>
+<circle cx="230" cy="133.0" r="4" fill="#dc2626"/><circle cx="640" cy="133.0" r="4" fill="#dc2626"/>
+<text x="218" y="137.0" text-anchor="end" font-weight="600" fill="#075985">3V3</text>
+<text x="654" y="137.0" fill="#111827">VCC</text>
+<line x1="230" y1="155.0" x2="640" y2="155.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="155.0" r="4" fill="#111827"/><circle cx="640" cy="155.0" r="4" fill="#111827"/>
+<text x="218" y="159.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="159.0" fill="#111827">GND</text>
+<line x1="230" y1="177.0" x2="640" y2="177.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="177.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="177.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="181.0" text-anchor="end" font-weight="600" fill="#075985">GPIO9</text>
+<text x="654" y="181.0" fill="#111827">SCL</text>
+<line x1="230" y1="199.0" x2="640" y2="199.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="199.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="199.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="203.0" text-anchor="end" font-weight="600" fill="#075985">GPIO8</text>
+<text x="654" y="203.0" fill="#111827">SDA</text>
+<line x1="230" y1="263.0" x2="640" y2="263.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="263.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="263.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="267.0" text-anchor="end" font-weight="600" fill="#075985">GPIO1</text>
+<text x="654" y="267.0" fill="#111827">A</text>
+<line x1="230" y1="285.0" x2="640" y2="285.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="285.0" r="4" fill="#111827"/><circle cx="640" cy="285.0" r="4" fill="#111827"/>
+<text x="218" y="289.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="289.0" fill="#111827">C (общий)</text>
+<line x1="230" y1="307.0" x2="640" y2="307.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="307.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="307.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="311.0" text-anchor="end" font-weight="600" fill="#075985">GPIO2</text>
+<text x="654" y="311.0" fill="#111827">B</text>
+<line x1="230" y1="329.0" x2="640" y2="329.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="329.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="329.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="333.0" text-anchor="end" font-weight="600" fill="#075985">GPIO38</text>
+<text x="654" y="333.0" fill="#111827">SW (кнопка)</text>
+<line x1="230" y1="351.0" x2="640" y2="351.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="351.0" r="4" fill="#111827"/><circle cx="640" cy="351.0" r="4" fill="#111827"/>
+<text x="218" y="355.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="355.0" fill="#111827">SW (второй контакт)</text>
+<line x1="230" y1="415.0" x2="640" y2="415.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="415.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="415.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="419.0" text-anchor="end" font-weight="600" fill="#075985">GPIO4</text>
+<text x="654" y="419.0" fill="#111827">A</text>
+<line x1="230" y1="437.0" x2="640" y2="437.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="437.0" r="4" fill="#111827"/><circle cx="640" cy="437.0" r="4" fill="#111827"/>
+<text x="218" y="441.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="441.0" fill="#111827">C (общий)</text>
+<line x1="230" y1="459.0" x2="640" y2="459.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="459.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="459.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="463.0" text-anchor="end" font-weight="600" fill="#075985">GPIO5</text>
+<text x="654" y="463.0" fill="#111827">B</text>
+<line x1="230" y1="481.0" x2="640" y2="481.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="481.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="481.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="485.0" text-anchor="end" font-weight="600" fill="#075985">GPIO39</text>
+<text x="654" y="485.0" fill="#111827">SW (кнопка)</text>
+<line x1="230" y1="503.0" x2="640" y2="503.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="503.0" r="4" fill="#111827"/><circle cx="640" cy="503.0" r="4" fill="#111827"/>
+<text x="218" y="507.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="507.0" fill="#111827">SW (второй контакт)</text>
+<line x1="230" y1="567.0" x2="640" y2="567.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="567.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="567.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="571.0" text-anchor="end" font-weight="600" fill="#075985">GPIO6</text>
+<text x="654" y="571.0" fill="#111827">A</text>
+<line x1="230" y1="589.0" x2="640" y2="589.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="589.0" r="4" fill="#111827"/><circle cx="640" cy="589.0" r="4" fill="#111827"/>
+<text x="218" y="593.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="593.0" fill="#111827">C (общий)</text>
+<line x1="230" y1="611.0" x2="640" y2="611.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="611.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="611.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="615.0" text-anchor="end" font-weight="600" fill="#075985">GPIO7</text>
+<text x="654" y="615.0" fill="#111827">B</text>
+<line x1="230" y1="633.0" x2="640" y2="633.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="633.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="633.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="637.0" text-anchor="end" font-weight="600" fill="#075985">GPIO40</text>
+<text x="654" y="637.0" fill="#111827">SW (кнопка)</text>
+<line x1="230" y1="655.0" x2="640" y2="655.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="655.0" r="4" fill="#111827"/><circle cx="640" cy="655.0" r="4" fill="#111827"/>
+<text x="218" y="659.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="659.0" fill="#111827">SW (второй контакт)</text>
+<line x1="230" y1="719.0" x2="640" y2="719.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="719.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="719.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="723.0" text-anchor="end" font-weight="600" fill="#075985">GPIO15</text>
+<text x="654" y="723.0" fill="#111827">A</text>
+<line x1="230" y1="741.0" x2="640" y2="741.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="741.0" r="4" fill="#111827"/><circle cx="640" cy="741.0" r="4" fill="#111827"/>
+<text x="218" y="745.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="745.0" fill="#111827">C (общий)</text>
+<line x1="230" y1="763.0" x2="640" y2="763.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="763.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="763.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="767.0" text-anchor="end" font-weight="600" fill="#075985">GPIO16</text>
+<text x="654" y="767.0" fill="#111827">B</text>
+<line x1="230" y1="785.0" x2="640" y2="785.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="785.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="785.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="789.0" text-anchor="end" font-weight="600" fill="#075985">GPIO41</text>
+<text x="654" y="789.0" fill="#111827">SW (кнопка)</text>
+<line x1="230" y1="807.0" x2="640" y2="807.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="807.0" r="4" fill="#111827"/><circle cx="640" cy="807.0" r="4" fill="#111827"/>
+<text x="218" y="811.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="811.0" fill="#111827">SW (второй контакт)</text>
+<line x1="230" y1="871.0" x2="640" y2="871.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="871.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="871.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="875.0" text-anchor="end" font-weight="600" fill="#075985">GPIO10</text>
+<text x="654" y="875.0" fill="#111827">контакт 1</text>
+<line x1="230" y1="893.0" x2="640" y2="893.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="893.0" r="4" fill="#111827"/><circle cx="640" cy="893.0" r="4" fill="#111827"/>
+<text x="218" y="897.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="897.0" fill="#111827">контакт 2</text>
+<line x1="230" y1="957.0" x2="640" y2="957.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="957.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="957.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="961.0" text-anchor="end" font-weight="600" fill="#075985">GPIO11</text>
+<text x="654" y="961.0" fill="#111827">контакт 1</text>
+<line x1="230" y1="979.0" x2="640" y2="979.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="979.0" r="4" fill="#111827"/><circle cx="640" cy="979.0" r="4" fill="#111827"/>
+<text x="218" y="983.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="983.0" fill="#111827">контакт 2</text>
+<line x1="230" y1="1043.0" x2="640" y2="1043.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="1043.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="1043.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="1047.0" text-anchor="end" font-weight="600" fill="#075985">GPIO12</text>
+<text x="654" y="1047.0" fill="#111827">контакт 1</text>
+<line x1="230" y1="1065.0" x2="640" y2="1065.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="1065.0" r="4" fill="#111827"/><circle cx="640" cy="1065.0" r="4" fill="#111827"/>
+<text x="218" y="1069.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="1069.0" fill="#111827">контакт 2</text>
+<line x1="230" y1="1129.0" x2="640" y2="1129.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="1129.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="1129.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="1133.0" text-anchor="end" font-weight="600" fill="#075985">GPIO13</text>
+<text x="654" y="1133.0" fill="#111827">контакт 1</text>
+<line x1="230" y1="1151.0" x2="640" y2="1151.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="1151.0" r="4" fill="#111827"/><circle cx="640" cy="1151.0" r="4" fill="#111827"/>
+<text x="218" y="1155.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="1155.0" fill="#111827">контакт 2</text>
+<line x1="230" y1="1215.0" x2="640" y2="1215.0" stroke="#ea580c" stroke-width="2.4"/>
+<circle cx="230" cy="1215.0" r="4" fill="#ea580c"/><circle cx="640" cy="1215.0" r="4" fill="#ea580c"/>
+<text x="218" y="1219.0" text-anchor="end" font-weight="600" fill="#075985">5V</text>
+<text x="654" y="1219.0" fill="#111827">5V</text>
+<line x1="230" y1="1237.0" x2="640" y2="1237.0" stroke="#111827" stroke-width="2.4"/>
+<circle cx="230" cy="1237.0" r="4" fill="#111827"/><circle cx="640" cy="1237.0" r="4" fill="#111827"/>
+<text x="218" y="1241.0" text-anchor="end" font-weight="600" fill="#075985">GND</text>
+<text x="654" y="1241.0" fill="#111827">GND</text>
+<line x1="230" y1="1259.0" x2="640" y2="1259.0" stroke="#1d4ed8" stroke-width="2.4"/>
+<circle cx="230" cy="1259.0" r="4" fill="#1d4ed8"/><circle cx="640" cy="1259.0" r="4" fill="#1d4ed8"/>
+<text x="218" y="1263.0" text-anchor="end" font-weight="600" fill="#075985">GPIO14</text>
+<text x="654" y="1263.0" fill="#111827">DIN (через 330 Ом)</text>
+<text x="40" y="1304" font-weight="700" fill="#111827">Цвета проводов:</text>
+<line x1="170" y1="1300" x2="200" y2="1300" stroke="#1d4ed8" stroke-width="3"/><text x="208" y="1304" fill="#111827">сигнал</text>
+<line x1="290" y1="1300" x2="320" y2="1300" stroke="#111827" stroke-width="3"/><text x="328" y="1304" fill="#111827">GND</text>
+<line x1="410" y1="1300" x2="440" y2="1300" stroke="#dc2626" stroke-width="3"/><text x="448" y="1304" fill="#111827">3,3 В</text>
+<line x1="530" y1="1300" x2="560" y2="1300" stroke="#ea580c" stroke-width="3"/><text x="568" y="1304" fill="#111827">5 В</text>
+<text x="40" y="1334" fill="#b45309">⚠ Компьютер подключайте к порту USB, помеченному USB (родной USB-CDC), а не UART.</text>
+<text x="40" y="1358" fill="#b45309">⚠ Модули с Octal PSRAM (N8R8, N16R8) занимают GPIO 35–37: мы ими не пользуемся, но проверьте, что на вашей плате свободны GPIO 38–41.</text>
+</svg>
