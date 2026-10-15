@@ -40,6 +40,8 @@ cd agent && dotnet build && dotnet run --project DeckPanel.Agent -- --console
 
 ## Документация
 
+Планы по версиям, включая физический микшер: [ROADMAP.md](ROADMAP.md). Что вышло: [CHANGELOG.md](CHANGELOG.md).
+
 Руководство пользователя: [docs/USER_GUIDE.md](docs/USER_GUIDE.md). Та же справка открывается в панели кнопкой «?»,
 из трея («Справка») и из меню «Пуск» после установки. Страница `panel/public/help.html` собирается из руководства командой
 `python docs/build_docs.py`, CI следит, чтобы она не устарела. Значок приложения рисует `python assets/icon/make_icons.py`.
