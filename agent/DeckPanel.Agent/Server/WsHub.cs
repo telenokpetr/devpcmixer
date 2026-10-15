@@ -189,6 +189,17 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.SetApp:
+                {
+                    var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                    double? volume = root.TryGetProperty("volume", out var vo) && vo.ValueKind == JsonValueKind.Number ? vo.GetDouble() : null;
+                    bool? muted = root.TryGetProperty("muted", out var mu) && mu.ValueKind is JsonValueKind.True or JsonValueKind.False ? mu.GetBoolean() : null;
+                    var reset = root.TryGetProperty("reset", out var rs) && rs.ValueKind == JsonValueKind.True;
+                    if (process is null || (!reset && volume is null && muted is null) || !_mixer.SetApp(process, volume, muted, reset))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны process и одно из: volume (0..100), muted (true или false), reset (true)", id), ct);
+                    break;
+                }
+
                 case MessageTypes.SetDefaultDevice:
                 {
                     var devId = root.TryGetProperty("deviceId", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;

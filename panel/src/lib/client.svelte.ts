@@ -247,6 +247,19 @@ export class PanelClient {
     this.send({ type: 'assign_app', process, channel })
   }
 
+  /** Своя громкость или mute приложения; reset возвращает его под управление канала */
+  setApp(process: string, patch: { volume?: number; muted?: boolean; reset?: boolean }) {
+    if (this.mixer) {
+      this.mixer = {
+        ...this.mixer,
+        apps: this.mixer.apps.map(a => a.process !== process ? a
+          : patch.reset ? { ...a, custom: false }
+          : { ...a, custom: true, volume: patch.volume ?? a.volume, muted: patch.muted ?? a.muted }),
+      }
+    }
+    this.send({ type: 'set_app', process, ...patch })
+  }
+
   private patchChannel(channel: string, patch: Partial<ChannelState>) {
     if (!this.mixer) return
     this.mixer = { ...this.mixer, channels: this.mixer.channels.map(c => c.id === channel ? { ...c, ...patch } : c) }

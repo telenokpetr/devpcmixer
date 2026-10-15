@@ -45,7 +45,8 @@ export interface AudioDeviceDef {
   muted: boolean
 }
 
-export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean }
+/** custom: у приложения своя громкость или mute, фейдер канала их не меняет */
+export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean; custom?: boolean }
 /** Состояние выхода Audience: enabled — устройство выбрано, active — выход реально играет, message — пояснение для пользователя */
 export interface AudienceStatus { enabled: boolean; active: boolean; message: string; sources: number }
 export interface MixerMsg {
@@ -206,6 +207,7 @@ export type ClientMsg =
   | { type: 'obs_connect'; url?: string; password?: string }
   | { type: 'set_default_device'; deviceId: string }
   | { type: 'set_audience_device'; deviceId: string | null }
+  | { type: 'set_app'; process: string; volume?: number; muted?: boolean; reset?: boolean }
   | { type: 'set_device_volume'; deviceId: string; value?: number; volume?: number; muted?: boolean }
   | { type: 'create_profile'; name?: string; copyFromProfileId?: string }
   | { type: 'rename_profile'; profileId: string; name: string }

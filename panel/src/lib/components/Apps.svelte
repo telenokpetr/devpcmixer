@@ -9,8 +9,8 @@
 
 <section class="apps">
   <p class="intro muted">
-    Каждое приложение со звуком относится к одному каналу. Фейдер канала на экране «Микшер» задаёт громкость
-    всех его приложений. Пока фейдер канала не тронут, приложения остаются на своей громкости.
+    У каждого приложения своя громкость и mute. Приложение относится к одному каналу: фейдер канала на экране «Микшер»
+    управляет всеми приложениями, у которых нет своих настроек. Пометка «своя» значит, что приложение фейдер не слушается.
   </p>
 
   {#if apps.length === 0}
@@ -21,9 +21,26 @@
         <li class:idle={!a.active}>
           <div class="who">
             <span class="name">{a.name}</span>
-            <span class="muted proc">{a.process}{a.active ? '' : ' · не играет'}</span>
+            <span class="muted proc">{a.process}{a.active ? '' : ' · не играет'}{a.custom ? ' · своя громкость' : ''}</span>
           </div>
-          <span class="vol num" class:off={a.muted}>{a.muted ? 'без звука' : `${a.volume}%`}</span>
+          <div class="ctl">
+            <input
+              type="range" min="0" max="100" step="1"
+              value={a.volume}
+              aria-label="Громкость {a.name}"
+              oninput={e => client.setApp(a.process, { volume: Number((e.target as HTMLInputElement).value) })}
+            />
+            <span class="vol num">{a.volume}%</span>
+            <button
+              type="button" class="mute" class:on={a.muted}
+              aria-label={a.muted ? 'Включить звук' : 'Выключить звук'}
+              aria-pressed={a.muted}
+              onclick={() => client.setApp(a.process, { muted: !a.muted })}
+            >M</button>
+            {#if a.custom}
+              <button type="button" class="reset" title="Снова слушаться канала" onclick={() => client.setApp(a.process, { reset: true })}>↺</button>
+            {/if}
+          </div>
           <select
             value={a.channel}
             aria-label="Канал для {a.name}"
@@ -36,24 +53,33 @@
     </ul>
   {/if}
 
-  <p class="foot muted">Показаны приложения на устройстве вывода по умолчанию{mixer?.device ? `: ${mixer.device}` : ''}.</p>
+  <p class="foot muted">Показаны приложения на устройстве вывода по умолчанию{mixer?.device ? `: ${mixer.device}` : ''}. Устройства вывода переключаются кнопкой с динамиком на экране «Микшер».</p>
 </section>
 
 <style>
-  .apps { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto; }
+  .apps { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; max-width: 860px; width: 100%; margin: 0 auto; }
   .intro, .foot { font-size: 14px; line-height: 1.4; }
   .empty { padding: 24px 0; text-align: center; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   li {
-    display: grid; grid-template-columns: 1fr auto 150px; align-items: center; gap: 12px;
+    display: grid; grid-template-columns: minmax(120px, 1fr) minmax(200px, 1.4fr) 140px; align-items: center; gap: 12px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
   }
-  li.idle { opacity: 0.6; }
+  li.idle { opacity: 0.7; }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proc { font-size: 12px; }
-  .vol { font-size: 15px; font-weight: 500; }
-  .vol.off { color: var(--danger); }
+  .ctl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ctl input[type='range'] { flex: 1; min-width: 80px; height: 32px; accent-color: var(--accent); }
+  .vol { font-size: 15px; font-weight: 500; min-width: 3.2em; text-align: right; }
   .num { font-variant-numeric: tabular-nums; }
-  @media (max-width: 520px) { li { grid-template-columns: 1fr 110px; } .vol { display: none; } }
+  .mute, .reset {
+    min-width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel-2, #11141b); color: var(--fg); font-weight: 700; cursor: pointer;
+  }
+  .mute.on { background: var(--danger); border-color: var(--danger); color: #fff; }
+  @media (max-width: 720px) {
+    li { grid-template-columns: 1fr 120px; }
+    .ctl { grid-column: 1 / -1; order: 3; }
+  }
 </style>

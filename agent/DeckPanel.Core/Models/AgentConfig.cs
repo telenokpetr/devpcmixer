@@ -58,6 +58,9 @@ public sealed class MixerConfig
 
     public Dictionary<string, ChannelLevel> Channels { get; set; } = new();
 
+    /// <summary>Громкость и mute отдельных приложений. Имеют приоритет над фейдером канала. Ключ: имя процесса без .exe в нижнем регистре.</summary>
+    public Dictionary<string, AppOverride> AppOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Имя процесса в нижнем регистре без .exe → идентификатор канала.</summary>
     public Dictionary<string, string> Rules { get; set; } = DefaultRules();
 
@@ -74,6 +77,13 @@ public sealed class MixerConfig
 }
 
 /// <summary>Уровни одного канала. Audience хранится, но на реальный звук пока не влияет.</summary>
+/// <summary>Своя громкость и mute приложения: null означает «как у канала».</summary>
+public sealed class AppOverride
+{
+    public double? Volume { get; set; }
+    public bool? Muted { get; set; }
+}
+
 public sealed class ChannelLevel
 {
     public double Creator { get; set; } = 100;

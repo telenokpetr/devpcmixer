@@ -294,4 +294,118 @@ public class MixerAudienceTests
         rig.Dispose();
         Assert.True(rig.Engine.Disposed);
     }
+
+    // ------------------------------------------------------------ громкость и mute отдельных приложений
+
+    [Fact]
+    public void App_volume_changes_only_that_app_and_survives_channel_fader_moves()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "alpha"));
+        rig.Backend.Sessions.Add(App("b", "beta"));
+        rig.Tick();
+
+        Assert.True(rig.Mixer.SetApp("alpha", 30, null));
+        rig.Tick();
+        Assert.Equal(0.3f, rig.Session("a").Volume, 3);
+        Assert.Equal(1f, rig.Session("b").Volume, 3);
+
+        // фейдер канала двигают: приложение с собственной громкостью её сохраняет, остальные следуют каналу
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Creator, 80);
+        rig.Tick();
+        Assert.Equal(0.3f, rig.Session("a").Volume, 3);
+        Assert.Equal(0.8f, rig.Session("b").Volume, 3);
+        Assert.True(rig.Mixer.GetState().Apps.First(a => a.Process == "alpha").Custom);
+        Assert.False(rig.Mixer.GetState().Apps.First(a => a.Process == "beta").Custom);
+    }
+
+    [Fact]
+    public void App_mute_uses_the_flag_without_audience_and_restores_volume_on_unmute()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "alpha", volume: 0.6f));
+        rig.Tick();
+
+        rig.Mixer.SetApp("alpha", null, true);
+        rig.Tick();
+        Assert.True(rig.Session("a").Muted);
+
+        rig.Mixer.SetApp("alpha", null, false);
+        rig.Tick();
+        Assert.False(rig.Session("a").Muted);
+        Assert.Equal(0.6f, rig.Session("a").Volume, 3);
+    }
+
+    [Fact]
+    public void App_mute_with_audience_on_keeps_the_signal_for_the_stream()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "alpha", volume: 0.6f));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        rig.Mixer.SetApp("alpha", null, true);
+        rig.Tick();
+        Assert.False(rig.Session("a").Muted);
+        Assert.Equal(AudienceMath.CreatorSilentVolume, rig.Session("a").Volume, 5);
+
+        rig.Mixer.SetApp("alpha", null, false);
+        rig.Tick();
+        Assert.Equal(0.6f, rig.Session("a").Volume, 3);
+    }
+
+    [Fact]
+    public void Resetting_an_app_returns_it_to_the_channel()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "alpha"));
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Creator, 70);
+        rig.Tick();
+        rig.Mixer.SetApp("alpha", 20, true);
+        rig.Tick();
+        Assert.True(rig.Session("a").Muted);
+
+        rig.Mixer.SetApp("alpha", null, null, reset: true);
+        rig.Tick();
+        Assert.False(rig.Session("a").Muted);
+        Assert.Equal(0.7f, rig.Session("a").Volume, 3);
+        Assert.False(rig.Mixer.GetState().Apps.Single().Custom);
+    }
+
+    [Fact]
+    public void Resetting_an_app_in_an_untouched_channel_gives_back_its_own_volume_and_sound()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "alpha", volume: 0.45f));
+        rig.Tick();
+        rig.Mixer.SetApp("alpha", 10, true);
+        rig.Tick();
+
+        rig.Mixer.SetApp("alpha", null, null, reset: true);
+        rig.Tick();
+        Assert.False(rig.Session("a").Muted);
+        Assert.Equal(0.1f, rig.Session("a").Volume, 3); // громкость, заданная пользователем, остаётся: канал её не задаёт
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    [InlineData(double.NaN)]
+    public void App_volume_outside_the_range_is_rejected(double value)
+    {
+        using var rig = new Rig();
+        Assert.False(rig.Mixer.SetApp("alpha", value, null));
+        Assert.False(rig.Mixer.SetApp("  ", 50, null));
+    }
+
+    [Fact]
+    public void App_settings_are_saved_in_the_config_by_normalized_process_name()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a", "Alpha.exe"));
+        rig.Tick();
+        rig.Mixer.SetApp("Alpha.exe", 40, null);
+
+        Assert.Equal(40, rig.Cfg.AppOverrides["alpha"].Volume);
+    }
 }

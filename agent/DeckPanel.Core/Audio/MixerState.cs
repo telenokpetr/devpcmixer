@@ -29,7 +29,8 @@ public sealed record AppState(
     string Channel,
     double Volume,
     bool Muted,
-    bool Active);
+    bool Active,
+    bool Custom = false);
 
 /// <summary>Аудиоустройство воспроизведения или записи Windows.</summary>
 public sealed record AudioDeviceDef(

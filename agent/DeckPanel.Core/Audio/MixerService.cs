@@ -38,6 +38,7 @@ public sealed class MixerService : IDisposable
 
     private readonly HashSet<string> _applied = new();
     private readonly HashSet<string> _dirtyChannels = new();
+    private readonly Dictionary<string, float?> _resetApps = new(); // приложения, которым только что сбросили свои настройки, и громкость для возврата
     private readonly Dictionary<string, bool> _preMuteSessions = new();
     private bool? _preMuteMic;
     private bool _micVolumeDirty;
@@ -255,6 +256,42 @@ public sealed class MixerService : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Задаёт громкость и mute одного приложения (всех его сессий). Это приоритетнее фейдера канала, пока не вызван сброс.
+    /// Возвращает false при пустом имени или громкости вне 0..100.
+    /// </summary>
+    public bool SetApp(string process, double? volume, bool? muted, bool reset = false)
+    {
+        if (string.IsNullOrWhiteSpace(process)) return false;
+        if (volume is { } v0 && (double.IsNaN(v0) || v0 < 0 || v0 > 100)) return false;
+        var key = NormalizeProcess(process);
+
+        lock (_sync)
+        {
+            var mine = _sessions.Where(s => NormalizeProcess(s.Process) == key).ToList();
+            if (reset)
+            {
+                // Громкость, которую приложение имело у нас, возвращаем: канал без фейдера её сам не вернёт
+                if (_cfg.AppOverrides.Remove(key, out var old)) _resetApps[key] = old.Volume is { } ov ? (float)(ov / 100.0) : null;
+            }
+            else
+            {
+                if (!_cfg.AppOverrides.TryGetValue(key, out var o)) _cfg.AppOverrides[key] = o = new AppOverride();
+                if (volume is { } v) o.Volume = v;
+                if (muted is { } m)
+                {
+                    o.Muted = m;
+                    // Запоминаем громкость: mute при включённом Audience делается тихой громкостью, и вернуть её после снятия нужно знать откуда
+                    o.Volume ??= mine.Count > 0 ? Math.Round(mine.Max(s => s.Volume) * 100) : 100;
+                }
+            }
+            foreach (var s in mine) _applied.Remove(s.Id);
+            Touched();
+        }
+        RaiseChanged();
+        return true;
+    }
+
     public void SubscribeVu() => Interlocked.Increment(ref _vuSubscribers);
 
     public void UnsubscribeVu()
@@ -354,7 +391,8 @@ public sealed class MixerService : IDisposable
                     ChannelOf(first),
                     Math.Round(g.Max(s => s.Volume) * 100),
                     g.All(s => s.Muted),
-                    g.Any(s => s.Active));
+                    g.Any(s => s.Active),
+                    _cfg.AppOverrides.ContainsKey(NormalizeProcess(first.Process)));
             })
             .OrderByDescending(a => a.Active)
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -583,6 +621,8 @@ public sealed class MixerService : IDisposable
                 var needs = !_applied.Contains(s.Id) || _dirtyChannels.Contains(channel) || _muteAllDirty || restoring;
                 if (!needs) continue;
 
+                var appKey = NormalizeProcess(s.Process);
+                _cfg.AppOverrides.TryGetValue(appKey, out var app);
                 float? volume = engaged ? (float)(level!.Creator / 100.0) : null;
                 bool? muted = null;
 
@@ -602,10 +642,21 @@ public sealed class MixerService : IDisposable
                     muted = level!.CreatorMuted;
                 }
 
+                // Своя громкость и mute приложения приоритетнее канала
+                if (app?.Volume is { } appVolume) volume = (float)(appVolume / 100.0);
+                if (app?.Muted is { } appMuted && !muteAll) muted = appMuted;
+                // После сброса приложение снова слушается канала; если канал ничего не задаёт, возвращаем то, что было до своих настроек
+                if (_resetApps.TryGetValue(appKey, out var restore))
+                {
+                    volume ??= restore;
+                    muted ??= false;
+                }
+
                 // Creator mute при включённом Audience делается почти нулевой громкостью, а не флагом mute: захват звука
                 // приложения идёт после громкости сессии, и при mute зрители тоже ничего бы не услышали.
                 // Громкость 0,001 это амплитуда 1e-6, минус 120 дБ: неслышно, но сигнал для захвата сохраняется.
-                if (!muteAll && audienceOn && engaged && level!.CreatorMuted)
+                var creatorMuted = app?.Muted ?? (engaged && level!.CreatorMuted);
+                if (!muteAll && audienceOn && creatorMuted)
                 {
                     volume = AudienceMath.CreatorSilentVolume;
                     muted = false;
@@ -637,6 +688,7 @@ public sealed class MixerService : IDisposable
             }
 
             _dirtyChannels.Clear();
+            _resetApps.Clear();
             _muteAllDirty = false;
             _micVolumeDirty = false;
             _micMuteDirty = false;

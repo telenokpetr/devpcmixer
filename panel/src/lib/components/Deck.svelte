@@ -10,6 +10,7 @@
   import DeviceSelectorModal from './DeviceSelectorModal.svelte'
   import Metrics from './Metrics.svelte'
   import Apps from './Apps.svelte'
+  import Outputs from './Outputs.svelte'
   import Monitors from './Monitors.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
 
@@ -160,6 +161,8 @@
       {/if}
     </button>
   </nav>
+
+  <Outputs />
 
   <section class="deck">
     <div class="tracks">
