@@ -1,5 +1,6 @@
 <script lang="ts">
   import { client } from '../client.svelte'
+  import { ui } from '../ui.svelte'
   import type { ActionSlot } from '../protocol'
 
   let {
@@ -50,9 +51,7 @@
     pressed = true
     setTimeout(() => { pressed = false }, 180)
 
-    if (isMetric && window.__deckSetView) {
-      window.__deckSetView('system')
-    }
+    if (isMetric) ui.setView('system')
     client.runAction(action.index)
   }
 

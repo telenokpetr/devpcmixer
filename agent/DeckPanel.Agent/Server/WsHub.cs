@@ -311,6 +311,7 @@ public sealed class WsHub
                 }
 
                 case MessageTypes.GetMonitors:
+                    _monitors.RequestRefresh(readDdc: true); // явная просьба: перечитать и DDC
                     await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
                     break;
 
@@ -319,8 +320,8 @@ public sealed class WsHub
                     var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
                     if (monId is null || !root.TryGetProperty("value", out var v) || !v.TryGetInt32(out var value))
                         await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и value (число 0..100)", id), ct);
-                    else
-                        _monitors.SetBrightness(monId, value);
+                    else if (!_monitors.SetBrightness(monId, value))
+                        await s.SendAsync(new ErrorMessage("unsupported", "Монитор не найден или не поддерживает регулировку яркости (DDC/CI)", id), ct);
                     break;
                 }
 
@@ -329,8 +330,8 @@ public sealed class WsHub
                     var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
                     if (monId is null || !root.TryGetProperty("value", out var v) || !v.TryGetInt32(out var value))
                         await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и value (число 0..100)", id), ct);
-                    else
-                        _monitors.SetContrast(monId, value);
+                    else if (!_monitors.SetContrast(monId, value))
+                        await s.SendAsync(new ErrorMessage("unsupported", "Монитор не найден или не поддерживает регулировку контраста (DDC/CI)", id), ct);
                     break;
                 }
 
@@ -339,8 +340,8 @@ public sealed class WsHub
                     var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
                     if (monId is null || !root.TryGetProperty("inputCode", out var code) || !code.TryGetInt32(out var inputCode))
                         await s.SendAsync(new ErrorMessage("bad_request", "Нужны monitorId и inputCode (число)", id), ct);
-                    else
-                        _monitors.SetInput(monId, inputCode);
+                    else if (!_monitors.SetInput(monId, inputCode))
+                        await s.SendAsync(new ErrorMessage("unsupported", "Монитор не найден или не поддерживает такой вход", id), ct);
                     break;
                 }
 

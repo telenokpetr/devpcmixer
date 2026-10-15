@@ -1,5 +1,6 @@
 <script lang="ts">
   import { client } from '../client.svelte'
+  import { ui, type View } from '../ui.svelte'
   import type { ActionSlot as ActionSlotType, TrackSlot as TrackSlotType } from '../protocol'
   import TrackSlot from './TrackSlot.svelte'
   import ActionSlot from './ActionSlot.svelte'
@@ -12,8 +13,6 @@
   import Monitors from './Monitors.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
 
-  type View = 'deck' | 'apps' | 'monitors' | 'system'
-  const VIEW_KEY = 'deckpanel.view'
   const VIEWS: { id: View; label: string }[] = [
     { id: 'deck', label: 'Микшер' },
     { id: 'apps', label: 'Приложения' },
@@ -21,12 +20,7 @@
     { id: 'system', label: 'Система' },
   ]
 
-  let view = $state<View>((() => {
-    try {
-      const saved = localStorage.getItem(VIEW_KEY)
-      return saved === 'system' || saved === 'apps' || saved === 'monitors' ? (saved as View) : 'deck'
-    } catch { return 'deck' }
-  })())
+  const view = $derived(ui.view)
 
   let editingSlot = $state<ActionSlotType | null>(null)
   let editingTrack = $state<TrackSlotType | null>(null)
@@ -35,14 +29,8 @@
   let showProfileModal = $state(false)
 
   function setView(v: View) {
-    view = v
-    try { localStorage.setItem(VIEW_KEY, v) } catch { /* приватный режим */ }
+    ui.setView(v)
   }
-
-  $effect(() => {
-    ;(window as any).__deckSetView = setView
-    return () => { delete (window as any).__deckSetView }
-  })
 
   // Уровни сигнала и датчики метрик нужны на экране микшера
   $effect(() => {

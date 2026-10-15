@@ -20,8 +20,8 @@ jobs:
           cache: npm
           cache-dependency-path: panel/package-lock.json
       - run: npm ci
-      - run: npx svelte-check --threshold error --fail-on-warnings=false || true
-        name: Type check (informational)
+      - run: npx svelte-check --tsconfig ./tsconfig.app.json --threshold warning --fail-on-warnings
+        name: Type check (errors and warnings fail the build)
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

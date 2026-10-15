@@ -35,7 +35,11 @@ public sealed record MonitorsState(
     IReadOnlyList<DisplayMonitor> Monitors,
     IReadOnlyList<DisplayProfile> Profiles,
     string? ActiveProfileId,
-    string? CurrentTopology);
+    string? CurrentTopology,
+    MonitorsNotice? Notice = null);
+
+/// <summary>Итог последней долгой команды (смена режима экранов, применение профиля) для показа в панели.</summary>
+public sealed record MonitorsNotice(bool Ok, string Message, long At);
 
 /// <summary>
 /// Константы возможностей монитора.
@@ -59,4 +63,14 @@ public static class DisplayTopologies
 
     public static bool IsValid(string? topology) =>
         topology is Internal or Clone or Extend or External;
+
+    /// <summary>Понятное название режима для сообщений пользователю.</summary>
+    public static string Describe(string topology) => topology switch
+    {
+        Internal => "только основной экран",
+        Clone => "дублирование экранов",
+        Extend => "расширение рабочего стола",
+        External => "только второй экран",
+        _ => topology,
+    };
 }

@@ -75,12 +75,21 @@ export interface DisplayProfile {
   encodedConfig?: string | null
 }
 
+/** Итог последней долгой команды: смена режима экранов или применение профиля. */
+export interface MonitorsNotice {
+  ok: boolean
+  message: string
+  /** unix ms */
+  at: number
+}
+
 export interface MonitorsMsg {
   type: 'monitors'
   monitors: DisplayMonitor[]
   profiles: DisplayProfile[]
   activeProfileId?: string | null
   currentTopology?: string | null
+  notice?: MonitorsNotice | null
 }
 
 export interface ActionParamDef {

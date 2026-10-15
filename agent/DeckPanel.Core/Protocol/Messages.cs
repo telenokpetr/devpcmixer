@@ -168,11 +168,12 @@ public sealed record MonitorsMessage(
     IReadOnlyList<DisplayMonitor> Monitors,
     IReadOnlyList<DisplayProfile> Profiles,
     string? ActiveProfileId,
-    string? CurrentTopology)
+    string? CurrentTopology,
+    MonitorsNotice? Notice = null)
 {
     public string Type => MessageTypes.Monitors;
 
-    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology);
+    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice);
 }
 
 /// <summary>Каталог доступных действий и их параметров. Шлётся при подключении или по запросу.</summary>

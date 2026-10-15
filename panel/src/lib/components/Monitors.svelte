@@ -6,6 +6,35 @@
   const activeProfileId = $derived(client.activeDisplayProfileId)
   const currentTopology = $derived(client.currentTopology)
 
+  // Итог последней команды показываем, пока пользователь его не закроет, но не дольше полуминуты
+  let dismissedAt = $state(0)
+  const notice = $derived.by(() => {
+    const n = client.monitorsNotice
+    return n && n.at > dismissedAt && Date.now() - n.at < 30_000 ? n : null
+  })
+
+  // Режимы, после которых текущий экран может погаснуть, и смена входа требуют подтверждения
+  const RISKY_TOPOLOGIES = ['internal', 'external']
+
+  function chooseTopology(id: string, label: string) {
+    if (RISKY_TOPOLOGIES.includes(id) && !confirm(`Режим «${label}»: экран, на котором открыта панель, может погаснуть. Продолжить?`)) return
+    client.setDisplayTopology(id)
+  }
+
+  function chooseInput(monitorId: string, monitorName: string, e: Event) {
+    const select = e.target as HTMLSelectElement
+    const previous = client.monitors.find(m => m.id === monitorId)?.activeInput ?? ''
+    if (!confirm(`Переключить вход монитора «${monitorName}»? Если на выбранном входе нет сигнала, экран погаснет. Вернуть вход можно кнопками на самом мониторе.`)) {
+      select.value = String(previous)
+      return
+    }
+    client.setMonitorInput(monitorId, Number(select.value))
+  }
+
+  function applyProfile(id: string) {
+    client.applyDisplayProfile(id)
+  }
+
   let newProfileName = $state('')
 
   const TOPOLOGIES = [
@@ -34,6 +63,13 @@
 </script>
 
 <section class="monitors-view">
+  {#if notice}
+    <div class="notice" class:bad={!notice.ok} role="status">
+      <span>{notice.message}</span>
+      <button type="button" class="notice-close" aria-label="Закрыть" onclick={() => (dismissedAt = notice.at)}>×</button>
+    </div>
+  {/if}
+
   <!-- Топология дисплеев Windows -->
   <article class="card topology-card">
     <header>
@@ -48,7 +84,7 @@
           type="button"
           class="topo-btn"
           class:active={currentTopology === t.id}
-          onclick={() => client.setDisplayTopology(t.id)}
+          onclick={() => chooseTopology(t.id, t.label)}
         >
           <span class="topo-icon">{t.icon}</span>
           <span class="topo-label">{t.label}</span>
@@ -165,7 +201,7 @@
                 <select
                   value={m.activeInput ?? ''}
                   aria-label="Вход для {m.name}"
-                  onchange={e => client.setMonitorInput(m.id, Number((e.target as HTMLSelectElement).value))}
+                  onchange={e => chooseInput(m.id, m.name, e)}
                 >
                   <option value="" disabled>Выберите видеовход…</option>
                   {#each m.inputs as inp}
@@ -207,9 +243,9 @@
         {#each profiles as p (p.id)}
           <li class:active={p.id === activeProfileId}>
             <div class="prof-info">
-              <span class="prof-name">{p.Name || p.name}</span>
-              {#if p.topology || p.Topology}
-                <span class="muted prof-topo">Режим: {p.topology || p.Topology}</span>
+              <span class="prof-name">{p.name}</span>
+              {#if p.topology}
+                <span class="muted prof-topo">Режим: {p.topology}</span>
               {/if}
             </div>
             <div class="prof-actions">
@@ -217,7 +253,7 @@
                 type="button"
                 class="apply-btn"
                 class:active={p.id === activeProfileId}
-                onclick={() => client.applyDisplayProfile(p.id)}
+                onclick={() => applyProfile(p.id)}
               >
                 {p.id === activeProfileId ? 'Активен' : 'Применить'}
               </button>
@@ -238,6 +274,13 @@
 </section>
 
 <style>
+  .notice {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.35;
+    background: rgba(70, 194, 138, 0.12); border: 1px solid rgba(70, 194, 138, 0.4);
+  }
+  .notice.bad { background: rgba(255, 200, 61, 0.1); border-color: rgba(255, 200, 61, 0.4); }
+  .notice-close { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer; }
   .monitors-view {
     padding: 12px 16px 24px;
     display: flex;

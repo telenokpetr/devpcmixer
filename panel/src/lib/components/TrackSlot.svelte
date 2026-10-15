@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TrackSlot } from '../protocol'
   import { client } from '../client.svelte'
+  import { ui } from '../ui.svelte'
   import Fader from './Fader.svelte'
 
   let {
@@ -166,7 +167,7 @@
       <button
         type="button"
         class="sys-btn"
-        onclick={() => (window.__deckSetView ? window.__deckSetView('system') : null)}
+        onclick={() => ui.setView('system')}
         title="Перейти к подробному мониторингу системы"
       >
         SYS

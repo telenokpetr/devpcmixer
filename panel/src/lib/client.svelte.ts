@@ -12,6 +12,7 @@ import type {
   MixName,
   MixerMsg,
   MonitorsMsg,
+  MonitorsNotice,
   ObsState,
   Page,
   Profile,
@@ -78,6 +79,7 @@ export class PanelClient {
 
   // Мониторы и профили дисплеев
   monitors = $state.raw<DisplayMonitor[]>([])
+  monitorsNotice = $state.raw<MonitorsNotice | null>(null)
   displayProfiles = $state.raw<DisplayProfile[]>([])
   activeDisplayProfileId = $state.raw<string | null>(null)
   currentTopology = $state.raw<string | null>(null)
@@ -522,6 +524,7 @@ export class PanelClient {
         this.displayProfiles = msg.profiles
         this.activeDisplayProfileId = msg.activeProfileId ?? null
         this.currentTopology = msg.currentTopology ?? null
+        this.monitorsNotice = msg.notice ?? null
         break
       case 'action_descriptors':
         this.actionDescriptors = msg.descriptors
