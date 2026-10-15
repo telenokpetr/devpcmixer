@@ -140,10 +140,10 @@ internal sealed class Slider : Control
 /// <summary>Строка мини-микшера: название, ползунок, проценты и кнопка mute.</summary>
 internal sealed class MixerRow : Control
 {
-    private readonly Label _name = new() { AutoEllipsis = true, ForeColor = Color.FromArgb(242, 243, 245), Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _name = new() { AutoEllipsis = true, ForeColor = Color.FromArgb(242, 243, 245), Font = AppFonts.Make(9f), TextAlign = ContentAlignment.MiddleLeft };
     private readonly Slider _slider = new();
-    private readonly Label _percent = new() { ForeColor = Color.FromArgb(163, 171, 184), Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleRight };
-    private readonly Button _mute = new() { Text = "M", FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8f, FontStyle.Bold), Cursor = Cursors.Hand, TabStop = false };
+    private readonly Label _percent = new() { ForeColor = Color.FromArgb(163, 171, 184), Font = AppFonts.Make(9f), TextAlign = ContentAlignment.MiddleRight };
+    private readonly Button _mute = new() { Text = "M", FlatStyle = FlatStyle.Flat, Font = AppFonts.Make(8f, FontStyle.Bold), Cursor = Cursors.Hand, TabStop = false };
     private bool _muted;
 
     public event Action<int>? VolumeChanged;
@@ -207,8 +207,8 @@ internal sealed class MiniMixerForm : Form
     private readonly Action _persist;
     private readonly Dictionary<string, MixerRow> _rows = new();
     private readonly MixerRow _master, _mic;
-    private readonly Button _muteAll = new() { Text = "Mute all", FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, TabStop = false, ForeColor = Color.White, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-    private readonly Label _title = new() { Text = "DeckPanel", ForeColor = Color.FromArgb(163, 171, 184), Font = new Font("Segoe UI", 9f, FontStyle.Bold), AutoSize = false };
+    private readonly Button _muteAll = new() { Text = "Mute all", FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, TabStop = false, ForeColor = Color.White, Font = AppFonts.Make(9f, FontStyle.Bold) };
+    private readonly Label _title = new() { Text = "DeckPanel", ForeColor = Color.FromArgb(163, 171, 184), Font = AppFonts.Make(9f, FontStyle.Bold), AutoSize = false };
     private readonly Button _close = new() { Text = "✕", FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(163, 171, 184), Cursor = Cursors.Hand, TabStop = false };
     private string? _masterDevice;
     private float _masterVolume;
@@ -372,5 +372,37 @@ internal sealed class MiniMixerForm : Form
         _muteAll.SetBounds(12, y, w, 30);
         Height = y + 30 + 10;
         _appRowsTop = y;
+    }
+}
+
+/// <summary>Шрифт Helvetica Neue из файлов панели (wwwroot\fonts); если их нет, обычный Segoe UI.</summary>
+internal static class AppFonts
+{
+    private static readonly System.Drawing.Text.PrivateFontCollection Collection = new();
+    private static readonly bool Loaded = Load();
+
+    private static bool Load()
+    {
+        var any = false;
+        foreach (var file in new[] { "HelveticaNeue-Roman.otf", "HelveticaNeue-Bold.otf" })
+        {
+            try
+            {
+                var path = Path.Combine(AppContext.BaseDirectory, "wwwroot", "fonts", file);
+                if (File.Exists(path)) { Collection.AddFontFile(path); any = true; }
+            }
+            catch (Exception) { /* шрифт не загрузился: останется системный */ }
+        }
+        return any;
+    }
+
+    public static Font Make(float size, FontStyle style = FontStyle.Regular)
+    {
+        if (Loaded && Collection.Families.Length > 0)
+        {
+            var family = Collection.Families[0];
+            if (family.IsStyleAvailable(style)) return new Font(family, size, style);
+        }
+        return new Font("Segoe UI", size, style);
     }
 }

@@ -44,6 +44,7 @@
   const metricData = $derived.by(() => {
     if (!isMetric) return null
     const val = rawMetricVal ?? 0
+    if (rawMetricVal == null) return { pct: 0, text: '—', unit: metricId === 'cpu.temp' ? 'нужен админ' : 'нет данных', isAlert: false, isWarn: false, noData: true }
     let pct = 0
     let text = '...'
     let unit = ''
@@ -122,7 +123,7 @@
       <span class="icon">{track.icon || '📊'}</span>
       <span class="name" title="{track.name}">{track.name}</span>
       <span class="metric-tag" class:alert={metricData?.isAlert} class:warn={metricData?.isWarn}>
-        {metricData?.isAlert ? 'HOT' : (metricData?.isWarn ? 'WARN' : 'LIVE')}
+        {metricData?.noData ? 'N/A' : metricData?.isAlert ? 'HOT' : (metricData?.isWarn ? 'WARN' : 'LIVE')}
       </span>
     </div>
 
