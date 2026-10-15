@@ -38,6 +38,11 @@ public class MonitorScreenToolsTests
         public bool SetPrimary(string device) { Log.Add($"primary {device}"); return PrimaryResult; }
         public void SetDim(string device, ScreenRect area, int percent) => Log.Add($"dim {device} {percent}% {area.X},{area.Y},{area.Width},{area.Height}");
         public void ClearDim() => Log.Add("cleardim");
+        public string? Foreground;
+        public ScreenRect? ForegroundArea;
+        public string? GetForegroundProcess() => Foreground;
+        public ScreenRect? GetForegroundWindowArea() => ForegroundArea;
+
         public int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved)
         {
             Log.Add($"windows {processName} -> {area.X},{area.Y}");
@@ -358,5 +363,72 @@ public class MonitorScreenToolsTests
 
         Assert.DoesNotContain(rig.Screen.Log, l => l.StartsWith("windows"));       // монитора нет: окна не трогаем
         Assert.Equal("m2", rig.Service.GetState().AppMonitors!["opera"]);          // привязка сохранилась до возвращения монитора
+    }
+
+    // ------------------------------------------------------------ мышь запирается на мониторе активного приложения
+
+    [Fact]
+    public void Mouse_is_locked_to_the_bound_monitor_while_the_app_is_in_front_and_freed_afterwards()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMonitor("game", "m2");
+        rig.Service.SetAppMouseLock("game.exe", true);
+
+        rig.Screen.Foreground = "browser";
+        rig.Tick();
+        Assert.Null(rig.Screen.Clip);                       // активно другое приложение
+
+        rig.Screen.Foreground = "game";
+        rig.Tick();
+        Assert.Equal(new ScreenRect(1920, 0, 2560, 1440), rig.Screen.Clip);
+        Assert.True(rig.Mon("m2").CursorLocked);
+
+        rig.Screen.Foreground = "browser";
+        rig.Tick();
+        Assert.Null(rig.Screen.Clip);
+        Assert.False(rig.Mon("m2").CursorLocked);
+    }
+
+    [Fact]
+    public void Without_a_binding_the_monitor_of_the_active_window_is_used()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMouseLock("game", true);
+        rig.Screen.Foreground = "game";
+        rig.Screen.ForegroundArea = new ScreenRect(0, 0, 1920, 1080);
+        rig.Tick();
+
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1080), rig.Screen.Clip);
+        Assert.True(rig.Mon("m1").CursorLocked);
+    }
+
+    [Fact]
+    public void Automatic_lock_does_not_release_a_lock_the_user_set_by_hand()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMouseLock("game", true);
+        rig.Service.LockCursor("m1");
+        rig.Screen.Foreground = "browser";
+        rig.Tick();
+        rig.Tick();
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1080), rig.Screen.Clip);
+    }
+
+    [Fact]
+    public void Turning_the_option_off_stops_the_automatic_lock_and_the_list_is_in_the_state()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMouseLock("game", true);
+        Assert.Contains("game", rig.Service.GetState().AppMouseLock!);
+        rig.Screen.Foreground = "game";
+        rig.Screen.ForegroundArea = new ScreenRect(0, 0, 1920, 1080);
+        rig.Tick();
+        Assert.NotNull(rig.Screen.Clip);
+
+        rig.Service.SetAppMouseLock("game", false);
+        rig.Tick();
+        Assert.Null(rig.Screen.Clip);
+        Assert.Empty(rig.Service.GetState().AppMouseLock!);
+        Assert.False(rig.Service.SetAppMouseLock(" ", true));
     }
 }

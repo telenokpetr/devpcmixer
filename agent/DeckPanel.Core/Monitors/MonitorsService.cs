@@ -47,6 +47,9 @@ public sealed class MonitorsService : IDisposable
     private readonly Dictionary<string, int> _dim = new();
     private readonly Dictionary<string, string> _dimDevice = new();
     private readonly Dictionary<string, ScreenRect> _dimApplied = new();
+    private bool _autoLocked;                         // замок поставлен автоматически из-за активного приложения
+    private long _lastForegroundCheck = long.MinValue / 2;
+    public static readonly TimeSpan ForegroundCheckInterval = TimeSpan.FromMilliseconds(300);
     private readonly Dictionary<string, HashSet<long>> _movedWindows = new();
     private long _lastWindowCheck = long.MinValue / 2;
     public static readonly TimeSpan WindowRecheckInterval = TimeSpan.FromSeconds(2);
@@ -172,6 +175,27 @@ public sealed class MonitorsService : IDisposable
                 _movedWindows[key] = new HashSet<long>(); // окна, которые уже были, переносятся заново
                 _lastWindowCheck = long.MinValue / 2;
             }
+            _persist();
+        }
+        Raise();
+        return true;
+    }
+
+    /// <summary>
+    /// Запирать ли мышь на мониторе приложения, пока оно активно. Монитор берётся из привязки приложения, а без привязки
+    /// тот, на котором находится его окно. Замок снимается, когда активным становится другое окно.
+    /// </summary>
+    public bool SetAppMouseLock(string process, bool enabled)
+    {
+        var key = (process ?? "").Trim().ToLowerInvariant();
+        if (key.EndsWith(".exe", StringComparison.Ordinal)) key = key[..^4];
+        if (key.Length == 0) return false;
+        lock (_sync)
+        {
+            var has = _cfg.AppMouseLock.Contains(key);
+            if (enabled && !has) _cfg.AppMouseLock.Add(key);
+            else if (!enabled && has) _cfg.AppMouseLock.Remove(key);
+            _lastForegroundCheck = long.MinValue / 2;
             _persist();
         }
         Raise();
@@ -405,7 +429,7 @@ public sealed class MonitorsService : IDisposable
             var profiles = _cfg.Profiles.Select(p => new DisplayProfile(p.Id, p.Name, p.Topology, p.EncodedConfig)).ToList();
             var monitors = _monitors.Select(m => m with { Dim = _dim.GetValueOrDefault(m.Id), CursorLocked = m.Id == _lockedId }).ToList();
             return new MonitorsState(monitors, profiles, _cfg.ActiveProfileId, _currentTopology, _notice,
-                new Dictionary<string, string>(_cfg.AppMonitors));
+                new Dictionary<string, string>(_cfg.AppMonitors), _cfg.AppMouseLock.ToList());
         }
     }
 
@@ -583,6 +607,7 @@ public sealed class MonitorsService : IDisposable
         }
 
         KeepAppWindows(screen, monitors, now);
+        KeepAppMouseLock(screen, monitors, now);
 
         foreach (var (id, device, percent, applied) in dims)
         {
@@ -623,6 +648,48 @@ public sealed class MonitorsService : IDisposable
             if (m is null) continue; // монитор отключён: окна остаются где есть, привязка сохраняется
             Try(() => screen.MoveAppWindows(app, AreaOf(m), moved));
             if (moved.Count > 500) moved.Clear();
+        }
+    }
+
+    /// <summary>Автоматический замок мыши: пока на переднем плане приложение из списка, мышь заперта на его мониторе.</summary>
+    private void KeepAppMouseLock(IScreenBackend screen, List<DisplayMonitor> monitors, long now)
+    {
+        List<string> apps;
+        Dictionary<string, string> bindings;
+        lock (_sync)
+        {
+            if (_cfg.AppMouseLock.Count == 0 && !_autoLocked) return;
+            if (now - _lastForegroundCheck < (long)ForegroundCheckInterval.TotalMilliseconds) return;
+            _lastForegroundCheck = now;
+            apps = _cfg.AppMouseLock.ToList();
+            bindings = new Dictionary<string, string>(_cfg.AppMonitors);
+        }
+
+        string? foreground = null;
+        ScreenRect? where = null;
+        try { foreground = screen.GetForegroundProcess(); where = screen.GetForegroundWindowArea(); }
+        catch (Exception) { /* окно переднего плана недоступно (рабочий стол заблокирован): считаем, что активного приложения нет */ }
+
+        var active = foreground is not null && apps.Contains(foreground);
+        if (active)
+        {
+            ScreenRect? target = null;
+            if (bindings.TryGetValue(foreground!, out var monitorId) && monitors.FirstOrDefault(m => m.Id == monitorId && m.Width > 0) is { } bound)
+                target = AreaOf(bound);
+            else if (where is not null)
+                target = where;
+            if (target is null) return;
+
+            string? lockedMonitor = monitors.FirstOrDefault(m => m.Width > 0 && AreaOf(m) == target)?.Id;
+            lock (_sync) { _lockedId = lockedMonitor; _autoLocked = true; }
+            if (!Equals(screen.GetClip(), target)) Try(() => screen.ClipCursor(target));
+            return;
+        }
+
+        if (_autoLocked)
+        {
+            lock (_sync) { _autoLocked = false; _lockedId = null; }
+            Try(() => screen.ClipCursor(null));
         }
     }
 

@@ -28,5 +28,11 @@ public interface IScreenBackend : IDisposable
     /// Переносит на монитор окна приложения (по имени процесса без .exe), которых нет в moved, и запоминает их там.
     /// Окна, которые пользователь перенёс сам после этого, не трогаются. Возвращает число перенесённых окон.
     /// </summary>
+    /// <summary>Имя процесса (нижний регистр, без .exe) окна на переднем плане, или null.</summary>
+    string? GetForegroundProcess() => null;
+
+    /// <summary>Монитор, на котором находится окно переднего плана, как прямоугольник; null, если неизвестно.</summary>
+    ScreenRect? GetForegroundWindowArea() => null;
+
     int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved) => 0;
 }

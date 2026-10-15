@@ -84,6 +84,8 @@ export class PanelClient {
   monitors = $state.raw<DisplayMonitor[]>([])
   /** Приложение → монитор, на который переносятся его окна */
   appMonitors = $state.raw<Record<string, string>>({})
+  /** Приложения, для которых мышь запирается на их мониторе, пока они активны */
+  appMouseLock = $state.raw<string[]>([])
   monitorsNotice = $state.raw<MonitorsNotice | null>(null)
   displayProfiles = $state.raw<DisplayProfile[]>([])
   activeDisplayProfileId = $state.raw<string | null>(null)
@@ -384,6 +386,13 @@ export class PanelClient {
     this.send({ type: 'set_app_monitor', process, monitorId })
   }
 
+  /** Запирать мышь на мониторе приложения, пока оно активно */
+  setAppMouseLock(process: string, enabled: boolean) {
+    const key = process.trim().toLowerCase().replace(/\.exe$/, '')
+    this.appMouseLock = enabled ? [...this.appMouseLock.filter(k => k !== key), key] : this.appMouseLock.filter(k => k !== key)
+    this.send({ type: 'set_app_mouse_lock', process, enabled })
+  }
+
   /** Курсор в центр монитора */
   monitorCursor(monitorId: string) { this.send({ type: 'monitor_cursor', monitorId }) }
 
@@ -593,6 +602,7 @@ export class PanelClient {
         this.currentTopology = msg.currentTopology ?? null
         this.monitorsNotice = msg.notice ?? null
         this.appMonitors = msg.appMonitors ?? {}
+        this.appMouseLock = msg.appMouseLock ?? []
         break
       case 'action_descriptors':
         this.actionDescriptors = msg.descriptors

@@ -77,6 +77,14 @@
                 {#each client.monitors.filter(m => m.width) as m}<option value={m.id}>{m.name}</option>{/each}
               </select>
             </label>
+            <label class="check" title="Пока окно этого приложения активно, мышь не выйдет за границы его монитора. Когда вы переключитесь на другое окно, замок снимется.">
+              <input
+                type="checkbox"
+                checked={client.appMouseLock.includes(processKey(a.process))}
+                onchange={e => client.setAppMouseLock(a.process, (e.target as HTMLInputElement).checked)}
+              />
+              <span>🔒 Запирать мышь на его мониторе, пока оно активно</span>
+            </label>
           </div>
         </li>
       {/each}
@@ -97,6 +105,7 @@
   }
   li.idle { opacity: 0.7; }
   .routing { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }
+  .routing .check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; flex: 1 1 100%; }
   .routing label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; flex: 1 1 220px; min-width: 0; }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

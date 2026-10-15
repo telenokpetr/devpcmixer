@@ -344,6 +344,15 @@ public sealed class WsHub
                     await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
                     break;
 
+                case MessageTypes.SetAppMouseLock:
+                {
+                    var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                    var hasOn = root.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False;
+                    if (process is null || !hasOn || !_monitors.SetAppMouseLock(process, en.GetBoolean()))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны process и enabled (true или false)", id), ct);
+                    break;
+                }
+
                 case MessageTypes.SetAppMonitor:
                 {
                     var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;

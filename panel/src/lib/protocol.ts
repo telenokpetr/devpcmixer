@@ -106,6 +106,8 @@ export interface MonitorsMsg {
   notice?: MonitorsNotice | null
   /** Приложение (имя процесса) → идентификатор монитора, на который переносятся его окна */
   appMonitors?: Record<string, string>
+  /** Приложения, для которых мышь запирается на их мониторе, пока они активны */
+  appMouseLock?: string[]
 }
 
 export interface ActionParamDef {
@@ -218,6 +220,7 @@ export type ClientMsg =
   | { type: 'monitor_release' }
   | { type: 'set_app_output'; process: string; deviceId: string | null }
   | { type: 'set_app_monitor'; process: string; monitorId: string | null }
+  | { type: 'set_app_mouse_lock'; process: string; enabled: boolean }
   | { type: 'set_contrast'; monitorId: string; value: number }
   | { type: 'set_monitor_input'; monitorId: string; inputCode: number }
   | { type: 'set_display_topology'; topology: string }

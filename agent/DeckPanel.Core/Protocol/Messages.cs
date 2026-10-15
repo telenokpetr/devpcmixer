@@ -51,6 +51,7 @@ public static class MessageTypes
     public const string MonitorPrimary = "monitor_primary";
     public const string MonitorRelease = "monitor_release";
     public const string SetAppMonitor = "set_app_monitor";
+    public const string SetAppMouseLock = "set_app_mouse_lock";
     public const string SetContrast = "set_contrast";
     public const string SetMonitorInput = "set_monitor_input";
     public const string SetDisplayTopology = "set_display_topology";
@@ -188,11 +189,12 @@ public sealed record MonitorsMessage(
     string? ActiveProfileId,
     string? CurrentTopology,
     MonitorsNotice? Notice = null,
-    IReadOnlyDictionary<string, string>? AppMonitors = null)
+    IReadOnlyDictionary<string, string>? AppMonitors = null,
+    IReadOnlyList<string>? AppMouseLock = null)
 {
     public string Type => MessageTypes.Monitors;
 
-    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors);
+    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors, s.AppMouseLock);
 }
 
 /// <summary>Каталог доступных действий и их параметров. Шлётся при подключении или по запросу.</summary>

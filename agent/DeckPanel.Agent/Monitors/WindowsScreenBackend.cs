@@ -40,6 +40,10 @@ internal sealed class WindowsScreenBackend : IScreenBackend
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
     }
 
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int x, y; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern bool ClipCursor(ref RECT rect);
     [DllImport("user32.dll", EntryPoint = "ClipCursor")] private static extern bool ClipCursorRelease(IntPtr rect);
@@ -48,6 +52,7 @@ internal sealed class WindowsScreenBackend : IScreenBackend
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettingsEx(string device, int mode, ref DEVMODE dm, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsEx(string? device, ref DEVMODE dm, IntPtr hwnd, uint flags, IntPtr param);
     [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsEx", CharSet = CharSet.Unicode)] private static extern int ApplyDisplaySettings(string? device, IntPtr dm, IntPtr hwnd, uint flags, IntPtr param);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
@@ -152,6 +157,26 @@ internal sealed class WindowsScreenBackend : IScreenBackend
     }
 
     // ------------------------------------------------------------- окна приложений
+
+    public string? GetForegroundProcess()
+    {
+        var hWnd = GetForegroundWindow();
+        if (hWnd == IntPtr.Zero) return null;
+        GetWindowThreadProcessId(hWnd, out var pid);
+        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); }
+        catch (Exception) { return null; }
+    }
+
+    public ScreenRect? GetForegroundWindowArea()
+    {
+        var hWnd = GetForegroundWindow();
+        if (hWnd == IntPtr.Zero || !GetWindowRect(hWnd, out var r)) return null;
+        var point = new POINT { x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2 };
+        var monitor = MonitorFromPoint(point, 2); // MONITOR_DEFAULTTONEAREST
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return null;
+        return new ScreenRect(info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top);
+    }
 
     public int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved)
     {

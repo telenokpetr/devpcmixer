@@ -36,6 +36,9 @@ public sealed class MonitorsConfig
 
     /// <summary>Монитор для приложения: окна приложения переносятся на него. Ключ: имя процесса без .exe в нижнем регистре.</summary>
     public Dictionary<string, string> AppMonitors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Приложения, для которых мышь запирается на их мониторе, пока они активны (на переднем плане).</summary>
+    public List<string> AppMouseLock { get; set; } = new();
 }
 
 public sealed class DisplayProfileConfig
