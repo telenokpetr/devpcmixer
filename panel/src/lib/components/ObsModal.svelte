@@ -151,7 +151,7 @@
   .card-title { font-size: 12px; font-weight: 500; }
   .card-sub { font-size: 11px; color: var(--fg-muted); }
   .quick-btn { padding: 6px 10px; font-size: 12px; }
-  .quick-btn.on { background: var(--accent); color: #000; font-weight: 600; border-color: var(--accent); }
+  .quick-btn.on { background: var(--accent); color: var(--on-accent); font-weight: 600; border-color: var(--accent); }
   .quick-btn.record.on { background: var(--danger); color: #fff; border-color: var(--danger); }
 
   .scenes-section {
@@ -161,11 +161,11 @@
   .section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--fg-muted); }
   .scenes-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .scene-btn { font-size: 12px; padding: 6px 10px; border-radius: 8px; }
-  .scene-btn.active { background: var(--accent); color: #000; font-weight: 600; border-color: var(--accent); }
+  .scene-btn.active { background: var(--accent); color: var(--on-accent); font-weight: 600; border-color: var(--accent); }
 
   .connect-form { display: flex; flex-direction: column; gap: 10px; }
   .label-text { font-size: 12px; color: var(--fg-muted); margin-bottom: 4px; display: block; }
   .actions-row { display: flex; justify-content: flex-end; margin-top: 4px; }
   .connect-btn { background: var(--panel); border: 1px solid var(--accent); color: var(--accent); font-weight: 600; }
-  .connect-btn:hover { background: rgba(255, 200, 61, 0.1); }
+  .connect-btn:hover { background: rgba(var(--accent-rgb), 0.1); }
 </style>

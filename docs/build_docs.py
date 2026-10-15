@@ -20,8 +20,8 @@ PAGE = """<!doctype html>
 <title>DeckPanel: руководство</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <style>
-  :root {{ color-scheme: light dark; --bg: #ffffff; --fg: #1b1f27; --muted: #5b6475; --line: #dde1e8; --code: #f1f3f6; --accent: #b8860b; }}
-  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #0f1115; --fg: #e8eaf0; --muted: #9aa3b5; --line: #2a3040; --code: #171a22; --accent: #ffc83d; }} }}
+  :root {{ color-scheme: light dark; --bg: #ffffff; --fg: #1b1f27; --muted: #5b6475; --line: #dde1e8; --code: #f1f3f6; --accent: #6D3AE6; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #07090C; --fg: #F2F3F5; --muted: #A3ABB8; --line: rgba(255,255,255,.1); --code: #0D1117; --accent: #A78BFA; }} }}
   html {{ scroll-behavior: smooth; }}
   body {{ margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
   main {{ max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }}

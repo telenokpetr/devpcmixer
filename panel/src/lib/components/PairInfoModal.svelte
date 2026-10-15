@@ -40,5 +40,5 @@
   .small { font-size: 12px; margin: 0; }
   .num { font-variant-numeric: tabular-nums; }
   .foot { display: flex; justify-content: flex-end; margin-top: 6px; }
-  .foot button { padding: 10px 18px; border-radius: 10px; border: 0; background: var(--accent); color: #111; font-weight: 600; cursor: pointer; }
+  .foot button { padding: 10px 18px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
 </style>

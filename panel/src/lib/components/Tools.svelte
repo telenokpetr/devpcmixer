@@ -235,7 +235,7 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
   header { display: flex; flex-direction: column; gap: 2px; }
   h2 { margin: 0; font-size: 17px; }
-  .notice { background: rgba(255, 200, 61, 0.1); border: 1px solid rgba(255, 200, 61, 0.4); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+  .notice { background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
   .detected { background: var(--well); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .grow { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
@@ -259,7 +259,7 @@
   .status.bad { color: var(--danger); }
   .hint { font-size: 13px; margin: 0; }
   button { min-height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--well); color: var(--fg); cursor: pointer; font-size: 14px; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button.danger { color: var(--danger); }
   button:disabled { opacity: 0.5; cursor: default; }
   input, select { min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--well); color: var(--fg); padding: 0 10px; font-size: 14px; }

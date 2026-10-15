@@ -214,8 +214,8 @@
   /* Активное динамическое состояние кнопки */
   .slot.active {
     border-color: var(--accent);
-    box-shadow: 0 0 12px rgba(255, 200, 61, 0.25);
-    background: linear-gradient(180deg, var(--panel) 0%, rgba(255, 200, 61, 0.08) 100%);
+    box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.25);
+    background: linear-gradient(180deg, var(--panel) 0%, rgba(var(--accent-rgb), 0.08) 100%);
   }
 
   .slot.metric-slot.active {

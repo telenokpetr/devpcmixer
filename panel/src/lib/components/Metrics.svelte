@@ -126,7 +126,7 @@
 {/if}
 
 <style>
-  .warn { margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 200, 61, 0.1); border: 1px solid rgba(255, 200, 61, 0.35); font-size: 14px; line-height: 1.35; }
+  .warn { margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.35); font-size: 14px; line-height: 1.35; }
   .waiting { padding: 32px 16px; text-align: center; }
 
   .grid {

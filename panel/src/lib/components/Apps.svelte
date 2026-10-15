@@ -101,7 +101,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   li {
     display: grid; grid-template-columns: minmax(120px, 1fr) minmax(200px, 1.4fr) 140px; align-items: center; gap: 12px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px;
   }
   li.idle { opacity: 0.7; }
   .routing { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }

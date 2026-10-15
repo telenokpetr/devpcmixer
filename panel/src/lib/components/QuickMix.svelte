@@ -1,6 +1,7 @@
 <script lang="ts">
   import { client } from '../client.svelte'
   import { ui } from '../ui.svelte'
+  import { design } from '../design.svelte'
 
   const MAX_APPS = 8
 
@@ -20,6 +21,7 @@
 </script>
 
 <section class="quick" aria-label="Основной звук, микрофон и приложения">
+  {#if design.value.showQuickMix}
   <div class="cards">
     {#if main}
       <div class="card main">
@@ -60,8 +62,9 @@
       </div>
     {/if}
   </div>
+  {/if}
 
-  {#if shown.length > 0}
+  {#if design.value.showApps && shown.length > 0}
     <div class="apps-head">
       <span class="label">Приложения</span>
       <button type="button" class="link" onclick={() => ui.setView('apps')}>
@@ -84,7 +87,7 @@
     </div>
   {/if}
 
-  {#if others.length > 0}
+  {#if design.value.showDevices && others.length > 0}
     <details class="others">
       <summary>Другие устройства вывода ({others.length})</summary>
       <div class="cards">
@@ -109,7 +112,7 @@
 <style>
   .quick { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 10px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .card.main { border-color: var(--accent); }
   .card.idle { opacity: 0.7; }
   .title { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; }

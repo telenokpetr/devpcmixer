@@ -321,7 +321,7 @@
     text-align: left; cursor: pointer; transition: all 0.12s ease;
   }
   .preset-card:hover { border-color: var(--fg-muted); }
-  .preset-card.selected { border-color: var(--accent); background: rgba(255, 200, 61, 0.08); }
+  .preset-card.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
   .preset-icon { font-size: 20px; flex-shrink: 0; }
   .preset-info { flex: 1; min-width: 0; }
   .preset-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -368,7 +368,7 @@
     cursor: pointer;
   }
   .btn:hover { border-color: var(--fg-muted); }
-  .primary-btn { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .primary-btn { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
   .primary-btn:hover { filter: brightness(1.1); }
   .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .danger-btn { color: var(--danger); }

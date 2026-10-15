@@ -318,7 +318,7 @@
     padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.35;
     background: rgba(70, 194, 138, 0.12); border: 1px solid rgba(70, 194, 138, 0.4);
   }
-  .notice.bad { background: rgba(255, 200, 61, 0.1); border-color: rgba(255, 200, 61, 0.4); }
+  .notice.bad { background: rgba(var(--accent-rgb), 0.1); border-color: rgba(var(--accent-rgb), 0.4); }
   .notice-close { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer; }
   .monitors-view {
     padding: 12px 16px 24px;
@@ -378,7 +378,7 @@
   }
   .topo-btn.active {
     background: var(--accent);
-    color: #000;
+    color: var(--on-accent);
     font-weight: 600;
     border-color: var(--accent);
   }
@@ -554,7 +554,7 @@
   }
   .apply-btn.active {
     background: var(--accent);
-    color: #000;
+    color: var(--on-accent);
     font-weight: 600;
     border-color: var(--accent);
   }
@@ -576,7 +576,7 @@
     min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--well); color: var(--fg); cursor: pointer; font-size: 14px;
   }
-  .tool-buttons button.on { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .tool-buttons button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .tool-buttons button:disabled { opacity: 0.5; cursor: default; }
   .release { border-color: var(--accent); }
 </style>

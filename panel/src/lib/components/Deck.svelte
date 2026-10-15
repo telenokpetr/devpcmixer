@@ -15,13 +15,14 @@
   import Tools from './Tools.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
+  import DesignModal from './DesignModal.svelte'
 
-  const VIEWS: { id: View; label: string }[] = [
-    { id: 'deck', label: 'Микшер' },
-    { id: 'apps', label: 'Приложения' },
-    { id: 'monitors', label: 'Мониторы' },
-    { id: 'tools', label: 'Инструменты' },
-    { id: 'system', label: 'Система' },
+  const VIEWS: { id: View; label: string; icon: string }[] = [
+    { id: 'deck', label: 'Микшер', icon: '🎚️' },
+    { id: 'apps', label: 'Приложения', icon: '🧩' },
+    { id: 'monitors', label: 'Мониторы', icon: '🖥️' },
+    { id: 'tools', label: 'Инструменты', icon: '⚡' },
+    { id: 'system', label: 'Система', icon: '📊' },
   ]
 
   const view = $derived(ui.view)
@@ -32,6 +33,7 @@
   let showDeviceModal = $state(false)
   let showProfileModal = $state(false)
   let showPairModal = $state(false)
+  let showDesignModal = $state(false)
 
   function setView(v: View) {
     ui.setView(v)
@@ -108,7 +110,7 @@
   </div>
   <div class="views" role="tablist">
     {#each VIEWS as v}
-      <button role="tab" aria-selected={view === v.id} class:active={view === v.id} onclick={() => setView(v.id)}>{v.label}</button>
+      <button role="tab" aria-selected={view === v.id} class:active={view === v.id} onclick={() => setView(v.id)}><span class="ico" aria-hidden="true">{v.icon}</span><span class="lbl">{v.label}</span></button>
     {/each}
   </div>
   <div class="profile-box">
@@ -119,6 +121,7 @@
     {:else if profile}
       <span class="muted profile-name">{profile.name}</span>
     {/if}
+    <button type="button" class="profile-manage-btn" onclick={() => (showDesignModal = true)} title="Оформление: тема, цвета, размер" aria-label="Оформление">🎨</button>
     <a class="profile-manage-btn help-link" href="/help.html" target="_blank" rel="noopener" title="Руководство пользователя" aria-label="Руководство пользователя">?</a>
     <button
       type="button"
@@ -238,6 +241,10 @@
   <DeviceSelectorModal onclose={() => (showDeviceModal = false)} />
 {/if}
 
+{#if showDesignModal}
+  <DesignModal onclose={() => (showDesignModal = false)} />
+{/if}
+
 {#if showPairModal}
   <PairInfoModal onclose={() => (showPairModal = false)} />
 {/if}
@@ -292,13 +299,26 @@
     to { opacity: 1; }
   }
 
-  .views { display: flex; gap: 4px; padding: 3px; background: var(--well); border-radius: 12px; }
-  .views button { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-weight: 500; }
-  .views button.active { background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+  .views { display: flex; gap: 4px; padding: 3px; background: var(--well); border: 1px solid var(--line); border-radius: var(--radius); }
+  .views button { border: 0; background: transparent; padding: 7px 14px; border-radius: 10px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .views button.active { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.45); }
+  .views .ico { display: none; }
+  /* Телефон: вкладки внизу экрана, как в макете NRA */
+  @media (max-width: 720px) {
+    .views {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around; gap: 0;
+      border-radius: 0; border-width: 1px 0 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+      background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(10px);
+    }
+    .views button { flex: 1; flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 10.5px; letter-spacing: .06em; color: var(--fg-muted); background: transparent; }
+    .views button.active { background: transparent; box-shadow: none; color: var(--accent-hi); }
+    .views .ico { display: block; font-size: 20px; line-height: 1; }
+    :global(.app) { padding-bottom: 72px; }
+  }
   .system { padding-top: 12px; }
   .pages { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
   .pages button { width: 44px; height: 36px; }
-  .pages button.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .pages button.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
   .media-ticker {
     display: flex; align-items: center; gap: 8px; padding: 4px 10px;
@@ -351,7 +371,7 @@
   .actions { grid-area: actions; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .side { grid-area: side; display: flex; flex-direction: column; gap: 10px; width: 120px; }
   .mode { height: 56px; }
-  .mode.on { background: var(--accent); color: #000; border-color: var(--accent); }
+  .mode.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .mode.danger.on { background: var(--danger); border-color: var(--danger); color: #fff; }
   .note { padding: 0 16px 16px; font-size: 13px; }
   .ok-note { color: var(--ok); }

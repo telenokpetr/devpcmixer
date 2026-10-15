@@ -327,7 +327,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     font-size: 12px; font-weight: 600; color: var(--fg-muted);
   }
-  .item-card.active .page-num-badge { background: var(--accent); color: #000; }
+  .item-card.active .page-num-badge { background: var(--accent); color: var(--on-accent); }
 
   .item-text { display: flex; flex-direction: column; cursor: pointer; min-width: 0; flex: 1; }
   .item-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -346,7 +346,7 @@
   }
   .btn:hover { background: var(--line); }
   .btn.small { padding: 4px 8px; font-size: 11px; }
-  .btn.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
   .btn.primary:hover { opacity: 0.9; }
 
   .icon-btn {

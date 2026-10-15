@@ -180,7 +180,7 @@
   }
   .device-card.active {
     border-color: var(--accent);
-    background: linear-gradient(180deg, var(--well) 0%, rgba(255, 200, 61, 0.05) 100%);
+    background: linear-gradient(180deg, var(--well) 0%, rgba(var(--accent-rgb), 0.05) 100%);
   }
   .dev-icon { font-size: 20px; flex-shrink: 0; }
   .dev-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -190,7 +190,7 @@
   .badge {
     font-size: 11px; padding: 2px 7px; border-radius: 6px; font-weight: 600;
   }
-  .default-badge { background: rgba(255, 200, 61, 0.15); color: var(--accent); border: 1px solid rgba(255, 200, 61, 0.3); }
+  .default-badge { background: rgba(var(--accent-rgb), 0.15); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.3); }
   .comm-badge { background: rgba(96, 165, 250, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); }
 
   .vol-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
@@ -229,7 +229,7 @@
   }
   .spacer { flex: 1; }
   .close-action-btn {
-    background: var(--accent); color: #000; font-weight: 600; border-color: var(--accent);
+    background: var(--accent); color: var(--on-accent); font-weight: 600; border-color: var(--accent);
     padding: 8px 18px;
   }
 </style>

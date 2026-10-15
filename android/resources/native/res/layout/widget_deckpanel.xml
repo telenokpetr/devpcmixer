@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="DeckPanel"
-        android:textColor="#FFC83D"
+        android:textColor="#A78BFA"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -23,7 +23,7 @@
         android:gravity="center_vertical"
         android:maxLines="3"
         android:text="Загрузка…"
-        android:textColor="#E8EAF0"
+        android:textColor="#F2F3F5"
         android:textSize="14sp" />
 
     <LinearLayout

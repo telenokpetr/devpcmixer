@@ -232,7 +232,7 @@
     border: 1px solid var(--line); transition: all 0.15s ease;
   }
   .desc-card:hover { border-color: var(--accent); }
-  .desc-card.selected { border-color: var(--accent); background: rgba(255, 200, 61, 0.08); }
+  .desc-card.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
   .desc-icon { font-size: 20px; flex-shrink: 0; }
   .desc-info { display: flex; flex-direction: column; min-width: 0; }
   .desc-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -259,7 +259,7 @@
   }
   .empty-footer { padding: 16px 18px; border-top: 1px solid var(--line); }
   .spacer { flex: 1; }
-  .save-btn { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .save-btn { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
   .danger-btn { background: transparent; color: var(--danger); border-color: var(--danger); font-size: 13px; }
   .danger-btn:hover { background: rgba(229, 72, 77, 0.15); }
 
