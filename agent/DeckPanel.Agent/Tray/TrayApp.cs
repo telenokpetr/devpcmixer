@@ -74,7 +74,7 @@ internal sealed class TrayApp : ApplicationContext
         var pin = _pairing.CurrentPin ?? _pairing.IssuePin();
         var addresses = string.Join("\n", DeckPanel.Agent.Server.LocalNetwork.Addresses().Select(a => $"  http://{a}:{_state.Config.Port}/"));
         var text =
-            $"PIN для сопряжения: {pin}\n" +
+            $"PIN для подключения: {pin}\n" +
             $"Действует до {_pairing.PinExpires.ToLocalTime():HH:mm}.\n\n" +
             $"Откройте на планшете один из адресов:\n{addresses}\n\n" +
             "Планшет и ПК должны быть в одной сети.";

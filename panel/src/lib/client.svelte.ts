@@ -49,7 +49,7 @@ export function defaultClientName(): string {
   try { return localStorage.getItem(LS_NAME) ?? '' } catch { return '' }
 }
 
-/** Реактивный клиент агента: соединение, сопряжение, снимок состояния. */
+/** Реактивный клиент агента: соединение, подключение по PIN, снимок состояния. */
 export class PanelClient {
   status = $state<Status>('idle')
   host = $state(defaultHost())

@@ -3,6 +3,7 @@
   import { client } from '../client.svelte'
   import { ui } from '../ui.svelte'
   import Fader from './Fader.svelte'
+  import { processKey } from '../format'
 
   let {
     track,
@@ -13,14 +14,20 @@
   } = $props()
 
   const isMetric = $derived(Boolean(track.channel?.startsWith('metric:')))
-  const channel = $derived(!isMetric && track.channel ? client.channelState(track.channel) : undefined)
+  const isApp = $derived(Boolean(track.channel?.startsWith('app:')))
+  const appKey = $derived(isApp ? track.channel!.slice('app:'.length) : '')
+  const app = $derived(isApp ? client.mixer?.apps.find(a => processKey(a.process) === appKey) : undefined)
+  const channel = $derived(!isMetric && !isApp && track.channel ? client.channelState(track.channel) : undefined)
   const mix = $derived(client.mixer?.activeMix ?? 'creator')
   const audioLevel = $derived(!isMetric && track.channel ? client.vu[track.channel] ?? 0 : 0)
 
-  const value = $derived(channel ? (mix === 'creator' ? channel.creator : channel.audience) : 0)
-  const muted = $derived(channel ? (mix === 'creator' ? channel.creatorMuted : channel.audienceMuted) || !!client.mixer?.muteAll : false)
+  // Трек канала следует активному миксу; трек приложения управляет громкостью самого приложения (Creator)
+  const value = $derived(isApp ? app?.volume ?? 0 : channel ? (mix === 'creator' ? channel.creator : channel.audience) : 0)
+  const muted = $derived(isApp ? !!app?.muted || !!client.mixer?.muteAll : channel ? (mix === 'creator' ? channel.creatorMuted : channel.audienceMuted) || !!client.mixer?.muteAll : false)
   const empty = $derived(!track.channel)
-  const unavailable = $derived(!isMetric && !!channel && !channel.available)
+  const unavailable = $derived(!isMetric && !isApp && !!channel && !channel.available)
+  const appOffline = $derived(isApp && !app)
+  const noSource = $derived(isApp ? !app : !channel || unavailable)
   const trackColor = $derived(track.color || 'var(--accent)')
 
   // --- Метрики (OpenStream100 style) ---
@@ -188,23 +195,25 @@
         {value}
         color={trackColor}
         {muted}
-        disabled={!channel || unavailable}
+        disabled={noSource}
         label="Громкость {track.name}"
-        onchange={v => client.setVolume(track.channel!, mix, v)}
+        onchange={v => isApp ? client.setApp(app!.process, { volume: v }) : client.setVolume(track.channel!, mix, v)}
         onstart={() => client.beginDrag(track.channel!)}
         onend={() => client.endDrag(track.channel!)}
       />
     </div>
 
     <div class="foot">
-      <span class="pct num">{unavailable ? 'нет' : `${value}%`}</span>
+      <span class="pct num">{unavailable ? 'нет' : appOffline ? 'не играет' : `${value}%`}</span>
       <button
         class="mute"
         class:on={muted}
-        disabled={!channel || unavailable}
+        disabled={noSource}
         aria-pressed={muted}
         aria-label="Выключить звук {track.name}"
-        onclick={() => client.setMute(track.channel!, mix, !(mix === 'creator' ? channel!.creatorMuted : channel!.audienceMuted))}
+        onclick={() => isApp
+          ? client.setApp(app!.process, { muted: !app!.muted })
+          : client.setMute(track.channel!, mix, !(mix === 'creator' ? channel!.creatorMuted : channel!.audienceMuted))}
       >{muted ? 'MUTE' : 'M'}</button>
     </div>
   {/if}

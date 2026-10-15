@@ -15,9 +15,9 @@
 </script>
 
 <section class="screen">
-  <h1>Сопряжение</h1>
+  <h1>Подключение</h1>
   <p class="muted">Агент «{client.agentName}» на {client.host}</p>
-  <p>Введите PIN из окна «Подключить планшет» на ПК.</p>
+  <p>Введите PIN с ПК: кнопка 📱 в панели на ПК или пункт «Подключить планшет (PIN)…» в трее.</p>
 
   <form onsubmit={submit}>
     <input
@@ -30,7 +30,7 @@
       autocomplete="one-time-code"
     />
     {#if client.pairError}<p class="error">{client.pairError}</p>{/if}
-    <button type="submit" disabled={pin.length !== 6}>Сопрячь</button>
+    <button type="submit" disabled={pin.length !== 6}>Подключиться</button>
     <button type="button" class="ghost" onclick={back}>Другой адрес</button>
   </form>
 </section>

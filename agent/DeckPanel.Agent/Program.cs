@@ -133,7 +133,7 @@ internal static class Program
 
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel");
         var pin = pairing.IssuePin();
-        log.LogInformation("DeckPanel Agent {Version}. Панель: http://localhost:{Port}/  PIN для сопряжения: {Pin}",
+        log.LogInformation("DeckPanel Agent {Version}. Панель: http://localhost:{Port}/  PIN для подключения: {Pin}",
             version, config.Port, pin);
         log.LogInformation("Конфиг: {Path}", store.Path);
 

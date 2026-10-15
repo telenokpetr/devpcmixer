@@ -728,19 +728,23 @@ public sealed class MixerService : IDisposable
 
     private void SampleVu(IAudioBackend backend, long now)
     {
-        List<(string Id, string Channel)> targets;
+        List<(string Id, string Channel, string App)> targets;
         bool hasMic;
         lock (_sync)
         {
-            targets = _sessions.Select(s => (s.Id, ChannelOf(s))).ToList();
+            targets = _sessions.Select(s => (s.Id, ChannelOf(s), AppTrackPrefix + NormalizeProcess(s.Process))).ToList();
             hasMic = _mic is not null;
         }
 
         var peaks = Channels.All.ToDictionary(c => c.Id, _ => 0f);
-        foreach (var (id, channel) in targets)
+        foreach (var (id, channel, app) in targets)
         {
-            try { peaks[channel] = Math.Max(peaks[channel], backend.GetPeak(id)); }
-            catch (Exception) { }
+            float peak;
+            try { peak = backend.GetPeak(id); }
+            catch (Exception) { continue; }
+            peaks[channel] = Math.Max(peaks[channel], peak);
+            // Треки отдельных приложений читают уровень по ключу app:<процесс>
+            peaks[app] = Math.Max(peaks.GetValueOrDefault(app), peak);
         }
         if (hasMic)
         {
@@ -781,6 +785,9 @@ public sealed class MixerService : IDisposable
         if (_cfg.Rules.TryGetValue(NormalizeProcess(s.Process), out var channel) && IsKnownChannel(channel)) return channel;
         return IsKnownChannel(_cfg.FallbackChannel) ? _cfg.FallbackChannel : Channels.Game;
     }
+
+    /// <summary>Префикс идентификатора трека, привязанного к одному приложению: app:&lt;имя процесса&gt;.</summary>
+    public const string AppTrackPrefix = "app:";
 
     public static string NormalizeProcess(string process)
     {

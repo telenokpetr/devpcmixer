@@ -1,6 +1,7 @@
 <script lang="ts">
   import { client } from '../client.svelte'
   import type { TrackSlot } from '../protocol'
+  import { processKey } from '../format'
 
   let {
     track,
@@ -41,7 +42,7 @@
   ]
 
   // svelte-ignore state_referenced_locally
-  let selectedMode = $state<'audio' | 'metric'>(track.channel?.startsWith('metric:') ? 'metric' : 'audio')
+  let selectedMode = $state<'audio' | 'app' | 'metric'>(track.channel?.startsWith('metric:') ? 'metric' : track.channel?.startsWith('app:') ? 'app' : 'audio')
   // svelte-ignore state_referenced_locally
   let selectedChannel = $state(track.channel ?? '')
   // svelte-ignore state_referenced_locally
@@ -56,6 +57,30 @@
     name = item.name
     icon = item.icon
     color = item.color
+  }
+
+  // Приложения, которые сейчас играют, плюс уже выбранное (даже если оно закрыто)
+  const runningApps = $derived(client.mixer?.apps ?? [])
+  const appChoices = $derived.by(() => {
+    const list = runningApps.map(a => ({ process: a.process, name: a.name, active: a.active }))
+    const chosen = selectedChannel.startsWith('app:') ? selectedChannel.slice('app:'.length) : ''
+    if (chosen && !list.some(a => processKey(a.process) === chosen)) list.push({ process: chosen, name: chosen, active: false })
+    return list
+  })
+  let manualProcess = $state('')
+
+  function selectApp(a: { process: string; name: string }) {
+    selectedChannel = 'app:' + processKey(a.process)
+    name = a.name
+    icon = '🖥️'
+    color = '#06b6d4'
+  }
+
+  function addManual() {
+    const p = processKey(manualProcess)
+    if (!p) return
+    selectApp({ process: p, name: manualProcess.trim().replace(/\.exe$/i, '') })
+    manualProcess = ''
   }
 
   function handleSave(e: SubmitEvent) {
@@ -106,6 +131,14 @@
       <button
         type="button"
         class="tab"
+        class:active={selectedMode === 'app'}
+        onclick={() => (selectedMode = 'app')}
+      >
+        🖥️ Приложение
+      </button>
+      <button
+        type="button"
+        class="tab"
         class:active={selectedMode === 'metric'}
         onclick={() => (selectedMode = 'metric')}
       >
@@ -133,6 +166,29 @@
                 <span class="preset-color-dot" style:background={ch.color}></span>
               </button>
             {/each}
+          {:else if selectedMode === 'app'}
+            {#each appChoices as a (a.process)}
+              <button
+                type="button"
+                class="preset-card"
+                class:selected={selectedChannel === 'app:' + processKey(a.process)}
+                onclick={() => selectApp(a)}
+              >
+                <span class="preset-icon">🖥️</span>
+                <div class="preset-info">
+                  <div class="preset-title">{a.name}</div>
+                  <div class="preset-desc muted">{a.process}{a.active ? '' : ' · не играет'}</div>
+                </div>
+              </button>
+            {/each}
+            {#if appChoices.length === 0}
+              <p class="muted">Сейчас нет приложений со звуком. Запустите приложение или введите имя процесса ниже.</p>
+            {/if}
+            <div class="manual">
+              <input bind:value={manualProcess} placeholder="Имя процесса, например opera" autocapitalize="off" spellcheck="false"
+                onkeydown={e => { if (e.key === 'Enter') { e.preventDefault(); addManual() } }} />
+              <button type="button" onclick={addManual}>Добавить</button>
+            </div>
           {:else}
             {#each SYSTEM_METRICS as m}
               <button
@@ -317,4 +373,6 @@
   .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .danger-btn { color: var(--danger); }
   .danger-btn:hover { background: rgba(229, 72, 77, 0.15); border-color: var(--danger); }
+  .manual { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .manual input { flex: 1; }
 </style>

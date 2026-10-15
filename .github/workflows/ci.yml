@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
 
+env:
+  # Версия сборки: мажорная.минорная из APP_BASE и номер запуска CI. Её получают агент, установщик и APK.
+  APP_BASE: '0.2'
+  APP_VERSION: 0.2.${{ github.run_number }}
+
 jobs:
   panel:
     name: Panel (Vite + Svelte)
@@ -71,7 +76,7 @@ jobs:
           name: test-results
           path: agent/**/TestResults/*.trx
       - name: Publish agent (framework-dependent, win-x64)
-        run: dotnet publish DeckPanel.Agent -c Release -r win-x64 --self-contained false -o ../publish
+        run: dotnet publish DeckPanel.Agent -c Release -r win-x64 --self-contained false -p:Version=${{ env.APP_VERSION }} -o ../publish
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -121,13 +126,13 @@ jobs:
           name: panel-dist
           path: agent/DeckPanel.Agent/wwwroot
       - name: Publish agent (self-contained, win-x64)
-        run: dotnet publish agent/DeckPanel.Agent -c Release -r win-x64 --self-contained true -o publish-sc
+        run: dotnet publish agent/DeckPanel.Agent -c Release -r win-x64 --self-contained true -p:Version=${{ env.APP_VERSION }} -o publish-sc
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build installer
         shell: pwsh
         run: |
-          $version = (Select-Xml -Path agent/DeckPanel.Agent/DeckPanel.Agent.csproj -XPath '//Version').Node.InnerText
+          $version = $env:APP_VERSION
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\publish-sc" installer\DeckPanel.iss
           if ($LASTEXITCODE -ne 0) { throw 'iscc failed' }
           Get-ChildItem dist | Format-Table Name, Length
@@ -159,17 +164,22 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+      - name: Set the version (name and code) and show it in the launcher
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"${APP_VERSION}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+          sed -i "s/__VERSION__/v${APP_VERSION}/" www/index.html android/app/src/main/assets/public/index.html
       - name: Build debug APK
         working-directory: android/android
         run: ./gradlew assembleDebug --no-daemon
       - name: Name the APK
         run: |
           mkdir -p ../dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk ../dist/DeckPanel.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../dist/DeckPanel-${APP_VERSION}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DeckPanel-Android
-          path: dist/DeckPanel.apk
+          path: dist/DeckPanel-*.apk
           if-no-files-found: error
 
   release:

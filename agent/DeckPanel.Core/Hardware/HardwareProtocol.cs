@@ -164,6 +164,15 @@ public static class HardwareProtocol
                 if (track is null || string.IsNullOrEmpty(track.Channel))
                     return null;
 
+                if (track.Channel.StartsWith(MixerService.AppTrackPrefix))
+                {
+                    var app = FindApp(mixer.GetState(), track.Channel);
+                    if (app is null) return null;
+                    var newVol = Math.Clamp(app.Volume + (cmd.Delta * volumeStep), 0.0, 100.0);
+                    mixer.SetApp(app.Process, newVol, null);
+                    return $"TRACK {cmd.Index} {track.Channel} {(int)newVol} {(app.Muted ? 1 : 0)} {track.Name} {track.Color}";
+                }
+
                 // Если это аудиоканал
                 if (!track.Channel.StartsWith("metric:"))
                 {
@@ -186,6 +195,14 @@ public static class HardwareProtocol
                 var track = page.Tracks.FirstOrDefault(t => t.Index == cmd.Index);
                 if (track is null || string.IsNullOrEmpty(track.Channel))
                     return null;
+
+                if (track.Channel.StartsWith(MixerService.AppTrackPrefix))
+                {
+                    var app = FindApp(mixer.GetState(), track.Channel);
+                    if (app is null) return null;
+                    mixer.SetApp(app.Process, null, !app.Muted);
+                    return $"TRACK {cmd.Index} {track.Channel} {(int)app.Volume} {(!app.Muted ? 1 : 0)} {track.Name} {track.Color}";
+                }
 
                 if (!track.Channel.StartsWith("metric:"))
                 {
@@ -250,6 +267,13 @@ public static class HardwareProtocol
         }
     }
 
+    /// <summary>Приложение, к которому привязан трек app:&lt;процесс&gt;, или null, если оно сейчас не играет.</summary>
+    private static AppState? FindApp(MixerState state, string trackChannel)
+    {
+        var key = trackChannel[MixerService.AppTrackPrefix.Length..];
+        return state.Apps.FirstOrDefault(a => string.Equals(MixerService.NormalizeProcess(a.Process), key, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// Генерирует строку состояния треков активной страницы для экрана консоли (ESP32/CrowPanel).
     /// </summary>
@@ -260,6 +284,13 @@ public static class HardwareProtocol
             var cleanName = string.IsNullOrEmpty(track.Name) ? "None" : track.Name.Replace(' ', '_');
             var cleanColor = string.IsNullOrEmpty(track.Color) ? "#888888" : track.Color;
             return $"TRACK {index} {track.Channel ?? "none"} 0 0 {cleanName} {cleanColor}";
+        }
+
+        if (track.Channel.StartsWith(MixerService.AppTrackPrefix))
+        {
+            var app = FindApp(mixerState, track.Channel);
+            var appName = (string.IsNullOrEmpty(track.Name) ? app?.Name ?? track.Channel[MixerService.AppTrackPrefix.Length..] : track.Name).Replace(' ', '_');
+            return $"TRACK {index} {track.Channel} {(int)(app?.Volume ?? 0)} {(app?.Muted == true ? 1 : 0)} {appName} {(string.IsNullOrEmpty(track.Color) ? "#06b6d4" : track.Color)}";
         }
 
         var chan = mixerState.Channels.FirstOrDefault(c => c.Id == track.Channel);

@@ -126,7 +126,7 @@ public sealed class WsHub
 
             if (!s.Authenticated)
             {
-                await s.SendAsync(new ErrorMessage("unauthorized", "Сначала выполните сопряжение (pair)", id), ct);
+                await s.SendAsync(new ErrorMessage("unauthorized", "Сначала подключитесь с PIN (pair)", id), ct);
                 return;
             }
 
@@ -605,7 +605,7 @@ public sealed class WsHub
         var result = _pairing.TryPair(_state.Config, pin, name);
         if (!result.Success)
         {
-            _log.LogWarning("Неудачное сопряжение с {Remote}: {Code}", s.Remote, result.ErrorCode);
+            _log.LogWarning("Неудачная попытка подключения с {Remote}: {Code}", s.Remote, result.ErrorCode);
             await s.SendAsync(new ErrorMessage(result.ErrorCode!, result.ErrorMessage!, id), ct);
             return;
         }

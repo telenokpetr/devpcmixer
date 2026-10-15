@@ -47,3 +47,8 @@ export function levelColor(pct: number | null | undefined, warn = 70, crit = 90)
   if (pct >= warn) return 'var(--accent)'
   return 'var(--ok)'
 }
+
+/** Ключ приложения как в агенте: имя процесса в нижнем регистре без .exe. */
+export function processKey(process: string): string {
+  return process.trim().toLowerCase().replace(/\.exe$/, '')
+}
