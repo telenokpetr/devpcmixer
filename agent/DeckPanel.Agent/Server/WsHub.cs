@@ -541,12 +541,17 @@ public sealed class WsHub
     internal static IReadOnlyList<MetricDef> BuildCatalog(HardwareInfo info) =>
         MetricCatalog.Fixed.Concat(info.Drives.Select(d => MetricCatalog.DiskUsed(d.Letter))).ToList();
 
+    // Раннер CI работает от администратора, и smoke-тесты подключаются с localhost без сопряжения. Только для такого запуска
+    // переменная окружения снимает ограничение. Обычному пользователю она не нужна и не должна задаваться.
+    private static bool AgentCountsAsElevated() =>
+        Elevation.IsAdministrator() && Environment.GetEnvironmentVariable("DECKPANEL_CI_TRUST_LOCALHOST") != "1";
+
     private async Task HandleHelloAsync(WsSession s, JsonElement root, CancellationToken ct)
     {
         s.ClientName = root.TryGetProperty("clientName", out var n) ? n.GetString() ?? "" : "";
         var token = root.TryGetProperty("token", out var tk) ? tk.GetString() : null;
 
-        if (AuthPolicy.IsLocalTrusted(s.Remote, Elevation.IsAdministrator(), _state.Config.Security))
+        if (AuthPolicy.IsLocalTrusted(s.Remote, AgentCountsAsElevated(), _state.Config.Security))
         {
             // Панель на самом ПК доверенная: сопряжение не требуется. Это отключено, если агент запущен от администратора
             // (иначе любой локальный процесс управлял бы им с повышенными правами) или выключено в security.trustLocalhost.

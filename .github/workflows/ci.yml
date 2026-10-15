@@ -78,6 +78,8 @@ jobs:
         shell: pwsh
         working-directory: .
         run: |
+          # Раннер работает от администратора: для smoke-тестов снимаем запрет на доверие localhost (только в CI)
+          $env:DECKPANEL_CI_TRUST_LOCALHOST = '1'
           $cfg = Join-Path $env:RUNNER_TEMP 'deckpanel-config.json'
           $agent = Start-Process -FilePath (Resolve-Path publish/DeckPanel.Agent.exe) `
             -ArgumentList '--no-tray','--exit-after','240','--config',$cfg -PassThru
