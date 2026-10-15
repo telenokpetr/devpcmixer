@@ -23,8 +23,11 @@ public sealed class DiscordActionHandler : IActionHandler
     private bool _deafened;
     private string? _username;
 
-    // Идентификатор клиентского приложения Discord
-    private readonly string _clientId = "1200000000000000000";
+    // Идентификатор клиентского приложения Discord. Прямое управление голосом через локальный IPC возможно только
+    // для зарегистрированного приложения, прошедшего авторизацию у пользователя, а выдуманный идентификатор Discord
+    // отклоняет. Поэтому по умолчанию IPC выключен и работает запасной вариант на горячих клавишах.
+    // Разработчик со своим приложением может задать идентификатор переменной окружения DECKPANEL_DISCORD_CLIENT_ID.
+    private readonly string _clientId = Environment.GetEnvironmentVariable("DECKPANEL_DISCORD_CLIENT_ID")?.Trim() ?? "";
 
     public IReadOnlyList<ActionDescriptor> Descriptors { get; } = new[]
     {
@@ -61,6 +64,11 @@ public sealed class DiscordActionHandler : IActionHandler
     {
         _service = service;
         _log = log;
+        if (_clientId.Length == 0)
+        {
+            _log.LogInformation("Discord: IPC выключен (не задан DECKPANEL_DISCORD_CLIENT_ID), используются горячие клавиши.");
+            return;
+        }
         _ = RunConnectionLoopAsync(_cts.Token);
     }
 

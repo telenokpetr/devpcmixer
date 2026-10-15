@@ -117,11 +117,9 @@ public sealed class BuiltinActionHandler : IActionHandler
             {
                 case "hotkey":
                 {
-                    if (!parameters.TryGetValue("keys", out var keys) || string.IsNullOrWhiteSpace(keys))
-                        return Task.FromResult(new ActionResult(false, "Не указана комбинация клавиш"));
-
-                    SimulateHotkey(keys);
-                    return Task.FromResult(new ActionResult(true));
+                    parameters.TryGetValue("keys", out var keys);
+                    var error = TrySimulateHotkey(keys);
+                    return Task.FromResult(error is null ? new ActionResult(true) : new ActionResult(false, error));
                 }
 
                 case "launch":
@@ -159,80 +157,32 @@ public sealed class BuiltinActionHandler : IActionHandler
         }
     }
 
-    public static void SimulateHotkey(string combo)
+    /// <summary>Нажимает сочетание. Недействительное сочетание не нажимается вовсе, а не частично. Ошибки игнорируются.</summary>
+    public static void SimulateHotkey(string combo) => TrySimulateHotkey(combo);
+
+    /// <summary>Нажимает сочетание и возвращает текст ошибки, если оно недействительно. null означает успех.</summary>
+    public static string? TrySimulateHotkey(string? combo)
     {
-        var parts = combo.Split(new[] { '+', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var vks = new List<byte>();
+        var parsed = HotkeyParser.Parse(combo);
+        if (!parsed.Success) return parsed.Error;
 
-        foreach (var p in parts)
-        {
-            var vk = ParseVk(p);
-            if (vk != 0) vks.Add(vk);
-        }
-
-        if (vks.Count == 0) return;
+        var keys = parsed.Keys;
 
         // Нажимаем по порядку
-        foreach (var vk in vks)
-        {
-            keybd_event(vk, 0, 0, UIntPtr.Zero);
-        }
+        foreach (var vk in keys)
+            keybd_event(vk, 0, KeyFlags(vk, up: false), UIntPtr.Zero);
 
         Thread.Sleep(20);
 
         // Отпускаем в обратном порядке
-        for (var i = vks.Count - 1; i >= 0; i--)
-        {
-            keybd_event(vks[i], 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        }
+        for (var i = keys.Count - 1; i >= 0; i--)
+            keybd_event(keys[i], 0, KeyFlags(keys[i], up: true), UIntPtr.Zero);
+
+        return null;
     }
 
-    private static byte ParseVk(string key)
-    {
-        var lower = key.ToLowerInvariant();
-        return lower switch
-        {
-            "ctrl" or "control" => 0x11,
-            "shift" => 0x10,
-            "alt" => 0x12,
-            "win" or "windows" or "super" => 0x5B,
-            "enter" or "return" => 0x0D,
-            "esc" or "escape" => 0x1B,
-            "space" => 0x20,
-            "tab" => 0x09,
-            "backspace" => 0x08,
-            "delete" or "del" => 0x2E,
-            "insert" => 0x2D,
-            "home" => 0x24,
-            "end" => 0x23,
-            "pageup" or "pgup" => 0x21,
-            "pagedown" or "pgdn" => 0x22,
-            "up" => 0x26,
-            "down" => 0x28,
-            "left" => 0x25,
-            "right" => 0x27,
-            "media_play_pause" or "play" or "pause" => 0xB3,
-            "media_next" or "next" => 0xB0,
-            "media_prev" or "prev" => 0xB1,
-            "media_stop" or "stop" => 0xB2,
-            "volume_mute" or "volmute" => 0xAD,
-            "volume_down" or "voldown" => 0xAE,
-            "volume_up" or "volup" => 0xAF,
-            "printscreen" or "prtscn" => 0x2C,
-
-            // F1 - F24
-            "f1" => 0x70, "f2" => 0x71, "f3" => 0x72, "f4" => 0x73,
-            "f5" => 0x74, "f6" => 0x75, "f7" => 0x76, "f8" => 0x77,
-            "f9" => 0x78, "f10" => 0x79, "f11" => 0x7A, "f12" => 0x7B,
-            "f13" => 0x7C, "f14" => 0x7D, "f15" => 0x7E, "f16" => 0x7F,
-            "f17" => 0x80, "f18" => 0x81, "f19" => 0x82, "f20" => 0x83,
-            "f21" => 0x84, "f22" => 0x85, "f23" => 0x86, "f24" => 0x87,
-
-            _ when lower.Length == 1 && lower[0] >= 'a' && lower[0] <= 'z' => (byte)(lower[0] - 'a' + 0x41),
-            _ when lower.Length == 1 && lower[0] >= '0' && lower[0] <= '9' => (byte)(lower[0] - '0' + 0x30),
-            _ => 0
-        };
-    }
+    private static uint KeyFlags(byte vk, bool up) =>
+        (HotkeyParser.IsExtended(vk) ? KEYEVENTF_EXTENDEDKEY : 0u) | (up ? KEYEVENTF_KEYUP : 0u);
 
     public void Dispose() { }
 }

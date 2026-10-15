@@ -73,42 +73,51 @@ public sealed class ObsActionHandler : IActionHandler
         _ = RunConnectionLoopAsync(_cts.Token);
     }
 
+    // Адрес и пароль меняются из потока WebSocket панели, а читаются из цикла подключения: доступ только под замком.
+    private readonly object _cfgLock = new();
+
     public void Configure(string? url, string? password)
     {
-        if (!string.IsNullOrWhiteSpace(url)) _url = url;
-        if (password is not null) _password = password;
+        lock (_cfgLock)
+        {
+            if (!string.IsNullOrWhiteSpace(url)) _url = url;
+            if (password is not null) _password = password;
+        }
         // Переподключаемся с новыми параметрами
         _ = ReconnectAsync();
     }
 
+    private string CurrentUrl() { lock (_cfgLock) return _url; }
+    private string CurrentPassword() { lock (_cfgLock) return _password; }
+
     private async Task ReconnectAsync()
     {
+        var ws = _ws;
         try
         {
-            if (_ws is not null)
-            {
-                await _ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "reconnect", CancellationToken.None);
-                _ws.Dispose();
-                _ws = null;
-            }
+            if (ws is not null)
+                await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "reconnect", CancellationToken.None);
         }
-        catch { /* ignore */ }
+        catch { /* сокет мог уже закрыться: цикл подключения переподключится сам */ }
     }
 
     private async Task RunConnectionLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
+            // Локальная ссылка: поле _ws могут обнулить из другого потока, а этот сокет принадлежит текущему проходу цикла
+            var ws = new ClientWebSocket();
+            _ws = ws;
             try
             {
-                _ws = new ClientWebSocket();
+                var url = CurrentUrl();
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
 
-                await _ws.ConnectAsync(new Uri(_url), timeoutCts.Token);
-                _log.LogInformation("Подключено к OBS Studio ({Url})", _url);
+                await ws.ConnectAsync(new Uri(url), timeoutCts.Token);
+                _log.LogInformation("Подключено к OBS Studio ({Url})", url);
 
-                await HandleSessionAsync(_ws, ct);
+                await HandleSessionAsync(ws, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -121,8 +130,8 @@ public sealed class ObsActionHandler : IActionHandler
             finally
             {
                 SetConnected(false);
-                _ws?.Dispose();
-                _ws = null;
+                ws.Dispose();
+                if (ReferenceEquals(_ws, ws)) _ws = null;
             }
 
             try { await Task.Delay(5000, ct); }
@@ -185,7 +194,7 @@ public sealed class ObsActionHandler : IActionHandler
         {
             var challenge = auth.GetProperty("challenge").GetString() ?? "";
             var salt = auth.GetProperty("salt").GetString() ?? "";
-            authResponse = GenerateAuthResponse(_password, salt, challenge);
+            authResponse = GenerateAuthResponse(CurrentPassword(), salt, challenge);
         }
 
         var identify = new
@@ -326,7 +335,9 @@ public sealed class ObsActionHandler : IActionHandler
 
     public async Task<ActionResult> ExecuteAsync(string actionType, IReadOnlyDictionary<string, string> parameters, CancellationToken ct = default)
     {
-        if (_ws is null || _ws.State != WebSocketState.Open || !_connected)
+        // Одна ссылка на весь вызов: поле _ws может обнулиться между проверкой и отправкой
+        var ws = _ws;
+        if (ws is null || ws.State != WebSocketState.Open || !_connected)
             return new ActionResult(false, "OBS Studio не подключен");
 
         try
@@ -338,22 +349,22 @@ public sealed class ObsActionHandler : IActionHandler
                     if (!parameters.TryGetValue("scene", out var scene) || string.IsNullOrWhiteSpace(scene))
                         return new ActionResult(false, "Не указана сцена");
 
-                    await SendRequestAsync(_ws, "SetCurrentProgramScene", Guid.NewGuid().ToString("N"), new { sceneName = scene }, ct);
+                    await SendRequestAsync(ws, "SetCurrentProgramScene", Guid.NewGuid().ToString("N"), new { sceneName = scene }, ct);
                     _currentScene = scene;
                     UpdateServiceState();
                     return new ActionResult(true);
                 }
 
                 case "obs.stream_toggle":
-                    await SendRequestAsync(_ws, "ToggleStream", Guid.NewGuid().ToString("N"), null, ct);
+                    await SendRequestAsync(ws, "ToggleStream", Guid.NewGuid().ToString("N"), null, ct);
                     return new ActionResult(true);
 
                 case "obs.record_toggle":
-                    await SendRequestAsync(_ws, "ToggleRecord", Guid.NewGuid().ToString("N"), null, ct);
+                    await SendRequestAsync(ws, "ToggleRecord", Guid.NewGuid().ToString("N"), null, ct);
                     return new ActionResult(true);
 
                 case "obs.record_pause":
-                    await SendRequestAsync(_ws, "ToggleRecordPause", Guid.NewGuid().ToString("N"), null, ct);
+                    await SendRequestAsync(ws, "ToggleRecordPause", Guid.NewGuid().ToString("N"), null, ct);
                     return new ActionResult(true);
 
                 case "obs.mute_source":
@@ -361,7 +372,7 @@ public sealed class ObsActionHandler : IActionHandler
                     if (!parameters.TryGetValue("inputName", out var input) || string.IsNullOrWhiteSpace(input))
                         return new ActionResult(false, "Не указано имя источника");
 
-                    await SendRequestAsync(_ws, "ToggleInputMute", Guid.NewGuid().ToString("N"), new { inputName = input }, ct);
+                    await SendRequestAsync(ws, "ToggleInputMute", Guid.NewGuid().ToString("N"), new { inputName = input }, ct);
                     return new ActionResult(true);
                 }
 

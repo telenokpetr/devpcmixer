@@ -32,6 +32,29 @@
 #define ENABLE_OLED_DISPLAY  1   // 1 = SSD1306 128x64 I2C OLED enabled, 0 = Serial only
 #define ENABLE_NEOPIXEL_LEDS 0   // 1 = WS2812B RGB LEDs enabled, 0 = disabled
 
+// ----------------------------------------------------------------------------
+// Карта пинов. Все назначения в одном месте, на каждой плате свои допустимые GPIO.
+// Кнопки и контакты энкодеров замыкаются на GND, подтяжка включается программно (INPUT_PULLUP).
+// ----------------------------------------------------------------------------
+#if CONFIG_IDF_TARGET_ESP32S3
+  // ESP32-S3 DevKitC-1. В S3 нет GPIO 22-25, 19/20 заняты USB, 35-37 заняты PSRAM у модулей R8,
+  // 0/3/45/46 это ножки загрузки. I2C на S3 по умолчанию 8 и 9.
+  #define PIN_I2C_SDA        8
+  #define PIN_I2C_SCL        9
+  #define PIN_NEOPIXEL      14
+  #define ENCODER_PIN_TABLE { {1, 2, 38}, {4, 5, 39}, {6, 7, 40}, {15, 16, 41} }   // {A, B, кнопка}
+  #define ACTION_PIN_TABLE  { 10, 11, 12, 13 }
+#else
+  // Классический ESP32 (DevKit v1, 30 или 38 выводов). Занято: 21/22 под I2C дисплея, 6-11 под флеш,
+  // 34-39 только на вход и без подтяжки, поэтому не используются. GPIO 12 и 15 это ножки загрузки:
+  // кнопки на них допустимы, но не ставьте на эти линии внешние подтягивающие резисторы к 3V3.
+  #define PIN_I2C_SDA       21
+  #define PIN_I2C_SCL       22
+  #define PIN_NEOPIXEL       2
+  #define ENCODER_PIN_TABLE { {18, 19, 23}, {25, 26, 27}, {32, 33, 14}, {16, 17, 13} }   // {A, B, кнопка}
+  #define ACTION_PIN_TABLE  { 4, 5, 15, 12 }
+#endif
+
 #if ENABLE_OLED_DISPLAY
   #include <Wire.h>
   #include <Adafruit_GFX.h>
@@ -46,7 +69,7 @@
 
 #if ENABLE_NEOPIXEL_LEDS
   #include <Adafruit_NeoPixel.h>
-  #define NEOPIXEL_PIN   16
+  #define NEOPIXEL_PIN   PIN_NEOPIXEL
   #define NUM_PIXELS     4
   Adafruit_NeoPixel strip(NUM_PIXELS, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 #endif
@@ -61,19 +84,14 @@ struct EncoderPins {
 };
 
 // 4 Rotary Encoders (CLK, DT, SW)
-const EncoderPins ENCODERS[4] = {
-  { 18, 19, 21 }, // Encoder 0 (Track 1)
-  { 22, 23,  4 }, // Encoder 1 (Track 2)
-  {  5, 15, 13 }, // Encoder 2 (Track 3)
-  { 27, 14, 12 }  // Encoder 3 (Track 4)
-};
+const EncoderPins ENCODERS[4] = ENCODER_PIN_TABLE;
 
 // 4 Action Buttons (Cherry MX / Tactile switches)
-const uint8_t ACTION_PINS[4] = { 32, 33, 25, 26 };
+const uint8_t ACTION_PINS[4] = ACTION_PIN_TABLE;
 
 // Page Navigation (Optional dedicated buttons, -1 if not used)
-const int8_t PIN_PAGE_PREV = -1; // e.g. GPIO 35
-const int8_t PIN_PAGE_NEXT = -1; // e.g. GPIO 34
+const int8_t PIN_PAGE_PREV = -1; // на классическом ESP32 GPIO 34/35 без внутренней подтяжки: нужен внешний резистор 10 кОм к 3V3
+const int8_t PIN_PAGE_NEXT = -1; // то же ограничение, что у GPIO 35
 
 // ----------------------------------------------------------------------------
 // Data Structures
@@ -461,7 +479,7 @@ void setup() {
 #endif
 
 #if ENABLE_OLED_DISPLAY
-  Wire.begin();
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   Wire.setClock(400000); // 400 kHz fast I2C
   if (display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
     oledReady = true;

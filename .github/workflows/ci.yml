@@ -29,6 +29,22 @@ jobs:
           path: agent/DeckPanel.Agent/wwwroot
           if-no-files-found: error
 
+  firmware:
+    name: Firmware (PlatformIO, ESP32 and ESP32-S3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('hardware/platformio.ini') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - name: Build both boards
+        run: pio run -d hardware -e esp32dev -e esp32s3
+
   agent:
     name: Agent (.NET 8, Windows)
     runs-on: windows-latest

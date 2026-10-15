@@ -12,3 +12,6 @@ panel/dist/
 # Misc
 .claude/
 *.log
+
+# PlatformIO
+.pio/
