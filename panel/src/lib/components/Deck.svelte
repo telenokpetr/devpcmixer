@@ -252,10 +252,22 @@
           </div>
         {:else}
           <aside class="side" class:row={l.w >= 6}>
-            <button class="mode" class:on={mixer?.activeMix === 'creator'} onclick={() => client.setMix('creator')}>Creator</button>
-            <button class="mode" class:on={mixer?.activeMix === 'audience'} onclick={() => client.setMix('audience')}>Audience</button>
-            <button class="mode" class:on={mixer?.link} aria-pressed={mixer?.link} onclick={() => client.setLink(!mixer?.link)}>Link</button>
-            <button class="mode danger" class:on={mixer?.muteAll} aria-pressed={mixer?.muteAll} onclick={() => client.setMuteAll(!mixer?.muteAll)}>Mute all</button>
+            <button class="mode" class:on={mixer?.activeMix === 'creator'} aria-pressed={mixer?.activeMix === 'creator'} onclick={() => client.setMix('creator')}>
+              <svg class="mi" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4.5" height="6.5" rx="1.6" /><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6" /></svg>
+              <span class="mt"><b>Creator</b><small>Я слышу</small></span>
+            </button>
+            <button class="mode" class:on={mixer?.activeMix === 'audience'} aria-pressed={mixer?.activeMix === 'audience'} onclick={() => client.setMix('audience')}>
+              <svg class="mi" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg>
+              <span class="mt"><b>Audience</b><small>Слышат зрители</small></span>
+            </button>
+            <button class="mode" class:on={mixer?.link} aria-pressed={mixer?.link} onclick={() => client.setLink(!mixer?.link)}>
+              <svg class="mi" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" /><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>
+              <span class="mt"><b>Link</b><small>{mixer?.link ? 'Вместе: вкл' : 'Вместе: выкл'}</small></span>
+            </button>
+            <button class="mode danger" class:on={mixer?.muteAll} aria-pressed={mixer?.muteAll} onclick={() => client.setMuteAll(!mixer?.muteAll)}>
+              <svg class="mi" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m16 9 5 6M21 9l-5 6" /></svg>
+              <span class="mt"><b>Mute all</b><small>{mixer?.muteAll ? 'Звук выключен' : 'Выключить всё'}</small></span>
+            </button>
           </aside>
         {/if}
 
@@ -459,7 +471,13 @@
   .edit-bar .muted { flex: 1; min-width: 200px; }
   .edit-bar .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .profile-manage-btn.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-  .mode { height: 56px; }
+  .mode { min-height: 64px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 8px 12px; text-align: left; }
+  .mode .mi { width: 26px; height: 26px; flex-shrink: 0; }
+  .mode .mt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+  .mode .mt b { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  .mode .mt small { font-size: 11px; font-weight: 500; opacity: .7; }
+  .mode.on small { opacity: .9; }
+  .side:not(.row) .mode { flex: 1; }
   .mode.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .mode.danger.on { background: var(--danger); border-color: var(--danger); color: #fff; }
   .note { padding: 0 16px 16px; font-size: 13px; }
