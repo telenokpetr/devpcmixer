@@ -385,12 +385,14 @@
     to { opacity: 1; }
   }
 
-  .views { display: flex; gap: 4px; padding: 3px; background: var(--well); border: 1px solid var(--line); border-radius: var(--radius); }
+  .views { overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; -webkit-overflow-scrolling: touch; display: flex; gap: 4px; padding: 3px; background: var(--well); border: 1px solid var(--line); border-radius: var(--radius); }
   .views button { border: 0; background: transparent; padding: 7px 14px; border-radius: 10px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
   .views button.active { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.45); }
+  .views::-webkit-scrollbar { display: none; }
+  .views button { flex: 0 0 auto; white-space: nowrap; }
   .views .ico { display: none; }
   /* Телефон: вкладки внизу экрана, как в макете NRA */
-  @media (max-width: 720px) {
+  @media (max-width: 900px) {
     .views {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: space-around; gap: 0;
       border-radius: 0; border-width: 1px 0 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
