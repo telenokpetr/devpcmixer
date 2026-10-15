@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DeckPanel</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0f1115; color: #e8eaf0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; width: min(420px, 100% - 32px); margin: 0 auto; }
+  h1 { margin: 0; font-size: 28px; }
+  p { margin: 0; color: #9aa3b5; font-size: 14px; line-height: 1.45; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #9aa3b5; }
+  input { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a3040; background: #171a22; color: inherit; }
+  button { font: inherit; font-size: 18px; font-weight: 600; padding: 14px; border: 0; border-radius: 10px; background: #46c28a; color: #06130d; }
+  .err { color: #ff7a7a; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DeckPanel</h1>
+  <p>Введите адрес агента на ПК. Его показывает трей на ПК: «Подключить планшет». ПК и это устройство должны быть в одной сети Wi-Fi.</p>
+  <form id="f">
+    <label>Адрес агента
+      <input id="addr" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="192.168.1.10:4780" />
+    </label>
+    <p class="err" id="err"></p>
+    <button type="submit">Подключиться</button>
+  </form>
+</main>
+<script>
+  var KEY = 'deckpanel.agent'
+  var input = document.getElementById('addr')
+  var err = document.getElementById('err')
+  try { input.value = localStorage.getItem(KEY) || '' } catch (e) {}
+
+  // Адрес вида 192.168.1.10 получает порт по умолчанию; схему и путь пользователь вводить не обязан
+  function normalize(text) {
+    var t = text.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
+    if (!t) return ''
+    return /:\d+$/.test(t) || /^\[.*\]$/.test(t) ? t : t + ':4780'
+  }
+
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault()
+    var addr = normalize(input.value)
+    if (!addr) { err.textContent = 'Введите адрес'; return }
+    err.textContent = 'Подключаемся…'
+    // Проверяем доступность, чтобы не оставить пользователя на пустой странице ошибки WebView
+    var ctl = new AbortController()
+    var timer = setTimeout(function () { ctl.abort() }, 5000)
+    fetch('http://' + addr + '/api/info', { signal: ctl.signal, mode: 'no-cors' })
+      .then(function () {
+        clearTimeout(timer)
+        try { localStorage.setItem(KEY, addr) } catch (e) {}
+        location.href = 'http://' + addr + '/'
+      })
+      .catch(function () {
+        clearTimeout(timer)
+        err.textContent = 'Агент не отвечает по адресу ' + addr + '. Проверьте адрес, Wi-Fi и что агент запущен.'
+      })
+  })
+</script>
+</body>
+</html>
