@@ -12,6 +12,30 @@ namespace DeckPanel.Agent.Audio.Loopback;
 /// </summary>
 internal static class LoopbackProbe
 {
+    /// <summary>DeckPanel.Agent.exe --probe-routing pid [часть имени устройства|reset]: назначить приложению устройство вывода и прочитать назначение обратно.</summary>
+    public static int ProbeRouting(string[] args)
+    {
+        var rest = args.SkipWhile(a => a != "--probe-routing").Skip(1).ToList();
+        Console.WriteLine($"Маршрутизация приложений доступна: {DeckPanel.Agent.Audio.WindowsAppAudioRouting.IsAvailable}");
+        if (rest.Count == 0 || !int.TryParse(rest[0], out var pid)) return 0;
+        Console.WriteLine($"Сейчас у pid {pid}: {DeckPanel.Agent.Audio.WindowsAppAudioRouting.Get(pid) ?? "по умолчанию"}");
+        if (rest.Count < 2) return 0;
+
+        string? endpoint = null;
+        if (rest[1] != "reset")
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            var device = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                .FirstOrDefault(d => d.FriendlyName.Contains(rest[1], StringComparison.OrdinalIgnoreCase));
+            if (device is null) { Console.WriteLine("Устройство не найдено"); return 2; }
+            endpoint = device.ID;
+            Console.WriteLine($"Назначаем «{device.FriendlyName}»");
+        }
+        Console.WriteLine($"Set -> {DeckPanel.Agent.Audio.WindowsAppAudioRouting.Set(pid, endpoint)}");
+        Console.WriteLine($"Теперь у pid {pid}: {DeckPanel.Agent.Audio.WindowsAppAudioRouting.Get(pid) ?? "по умолчанию"}");
+        return 0;
+    }
+
     /// <summary>
     /// DeckPanel.Agent.exe --session-peak [часть имени устройства] [секунды]: максимальный пик сессий на устройстве вывода (кроме этого процесса).
     /// Печатает «PEAK 0.0263» (линейная амплитуда). Точнее записи с кабеля через dshow: это пик, который Windows видит на входе устройства.

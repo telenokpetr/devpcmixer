@@ -9,7 +9,8 @@ public sealed record AudioSession(
     bool IsSystem,
     bool Active,
     float Volume,
-    bool Muted);
+    bool Muted,
+    string? DeviceId = null);
 
 /// <summary>Состояние микрофона по умолчанию.</summary>
 public sealed record MicState(float Volume, bool Muted);
@@ -43,6 +44,15 @@ public interface IAudioBackend : IDisposable
 
     /// <summary>Смена устройства воспроизведения по умолчанию в Windows.</summary>
     bool SetDefaultDevice(string deviceId);
+
+    /// <summary>
+    /// Назначает процессам приложения устройство вывода; null возвращает устройство по умолчанию.
+    /// Реализация по умолчанию ничего не умеет: не все сборки Windows это позволяют.
+    /// </summary>
+    bool SetAppOutput(IReadOnlyList<int> processIds, string? deviceId) => false;
+
+    /// <summary>Можно ли назначать приложениям устройства вывода на этом компьютере.</summary>
+    bool CanRouteApps => false;
 
     /// <summary>Управление мастер-громкостью и mute конкретного устройства.</summary>
     void SetDeviceVolume(string deviceId, float? volume, bool? muted);

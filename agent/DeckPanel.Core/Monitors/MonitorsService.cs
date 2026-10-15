@@ -47,6 +47,9 @@ public sealed class MonitorsService : IDisposable
     private readonly Dictionary<string, int> _dim = new();
     private readonly Dictionary<string, string> _dimDevice = new();
     private readonly Dictionary<string, ScreenRect> _dimApplied = new();
+    private readonly Dictionary<string, HashSet<long>> _movedWindows = new();
+    private long _lastWindowCheck = long.MinValue / 2;
+    public static readonly TimeSpan WindowRecheckInterval = TimeSpan.FromSeconds(2);
     private string? _lockedId;
     private long _lastLockCheck = long.MinValue / 2;
     public static readonly TimeSpan LockRecheckInterval = TimeSpan.FromSeconds(1);
@@ -145,6 +148,35 @@ public sealed class MonitorsService : IDisposable
     }
 
     private static ScreenRect AreaOf(DisplayMonitor m) => new(m.X, m.Y, m.Width, m.Height);
+
+    /// <summary>
+    /// Привязывает приложение к монитору: его окна переносятся туда сразу и при каждом появлении новых окон.
+    /// null убирает привязку (окна остаются где есть). false, если монитор неизвестен или имя пустое.
+    /// </summary>
+    public bool SetAppMonitor(string process, string? monitorId)
+    {
+        var key = (process ?? "").Trim().ToLowerInvariant();
+        if (key.EndsWith(".exe", StringComparison.Ordinal)) key = key[..^4];
+        if (key.Length == 0) return false;
+        lock (_sync)
+        {
+            if (monitorId is null)
+            {
+                _cfg.AppMonitors.Remove(key);
+                _movedWindows.Remove(key);
+            }
+            else
+            {
+                if (ScreenTarget(monitorId) is null) return false;
+                _cfg.AppMonitors[key] = monitorId;
+                _movedWindows[key] = new HashSet<long>(); // окна, которые уже были, переносятся заново
+                _lastWindowCheck = long.MinValue / 2;
+            }
+            _persist();
+        }
+        Raise();
+        return true;
+    }
 
     /// <summary>Переносит курсор в центр монитора. false, если монитор неизвестен.</summary>
     public bool MoveCursorTo(string monitorId)
@@ -372,7 +404,8 @@ public sealed class MonitorsService : IDisposable
         {
             var profiles = _cfg.Profiles.Select(p => new DisplayProfile(p.Id, p.Name, p.Topology, p.EncodedConfig)).ToList();
             var monitors = _monitors.Select(m => m with { Dim = _dim.GetValueOrDefault(m.Id), CursorLocked = m.Id == _lockedId }).ToList();
-            return new MonitorsState(monitors, profiles, _cfg.ActiveProfileId, _currentTopology, _notice);
+            return new MonitorsState(monitors, profiles, _cfg.ActiveProfileId, _currentTopology, _notice,
+                new Dictionary<string, string>(_cfg.AppMonitors));
         }
     }
 
@@ -549,6 +582,8 @@ public sealed class MonitorsService : IDisposable
             }
         }
 
+        KeepAppWindows(screen, monitors, now);
+
         foreach (var (id, device, percent, applied) in dims)
         {
             var m = monitors.FirstOrDefault(x => x.Id == id && x.Width > 0 && x.Height > 0);
@@ -564,6 +599,30 @@ public sealed class MonitorsService : IDisposable
                 lock (_sync) _dimApplied[id] = area;
                 Try(() => screen.SetDim(m.Device ?? device, area, percent));
             }
+        }
+    }
+
+    /// <summary>Переносит окна приложений на привязанные мониторы. Каждое окно переносится один раз: дальше пользователь волен двигать его сам.</summary>
+    private void KeepAppWindows(IScreenBackend screen, List<DisplayMonitor> monitors, long now)
+    {
+        List<(string App, string MonitorId, HashSet<long> Moved)> bindings;
+        lock (_sync)
+        {
+            if (_cfg.AppMonitors.Count == 0 || now - _lastWindowCheck < (long)WindowRecheckInterval.TotalMilliseconds) return;
+            _lastWindowCheck = now;
+            bindings = _cfg.AppMonitors.Select(kv =>
+            {
+                if (!_movedWindows.TryGetValue(kv.Key, out var moved)) _movedWindows[kv.Key] = moved = new HashSet<long>();
+                return (kv.Key, kv.Value, moved);
+            }).ToList();
+        }
+
+        foreach (var (app, monitorId, moved) in bindings)
+        {
+            var m = monitors.FirstOrDefault(x => x.Id == monitorId && x.Width > 0 && x.Height > 0);
+            if (m is null) continue; // монитор отключён: окна остаются где есть, привязка сохраняется
+            Try(() => screen.MoveAppWindows(app, AreaOf(m), moved));
+            if (moved.Count > 500) moved.Clear();
         }
     }
 

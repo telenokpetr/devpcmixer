@@ -13,77 +13,109 @@ namespace DeckPanel.Agent.Audio;
 public sealed class NAudioBackend : IAudioBackend
 {
     private readonly MMDeviceEnumerator _enumerator = new();
-    private MMDevice? _render;
+    private List<MMDevice> _renders = new();
     private MMDevice? _capture;
     private Dictionary<string, AudioSessionControl> _controls = new();
     private readonly Dictionary<int, (string Process, string Description)> _processCache = new();
 
     public string? DeviceName { get; private set; }
 
+    public bool CanRouteApps => WindowsAppAudioRouting.IsAvailable;
+
+    public bool SetAppOutput(IReadOnlyList<int> processIds, string? deviceId)
+    {
+        var ok = processIds.Count > 0;
+        foreach (var pid in processIds) ok &= WindowsAppAudioRouting.Set(pid, deviceId);
+        return ok;
+    }
+
+    /// <summary>
+    /// Сессии на всех активных устройствах вывода, а не только на устройстве по умолчанию: приложение, которому назначено
+    /// другое устройство, играет там и должно оставаться в списке. Устройство по умолчанию идёт первым.
+    /// </summary>
     public IReadOnlyList<AudioSession> GetSessions()
     {
-        MMDevice? device;
-        try
-        {
-            device = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-        }
-        catch (COMException)
+        var devices = new List<MMDevice>();
+        MMDevice? defaultDevice = null;
+        try { defaultDevice = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); }
+        catch (COMException) { /* нет устройства по умолчанию */ }
+
+        if (defaultDevice is null)
         {
             // нет устройств вывода
             ReleaseRender();
             DeviceName = null;
             return Array.Empty<AudioSession>();
         }
+        devices.Add(defaultDevice);
+
+        try
+        {
+            var collection = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+            for (var i = 0; i < collection.Count; i++)
+            {
+                var d = collection[i];
+                if (d.ID == defaultDevice.ID) d.Dispose();
+                else devices.Add(d);
+            }
+        }
+        catch (COMException) { /* остальные устройства недоступны: останется устройство по умолчанию */ }
 
         var result = new List<AudioSession>();
         var controls = new Dictionary<string, AudioSessionControl>();
 
-        try
+        foreach (var device in devices)
         {
-            var manager = device.AudioSessionManager;
-            manager.RefreshSessions();
-            var sessions = manager.Sessions;
-
-            for (var i = 0; i < sessions.Count; i++)
+            try
             {
-                var control = sessions[i];
-                try
+                var manager = device.AudioSessionManager;
+                manager.RefreshSessions();
+                var sessions = manager.Sessions;
+
+                for (var i = 0; i < sessions.Count; i++)
                 {
-                    if (control.State == AudioSessionState.AudioSessionStateExpired) continue;
+                    var control = sessions[i];
+                    try
+                    {
+                        if (control.State == AudioSessionState.AudioSessionStateExpired) continue;
 
-                    var id = control.GetSessionInstanceIdentifier;
-                    if (string.IsNullOrEmpty(id) || controls.ContainsKey(id)) continue;
+                        var id = control.GetSessionInstanceIdentifier;
+                        if (string.IsNullOrEmpty(id) || controls.ContainsKey(id)) continue;
 
-                    var pid = (int)control.GetProcessID;
-                    var isSystem = control.IsSystemSoundsSession;
-                    var (process, description) = isSystem ? ("SystemSounds", "Системные звуки") : Describe(pid);
-                    var name = !string.IsNullOrWhiteSpace(control.DisplayName) && !control.DisplayName.StartsWith('@')
-                        ? control.DisplayName
-                        : description;
+                        var pid = (int)control.GetProcessID;
+                        var isSystem = control.IsSystemSoundsSession;
+                        // Системные звуки есть у каждого устройства: берём только устройство по умолчанию
+                        if (isSystem && !ReferenceEquals(device, defaultDevice)) continue;
+                        var (process, description) = isSystem ? ("SystemSounds", "Системные звуки") : Describe(pid);
+                        var name = !string.IsNullOrWhiteSpace(control.DisplayName) && !control.DisplayName.StartsWith('@')
+                            ? control.DisplayName
+                            : description;
 
-                    var volume = control.SimpleAudioVolume;
-                    controls[id] = control;
-                    result.Add(new AudioSession(
-                        id, pid, process, name, isSystem,
-                        control.State == AudioSessionState.AudioSessionStateActive,
-                        volume.Volume, volume.Mute));
+                        var volume = control.SimpleAudioVolume;
+                        controls[id] = control;
+                        result.Add(new AudioSession(
+                            id, pid, process, name, isSystem,
+                            control.State == AudioSessionState.AudioSessionStateActive,
+                            volume.Volume, volume.Mute, device.ID));
+                    }
+                    catch (COMException) { /* сессия закрылась во время перечисления */ }
                 }
-                catch (COMException) { /* сессия закрылась во время перечисления */ }
             }
-        }
-        catch (COMException)
-        {
-            // устройство исчезло между получением и перечислением: вернём то, что успели
+            catch (COMException)
+            {
+                // устройство исчезло между получением и перечислением: вернём то, что успели
+            }
         }
 
         // Атомарная замена: старые объекты освобождаем только после того, как новые готовы.
         var old = _controls;
         _controls = controls;
         foreach (var c in old.Values) SafeDispose(c);
-        if (!ReferenceEquals(device, _render)) { _render?.Dispose(); _render = device; }
-        else device.Dispose();
+        var oldDevices = _renders;
+        _renders = devices;
+        foreach (var d in oldDevices) { try { d.Dispose(); } catch (Exception) { } }
 
-        DeviceName = _render?.FriendlyName;
+        DeviceName = defaultDevice.FriendlyName;
         return result;
     }
 
@@ -194,9 +226,11 @@ public sealed class NAudioBackend : IAudioBackend
     {
         try
         {
+            // Три роли: приложения и мессенджеры берут устройство связи (communications), а не «по умолчанию»
             var ok1 = WindowsPolicyConfig.SetDefaultEndpoint(deviceId, ERole.eConsole);
             var ok2 = WindowsPolicyConfig.SetDefaultEndpoint(deviceId, ERole.eMultimedia);
-            return ok1 || ok2;
+            var ok3 = WindowsPolicyConfig.SetDefaultEndpoint(deviceId, ERole.eCommunications);
+            return ok1 || ok2 || ok3;
         }
         catch
         {
@@ -255,8 +289,8 @@ public sealed class NAudioBackend : IAudioBackend
     {
         foreach (var c in _controls.Values) SafeDispose(c);
         _controls = new();
-        _render?.Dispose();
-        _render = null;
+        foreach (var d in _renders) { try { d.Dispose(); } catch (Exception) { } }
+        _renders = new();
     }
 
     private static void SafeDispose(IDisposable d)

@@ -38,6 +38,8 @@ public sealed class MixerService : IDisposable
 
     private readonly HashSet<string> _applied = new();
     private readonly HashSet<string> _dirtyChannels = new();
+    private readonly HashSet<(int Pid, string Device)> _outputApplied = new();
+    private readonly Dictionary<string, bool> _outputReset = new(); // приложения, которым нужно вернуть устройство по умолчанию
     private readonly Dictionary<string, float?> _resetApps = new(); // приложения, которым только что сбросили свои настройки, и громкость для возврата
     private readonly Dictionary<string, bool> _preMuteSessions = new();
     private bool? _preMuteMic;
@@ -292,6 +294,34 @@ public sealed class MixerService : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Назначает приложению устройство вывода (null: по умолчанию). Работает там, где Windows это позволяет.
+    /// false при пустом имени процесса.
+    /// </summary>
+    public bool SetAppOutput(string process, string? deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(process)) return false;
+        var key = NormalizeProcess(process);
+        lock (_sync)
+        {
+            if (string.IsNullOrEmpty(deviceId))
+            {
+                if (_cfg.AppOutputs.Remove(key))
+                    _outputReset[key] = true; // вернуть устройство по умолчанию его процессам
+            }
+            else
+            {
+                _cfg.AppOutputs[key] = deviceId;
+                _outputReset.Remove(key);
+            }
+            // применить заново ко всем процессам приложения
+            _outputApplied.RemoveWhere(p => _sessions.Any(s => s.ProcessId == p.Pid && NormalizeProcess(s.Process) == key));
+            Touched();
+        }
+        RaiseChanged();
+        return true;
+    }
+
     public void SubscribeVu() => Interlocked.Increment(ref _vuSubscribers);
 
     public void UnsubscribeVu()
@@ -392,13 +422,15 @@ public sealed class MixerService : IDisposable
                     Math.Round(g.Max(s => s.Volume) * 100),
                     g.All(s => s.Muted),
                     g.Any(s => s.Active),
-                    _cfg.AppOverrides.ContainsKey(NormalizeProcess(first.Process)));
+                    _cfg.AppOverrides.ContainsKey(NormalizeProcess(first.Process)),
+                    _cfg.AppOutputs.GetValueOrDefault(NormalizeProcess(first.Process)),
+                    (g.FirstOrDefault(s => s.Active) ?? first).DeviceId);
             })
             .OrderByDescending(a => a.Active)
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps, _devices, _cfg.AudienceDeviceId, _audienceStatus);
+        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps, _devices, _cfg.AudienceDeviceId, _audienceStatus, _backend?.CanRouteApps ?? false);
     }
 
     /// <summary>
@@ -575,6 +607,7 @@ public sealed class MixerService : IDisposable
 
         // 2. применить изменения к звуку
         ApplyPending(backend);
+        ApplyOutputs(backend);
 
         // 2б. выход Audience получает актуальные усиления сразу после применения громкости
         UpdateAudience();
@@ -597,6 +630,41 @@ public sealed class MixerService : IDisposable
         {
             _lastVu = now;
             SampleVu(backend, now);
+        }
+    }
+
+    /// <summary>Назначает устройства вывода процессам приложений, которым они заданы. Новые процессы подхватываются сами.</summary>
+    private void ApplyOutputs(IAudioBackend backend)
+    {
+        if (!backend.CanRouteApps) return;
+        var work = new List<(IReadOnlyList<int> Pids, string? Device, string Key)>();
+        lock (_sync)
+        {
+            var known = _devices.Select(d => d.Id).ToHashSet();
+            foreach (var group in _sessions.Where(s => !s.IsSystem && s.ProcessId > 0).GroupBy(s => NormalizeProcess(s.Process)))
+            {
+                var pids = group.Select(s => s.ProcessId).Distinct().ToList();
+                if (_cfg.AppOutputs.TryGetValue(group.Key, out var device) && known.Contains(device))
+                {
+                    var fresh = pids.Where(p => !_outputApplied.Contains((p, device))).ToList();
+                    if (fresh.Count > 0) work.Add((fresh, device, group.Key));
+                }
+                else if (_outputReset.ContainsKey(group.Key))
+                {
+                    work.Add((pids, null, group.Key));
+                }
+            }
+            // сброс выполняется один раз; приложения, которых сейчас нет, у Windows уже сброшены только для живых процессов
+            _outputReset.Clear();
+            foreach (var (pids, device, _) in work)
+                if (device is not null) foreach (var p in pids) _outputApplied.Add((p, device));
+            _outputApplied.RemoveWhere(p => !_sessions.Any(s => s.ProcessId == p.Pid)); // закрытые процессы забываем
+        }
+
+        foreach (var (pids, device, _) in work)
+        {
+            try { backend.SetAppOutput(pids, device); }
+            catch (Exception) { /* приложение закрылось между перечитыванием и назначением */ }
         }
     }
 

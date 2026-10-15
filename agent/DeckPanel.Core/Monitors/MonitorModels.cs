@@ -51,7 +51,8 @@ public sealed record MonitorsState(
     IReadOnlyList<DisplayProfile> Profiles,
     string? ActiveProfileId,
     string? CurrentTopology,
-    MonitorsNotice? Notice = null);
+    MonitorsNotice? Notice = null,
+    IReadOnlyDictionary<string, string>? AppMonitors = null);
 
 /// <summary>Итог последней долгой команды (смена режима экранов, применение профиля) для показа в панели.</summary>
 public sealed record MonitorsNotice(bool Ok, string Message, long At);

@@ -46,7 +46,7 @@ export interface AudioDeviceDef {
 }
 
 /** custom: у приложения своя громкость или mute, фейдер канала их не меняет */
-export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean; custom?: boolean }
+export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean; custom?: boolean; output?: string | null; deviceId?: string | null }
 /** Состояние выхода Audience: enabled — устройство выбрано, active — выход реально играет, message — пояснение для пользователя */
 export interface AudienceStatus { enabled: boolean; active: boolean; message: string; sources: number }
 export interface MixerMsg {
@@ -55,6 +55,8 @@ export interface MixerMsg {
   devices?: AudioDeviceDef[]
   audienceDeviceId?: string | null
   audience?: AudienceStatus
+  /** Windows позволяет назначать приложениям устройство вывода */
+  canRouteApps?: boolean
 }
 /** levels: уровень сигнала по каналам, целое 0..100 по шкале от -60 до 0 дБ */
 export interface VuMsg { type: 'vu'; t: number; levels: Record<string, number> }
@@ -102,6 +104,8 @@ export interface MonitorsMsg {
   activeProfileId?: string | null
   currentTopology?: string | null
   notice?: MonitorsNotice | null
+  /** Приложение (имя процесса) → идентификатор монитора, на который переносятся его окна */
+  appMonitors?: Record<string, string>
 }
 
 export interface ActionParamDef {
@@ -212,6 +216,8 @@ export type ClientMsg =
   | { type: 'monitor_dim'; monitorId: string; value: number }
   | { type: 'monitor_primary'; monitorId: string }
   | { type: 'monitor_release' }
+  | { type: 'set_app_output'; process: string; deviceId: string | null }
+  | { type: 'set_app_monitor'; process: string; monitorId: string | null }
   | { type: 'set_contrast'; monitorId: string; value: number }
   | { type: 'set_monitor_input'; monitorId: string; inputCode: number }
   | { type: 'set_display_topology'; topology: string }

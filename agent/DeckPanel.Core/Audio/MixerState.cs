@@ -30,7 +30,9 @@ public sealed record AppState(
     double Volume,
     bool Muted,
     bool Active,
-    bool Custom = false);
+    bool Custom = false,
+    string? Output = null,
+    string? DeviceId = null);
 
 /// <summary>Аудиоустройство воспроизведения или записи Windows.</summary>
 public sealed record AudioDeviceDef(
@@ -51,7 +53,8 @@ public sealed record MixerState(
     IReadOnlyList<AppState> Apps,
     IReadOnlyList<AudioDeviceDef>? Devices = null,
     string? AudienceDeviceId = null,
-    AudienceStatus? Audience = null);
+    AudienceStatus? Audience = null,
+    bool CanRouteApps = false);
 
 /// <summary>Уровни сигнала по каналам, 0..100 по шкале от -60 до 0 дБ.</summary>
 public sealed record VuSample(long Timestamp, IReadOnlyDictionary<string, int> Levels);

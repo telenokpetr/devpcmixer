@@ -82,6 +82,8 @@ export class PanelClient {
 
   // Мониторы и профили дисплеев
   monitors = $state.raw<DisplayMonitor[]>([])
+  /** Приложение → монитор, на который переносятся его окна */
+  appMonitors = $state.raw<Record<string, string>>({})
   monitorsNotice = $state.raw<MonitorsNotice | null>(null)
   displayProfiles = $state.raw<DisplayProfile[]>([])
   activeDisplayProfileId = $state.raw<string | null>(null)
@@ -366,6 +368,22 @@ export class PanelClient {
     }
   }
 
+  /** Устройство вывода звука для приложения; null возвращает устройство по умолчанию */
+  setAppOutput(process: string, deviceId: string | null) {
+    if (this.mixer) this.mixer = { ...this.mixer, apps: this.mixer.apps.map(a => a.process === process ? { ...a, output: deviceId } : a) }
+    this.send({ type: 'set_app_output', process, deviceId })
+  }
+
+  /** Монитор для приложения: его окна переносятся туда; null убирает привязку */
+  setAppMonitor(process: string, monitorId: string | null) {
+    const key = process.trim().toLowerCase().replace(/\.exe$/, '')
+    const next = { ...this.appMonitors }
+    if (monitorId) next[key] = monitorId
+    else delete next[key]
+    this.appMonitors = next
+    this.send({ type: 'set_app_monitor', process, monitorId })
+  }
+
   /** Курсор в центр монитора */
   monitorCursor(monitorId: string) { this.send({ type: 'monitor_cursor', monitorId }) }
 
@@ -574,6 +592,7 @@ export class PanelClient {
         this.activeDisplayProfileId = msg.activeProfileId ?? null
         this.currentTopology = msg.currentTopology ?? null
         this.monitorsNotice = msg.notice ?? null
+        this.appMonitors = msg.appMonitors ?? {}
         break
       case 'action_descriptors':
         this.actionDescriptors = msg.descriptors

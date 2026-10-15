@@ -33,6 +33,9 @@ public sealed class MonitorsConfig
 {
     public string? ActiveProfileId { get; set; }
     public List<DisplayProfileConfig> Profiles { get; set; } = new();
+
+    /// <summary>Монитор для приложения: окна приложения переносятся на него. Ключ: имя процесса без .exe в нижнем регистре.</summary>
+    public Dictionary<string, string> AppMonitors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class DisplayProfileConfig
@@ -59,6 +62,9 @@ public sealed class MixerConfig
     public Dictionary<string, ChannelLevel> Channels { get; set; } = new();
 
     /// <summary>Громкость и mute отдельных приложений. Имеют приоритет над фейдером канала. Ключ: имя процесса без .exe в нижнем регистре.</summary>
+    /// <summary>Устройство вывода для приложения (идентификатор устройства Windows). Ключ: имя процесса без .exe в нижнем регистре.</summary>
+    public Dictionary<string, string> AppOutputs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public Dictionary<string, AppOverride> AppOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Имя процесса в нижнем регистре без .exe → идентификатор канала.</summary>

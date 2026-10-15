@@ -198,6 +198,15 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.SetAppOutput:
+                {
+                    var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                    var deviceId = root.TryGetProperty("deviceId", out var dv) && dv.ValueKind == JsonValueKind.String ? dv.GetString() : null;
+                    if (process is null || !_mixer.SetAppOutput(process, deviceId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны process и deviceId (или null, чтобы вернуть устройство по умолчанию)", id), ct);
+                    break;
+                }
+
                 case MessageTypes.SetApp:
                 {
                     var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
@@ -334,6 +343,15 @@ public sealed class WsHub
                     _monitors.RequestRefresh(readDdc: true); // явная просьба: перечитать и DDC
                     await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
                     break;
+
+                case MessageTypes.SetAppMonitor:
+                {
+                    var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+                    var monitorId = root.TryGetProperty("monitorId", out var mi) && mi.ValueKind == JsonValueKind.String ? mi.GetString() : null;
+                    if (process is null || !_monitors.SetAppMonitor(process, monitorId))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужны process и monitorId известного монитора (или null, чтобы убрать привязку)", id), ct);
+                    break;
+                }
 
                 case MessageTypes.MonitorCursor:
                 case MessageTypes.MonitorPrimary:

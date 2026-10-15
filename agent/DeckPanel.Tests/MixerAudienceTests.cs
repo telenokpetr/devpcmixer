@@ -23,8 +23,15 @@ public class MixerAudienceTests
         public MicState? GetMic() => new(0.8f, false);
         public void SetMic(float? volume, bool? muted) { }
         public float GetMicPeak() => 0f;
-        public IReadOnlyList<AudioDeviceDef> GetDevices() => Array.Empty<AudioDeviceDef>();
+        public IReadOnlyList<AudioDeviceDef> GetDevices() => new[]
+        {
+            new AudioDeviceDef("dev-a", "Speakers", true, true),
+            new AudioDeviceDef("dev-b", "Headphones", false, false),
+        };
         public bool SetDefaultDevice(string deviceId) => true;
+        public bool CanRouteApps => true;
+        public readonly List<(int[] Pids, string? Device)> Routes = new();
+        public bool SetAppOutput(IReadOnlyList<int> processIds, string? deviceId) { Routes.Add((processIds.ToArray(), deviceId)); return true; }
         public void SetDeviceVolume(string deviceId, float? volume, bool? muted) { }
         public void Dispose() { }
     }
@@ -407,5 +414,79 @@ public class MixerAudienceTests
         rig.Mixer.SetApp("Alpha.exe", 40, null);
 
         Assert.Equal(40, rig.Cfg.AppOverrides["alpha"].Volume);
+    }
+
+    // ------------------------------------------------------------ устройство вывода приложения
+
+    [Fact]
+    public void App_output_is_applied_to_every_process_of_the_app_once()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a1", "alpha", pid: 11));
+        rig.Backend.Sessions.Add(App("a2", "alpha", pid: 12));
+        rig.Backend.Sessions.Add(App("b1", "beta", pid: 21));
+        rig.Tick();
+
+        Assert.True(rig.Mixer.SetAppOutput("alpha", "dev-b"));
+        rig.Tick();
+        rig.Tick();
+
+        var route = Assert.Single(rig.Backend.Routes);
+        Assert.Equal("dev-b", route.Device);
+        Assert.Equal(new[] { 11, 12 }, route.Pids.OrderBy(x => x));
+        Assert.Equal("dev-b", rig.Mixer.GetState().Apps.First(a => a.Process == "alpha").Output);
+        Assert.Null(rig.Mixer.GetState().Apps.First(a => a.Process == "beta").Output);
+        Assert.True(rig.Mixer.GetState().CanRouteApps);
+    }
+
+    [Fact]
+    public void New_process_of_a_routed_app_gets_the_device_too()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a1", "alpha", pid: 11));
+        rig.Mixer.SetAppOutput("alpha", "dev-b");
+        rig.Tick();
+        rig.Backend.Routes.Clear();
+
+        rig.Backend.Sessions.Add(App("a2", "alpha", pid: 12)); // браузер открыл ещё один процесс со звуком
+        rig.Tick();
+
+        var route = Assert.Single(rig.Backend.Routes);
+        Assert.Equal(new[] { 12 }, route.Pids);
+    }
+
+    [Fact]
+    public void Clearing_the_output_returns_the_default_device_and_forgets_the_setting()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a1", "alpha", pid: 11));
+        rig.Mixer.SetAppOutput("alpha", "dev-b");
+        rig.Tick();
+        rig.Backend.Routes.Clear();
+
+        Assert.True(rig.Mixer.SetAppOutput("alpha", null));
+        rig.Tick();
+
+        var route = Assert.Single(rig.Backend.Routes);
+        Assert.Null(route.Device);
+        Assert.Empty(rig.Cfg.AppOutputs);
+    }
+
+    [Fact]
+    public void Unknown_device_is_kept_in_config_but_not_applied_until_it_appears()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("a1", "alpha", pid: 11));
+        rig.Mixer.SetAppOutput("alpha", "dev-gone");
+        rig.Tick();
+        Assert.Empty(rig.Backend.Routes);
+        Assert.Equal("dev-gone", rig.Cfg.AppOutputs["alpha"]);
+    }
+
+    [Fact]
+    public void Output_needs_a_process_name()
+    {
+        using var rig = new Rig();
+        Assert.False(rig.Mixer.SetAppOutput(" ", "dev-b"));
     }
 }

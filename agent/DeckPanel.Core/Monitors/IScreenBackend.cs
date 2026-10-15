@@ -23,4 +23,10 @@ public interface IScreenBackend : IDisposable
 
     /// <summary>Убирает все слои затемнения.</summary>
     void ClearDim();
+
+    /// <summary>
+    /// Переносит на монитор окна приложения (по имени процесса без .exe), которых нет в moved, и запоминает их там.
+    /// Окна, которые пользователь перенёс сам после этого, не трогаются. Возвращает число перенесённых окон.
+    /// </summary>
+    int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved) => 0;
 }

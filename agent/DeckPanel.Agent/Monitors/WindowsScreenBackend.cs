@@ -48,6 +48,17 @@ internal sealed class WindowsScreenBackend : IScreenBackend
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettingsEx(string device, int mode, ref DEVMODE dm, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsEx(string? device, ref DEVMODE dm, IntPtr hwnd, uint flags, IntPtr param);
     [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsEx", CharSet = CharSet.Unicode)] private static extern int ApplyDisplaySettings(string? device, IntPtr dm, IntPtr hwnd, uint flags, IntPtr param);
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
     private const int EnumCurrentSettings = -1;
@@ -138,6 +149,62 @@ internal sealed class WindowsScreenBackend : IScreenBackend
             if (ChangeDisplaySettingsEx(dev, ref dm, IntPtr.Zero, flags, IntPtr.Zero) != 0) return false;
         }
         return ApplyDisplaySettings(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero) == 0;
+    }
+
+    // ------------------------------------------------------------- окна приложений
+
+    public int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved)
+    {
+        var target = new RECT { left = area.X, top = area.Y, right = area.X + area.Width, bottom = area.Y + area.Height };
+        var count = 0;
+        var pidNames = new Dictionary<uint, string?>();
+
+        EnumWindows((hWnd, _) =>
+        {
+            try
+            {
+                if (moved.Contains(hWnd.ToInt64()) || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+                if (GetWindow(hWnd, 4) != IntPtr.Zero) return true;                     // GW_OWNER: диалоги и всплывающие окна
+                if ((GetWindowLong(hWnd, -20) & WsExToolWindow) != 0) return true;      // панели инструментов, подсказки
+                if (GetWindowTextLength(hWnd) == 0) return true;                        // служебные окна без заголовка
+
+                GetWindowThreadProcessId(hWnd, out var pid);
+                if (!pidNames.TryGetValue(pid, out var name))
+                {
+                    try { name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); }
+                    catch (Exception) { name = null; }
+                    pidNames[pid] = name;
+                }
+                if (!string.Equals(name, processName, StringComparison.OrdinalIgnoreCase)) return true;
+
+                moved.Add(hWnd.ToInt64()); // помечаем в любом случае: окно, уже стоящее на нужном мониторе, трогать не нужно
+                if (!GetWindowRect(hWnd, out var r)) return true;
+                var cx = (r.left + r.right) / 2;
+                var cy = (r.top + r.bottom) / 2;
+                if (cx >= target.left && cx < target.right && cy >= target.top && cy < target.bottom) return true;
+
+                var maximized = IsZoomed(hWnd);
+                if (maximized) ShowWindow(hWnd, 9); // SW_RESTORE: развёрнутое окно не сдвинуть, пока оно развёрнуто
+                if (!GetWindowRect(hWnd, out r)) return true;
+                var w = Math.Min(r.right - r.left, area.Width);
+                var h = Math.Min(r.bottom - r.top, area.Height);
+                var x = area.X + (area.Width - w) / 2;
+                var y = area.Y + (area.Height - h) / 2;
+                SetWindowPos(hWnd, IntPtr.Zero, x, y, w, h, SwpNoActivate | 0x4 /* SWP_NOZORDER */);
+                // На мониторе с другим масштабом Windows сама пересчитывает размер окна и оно может не поместиться
+                if (GetWindowRect(hWnd, out var after) && (after.right - after.left > area.Width || after.bottom - after.top > area.Height))
+                {
+                    w = Math.Min(after.right - after.left, area.Width);
+                    h = Math.Min(after.bottom - after.top, area.Height);
+                    SetWindowPos(hWnd, IntPtr.Zero, area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h, SwpNoActivate | 0x4);
+                }
+                if (maximized) ShowWindow(hWnd, 3); // SW_MAXIMIZE: на новом мониторе окно разворачивается снова
+                count++;
+            }
+            catch (Exception) { /* окно исчезло во время обработки */ }
+            return true;
+        }, IntPtr.Zero);
+        return count;
     }
 
     // ------------------------------------------------------------- затемнение

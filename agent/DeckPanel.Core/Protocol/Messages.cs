@@ -38,6 +38,7 @@ public static class MessageTypes
     public const string SetMuteAll = "set_mute_all";
     public const string AssignApp = "assign_app";
     public const string SetApp = "set_app";
+    public const string SetAppOutput = "set_app_output";
     public const string GetPairInfo = "get_pair_info";
     public const string PairInfo = "pair_info";
     public const string SetDefaultDevice = "set_default_device";
@@ -49,6 +50,7 @@ public static class MessageTypes
     public const string MonitorDim = "monitor_dim";
     public const string MonitorPrimary = "monitor_primary";
     public const string MonitorRelease = "monitor_release";
+    public const string SetAppMonitor = "set_app_monitor";
     public const string SetContrast = "set_contrast";
     public const string SetMonitorInput = "set_monitor_input";
     public const string SetDisplayTopology = "set_display_topology";
@@ -164,12 +166,13 @@ public sealed record MixerMessage(
     IReadOnlyList<AppState> Apps,
     IReadOnlyList<AudioDeviceDef>? Devices = null,
     string? AudienceDeviceId = null,
-    AudienceStatus? Audience = null)
+    AudienceStatus? Audience = null,
+    bool CanRouteApps = false)
 {
     public string Type => MessageTypes.Mixer;
 
     public static MixerMessage From(MixerState s) => new(
-        s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps, s.Devices, s.AudienceDeviceId, s.Audience);
+        s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps, s.Devices, s.AudienceDeviceId, s.Audience, s.CanRouteApps);
 }
 
 /// <summary>Уровни сигнала по каналам, 0..100. Шлётся 25 раз в секунду подписанным на поток vu.</summary>
@@ -184,11 +187,12 @@ public sealed record MonitorsMessage(
     IReadOnlyList<DisplayProfile> Profiles,
     string? ActiveProfileId,
     string? CurrentTopology,
-    MonitorsNotice? Notice = null)
+    MonitorsNotice? Notice = null,
+    IReadOnlyDictionary<string, string>? AppMonitors = null)
 {
     public string Type => MessageTypes.Monitors;
 
-    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice);
+    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors);
 }
 
 /// <summary>Каталог доступных действий и их параметров. Шлётся при подключении или по запросу.</summary>

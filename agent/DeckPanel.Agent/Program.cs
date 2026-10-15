@@ -58,6 +58,9 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("--probe-routing"))
+            return Task.Run(() => DeckPanel.Agent.Audio.Loopback.LoopbackProbe.ProbeRouting(args)).GetAwaiter().GetResult();
+
         if (args.Contains("--session-peak"))
             return Task.Run(() => DeckPanel.Agent.Audio.Loopback.LoopbackProbe.SessionPeak(args)).GetAwaiter().GetResult();
 

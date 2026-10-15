@@ -4,6 +4,8 @@
   const mixer = $derived(client.mixer)
   const apps = $derived(mixer?.apps ?? [])
   // К микрофону приложения не привязываются: он входной, а не выходной канал.
+  import { processKey } from '../format'
+  const outputs = $derived(client.devices.filter(d => d.flow === 'render'))
   const choices = $derived((client.snapshot?.channels ?? []).filter(c => c.kind === 'playback'))
 </script>
 
@@ -48,12 +50,40 @@
           >
             {#each choices as c}<option value={c.id}>{c.name}</option>{/each}
           </select>
+
+          <div class="routing">
+            <label>
+              <span class="muted">Вывод звука</span>
+              <select
+                value={a.output ?? ''}
+                disabled={!mixer?.canRouteApps}
+                title={mixer?.canRouteApps ? 'Устройство, на которое приложение выводит звук' : 'Эта версия Windows не позволяет назначать устройство приложению'}
+                aria-label="Устройство вывода для {a.name}"
+                onchange={e => client.setAppOutput(a.process, (e.target as HTMLSelectElement).value || null)}
+              >
+                <option value="">По умолчанию{mixer?.device ? ` (${mixer.device})` : ''}</option>
+                {#each outputs as d}<option value={d.id}>{d.name}</option>{/each}
+              </select>
+            </label>
+            <label>
+              <span class="muted">Монитор</span>
+              <select
+                value={client.appMonitors[processKey(a.process)] ?? ''}
+                title="Окна приложения переносятся на этот монитор, в том числе новые"
+                aria-label="Монитор для {a.name}"
+                onchange={e => client.setAppMonitor(a.process, (e.target as HTMLSelectElement).value || null)}
+              >
+                <option value="">Не привязан</option>
+                {#each client.monitors.filter(m => m.width) as m}<option value={m.id}>{m.name}</option>{/each}
+              </select>
+            </label>
+          </div>
         </li>
       {/each}
     </ul>
   {/if}
 
-  <p class="foot muted">Показаны приложения на устройстве вывода по умолчанию{mixer?.device ? `: ${mixer.device}` : ''}. Устройства вывода переключаются кнопкой с динамиком на экране «Микшер».</p>
+  <p class="foot muted">Показаны приложения со всех устройств вывода. Основное устройство{mixer?.device ? ` (${mixer.device})` : ''} переключается на экране «Микшер»: «Другие устройства вывода» → «Основным».</p>
 </section>
 
 <style>
@@ -66,6 +96,8 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
   }
   li.idle { opacity: 0.7; }
+  .routing { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }
+  .routing label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; flex: 1 1 220px; min-width: 0; }
   .who { display: flex; flex-direction: column; min-width: 0; }
   .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proc { font-size: 12px; }

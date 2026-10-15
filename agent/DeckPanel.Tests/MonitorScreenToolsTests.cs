@@ -38,6 +38,11 @@ public class MonitorScreenToolsTests
         public bool SetPrimary(string device) { Log.Add($"primary {device}"); return PrimaryResult; }
         public void SetDim(string device, ScreenRect area, int percent) => Log.Add($"dim {device} {percent}% {area.X},{area.Y},{area.Width},{area.Height}");
         public void ClearDim() => Log.Add("cleardim");
+        public int MoveAppWindows(string processName, ScreenRect area, ISet<long> moved)
+        {
+            Log.Add($"windows {processName} -> {area.X},{area.Y}");
+            return moved.Add(1) ? 1 : 0;
+        }
         public void Dispose() => Disposed = true;
     }
 
@@ -293,5 +298,65 @@ public class MonitorScreenToolsTests
     public void Screen_actions_are_not_allowed_to_run_directly_over_the_network()
     {
         Assert.False(DeckPanel.Core.Security.ActionPolicy.IsSafeForDirectRun("monitor.blank_toggle"));
+    }
+
+    // ------------------------------------------------------------ приложение привязано к монитору
+
+    [Fact]
+    public void Binding_an_app_moves_its_windows_to_the_monitor_and_remembers_it()
+    {
+        using var rig = new Rig();
+        Assert.True(rig.Service.SetAppMonitor("Opera.exe", "m2"));
+        rig.Tick();
+
+        Assert.Contains("windows opera -> 1920,0", rig.Screen.Log);
+        Assert.Equal("m2", rig.Service.GetState().AppMonitors!["opera"]);
+    }
+
+    [Fact]
+    public void Windows_are_checked_periodically_so_new_windows_follow_the_app()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMonitor("opera", "m1");
+        rig.Tick();
+        rig.Screen.Log.Clear();
+
+        rig.Tick(500);                 // слишком рано для следующей проверки
+        Assert.DoesNotContain(rig.Screen.Log, l => l.StartsWith("windows"));
+        rig.Tick(2500);
+        Assert.Contains(rig.Screen.Log, l => l.StartsWith("windows opera"));
+    }
+
+    [Fact]
+    public void Unbinding_stops_moving_windows()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMonitor("opera", "m1");
+        rig.Tick();
+        Assert.True(rig.Service.SetAppMonitor("opera", null));
+        rig.Screen.Log.Clear();
+        rig.Tick(3000);
+
+        Assert.DoesNotContain(rig.Screen.Log, l => l.StartsWith("windows"));
+        Assert.Empty(rig.Service.GetState().AppMonitors!);
+    }
+
+    [Fact]
+    public void Binding_needs_a_known_monitor_and_a_name_and_waits_when_the_monitor_is_gone()
+    {
+        using var rig = new Rig();
+        Assert.False(rig.Service.SetAppMonitor("opera", "nope"));
+        Assert.False(rig.Service.SetAppMonitor("  ", "m1"));
+
+        rig.Service.SetAppMonitor("opera", "m2");
+        rig.Tick();
+        rig.Backend.List.RemoveAll(m => m.Id == "m2");
+        rig.Service.RequestRefresh(readDdc: false);
+        rig.Tick();
+        rig.Screen.Log.Clear();
+        rig.Tick(3000);
+
+        Assert.DoesNotContain(rig.Screen.Log, l => l.StartsWith("windows"));       // монитора нет: окна не трогаем
+        Assert.Equal("m2", rig.Service.GetState().AppMonitors!["opera"]);          // привязка сохранилась до возвращения монитора
     }
 }
