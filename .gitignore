@@ -15,3 +15,6 @@ panel/dist/
 
 # PlatformIO
 .pio/
+
+# Сборки установщика и APK
+dist/
