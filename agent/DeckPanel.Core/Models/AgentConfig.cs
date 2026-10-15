@@ -5,6 +5,9 @@ public sealed class AgentConfig
 {
     public int Version { get; set; } = 1;
     public string AgentName { get; set; } = Environment.MachineName;
+
+    /// <summary>Подробность журнала в файле: Debug, Information, Warning, Error. Журнал лежит в папке logs рядом с конфигом.</summary>
+    public string LogLevel { get; set; } = "Information";
     public int Port { get; set; } = 4780;
     public int DiscoveryPort { get; set; } = 4781;
     public string ActiveProfileId { get; set; } = "";

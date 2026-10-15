@@ -46,6 +46,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Снять затемнение и замок мыши", null, (_, _) => _releaseScreen?.Invoke());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Открыть папку конфига", null, (_, _) => OpenConfigFolder());
+        menu.Items.Add("Открыть папку журнала", null, (_, _) => OpenLogFolder());
         if (Elevation.IsAdministrator())
             menu.Items.Add(new ToolStripMenuItem("Запущен от администратора") { Enabled = false, Checked = true });
         else
@@ -138,8 +139,15 @@ internal sealed class TrayApp : ApplicationContext
             (DeckPanel.Agent.WinSystem.FirewallRules.IsOpen(_state.Config.Port)
                 ? ""
                 : "\n\nБрандмауэр Windows, скорее всего, блокирует подключение. Закройте это окно и выберите в меню трея «Разрешить доступ из сети».");
-        _log.LogInformation("Выдан PIN {Pin}", pin);
+        _log.LogInformation("Выдан PIN для подключения");
         MessageBox.Show(text, "Подключить планшет", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void OpenLogFolder()
+    {
+        var dir = Path.Combine(Path.GetDirectoryName(_state.ConfigPath) ?? "", "logs");
+        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+        Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
     }
 
     private void OpenConfigFolder()

@@ -78,6 +78,17 @@ internal static class Program
         var config = store.LoadOrCreate();
         if (opts.Port is { } port) config.Port = port;
 
+        // Журнал в файл: агент живёт в фоне без окна, и консольный вывод никто не видит
+        var logDir = Path.Combine(Path.GetDirectoryName(store.Path) ?? AppContext.BaseDirectory, "logs");
+        var fileLog = new DeckPanel.Agent.Logging.FileLoggerProvider(logDir);
+        var logLevel = opts.Verbose ? LogLevel.Debug : Enum.TryParse<LogLevel>(config.LogLevel, true, out var configured) && configured != LogLevel.None ? configured : LogLevel.Information;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            fileLog.Write(LogLevel.Critical, "Crash", "Необработанное исключение, агент завершается", e.ExceptionObject as Exception);
+            fileLog.Dispose();
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => fileLog.Write(LogLevel.Warning, "Task", "Необработанное исключение в задаче", e.Exception);
+
         var state = new AgentState(store, config, version);
         var pairing = new PairingService();
 
@@ -89,8 +100,9 @@ internal static class Program
         });
         builder.Logging.ClearProviders();
         builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
-        builder.Logging.SetMinimumLevel(opts.Verbose ? LogLevel.Debug : LogLevel.Information);
-        if (!opts.Verbose)
+        builder.Logging.AddProvider(fileLog);
+        builder.Logging.SetMinimumLevel(logLevel);
+        if (logLevel > LogLevel.Debug)
         {
             // Без --verbose не шумим журналом каждого HTTP-запроса.
             builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
@@ -148,10 +160,46 @@ internal static class Program
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.MapAgentEndpoints();
 
-        var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel");
+        var loggers = app.Services.GetRequiredService<ILoggerFactory>();
+        var log = loggers.CreateLogger("DeckPanel");
+        log.LogInformation("Запуск агента {Version}, .NET {Runtime}, {Os}, администратор: {Admin}, порт {Port}, журнал: {LogDir}, уровень {Level}",
+            version, Environment.Version, Environment.OSVersion.VersionString, Elevation.IsAdministrator(), config.Port, logDir, logLevel);
+        log.LogInformation("Аргументы: {Args}", string.Join(' ', args));
+
+        // Сообщения служб о неудачах (скрипты, горячие клавиши, мониторы, Audience) пишем в журнал: в панели они видны недолго
+        void LogNotices()
+        {
+            var toolsLog = loggers.CreateLogger("Tools");
+            string? lastTools = null;
+            app.Services.GetRequiredService<DeckPanel.Core.Tools.ToolsService>().StateChanged += s =>
+            {
+                if (s.Notice is not null && s.Notice != lastTools) toolsLog.LogWarning("{Notice}", s.Notice);
+                lastTools = s.Notice;
+            };
+            var monitorsLog = loggers.CreateLogger("Monitors");
+            long lastMonitors = 0;
+            app.Services.GetRequiredService<MonitorsService>().StateChanged += s =>
+            {
+                if (s.Notice is { } n && n.At != lastMonitors)
+                {
+                    lastMonitors = n.At;
+                    if (n.Ok) monitorsLog.LogInformation("{Notice}", n.Message); else monitorsLog.LogWarning("{Notice}", n.Message);
+                }
+            };
+            var audienceLog = loggers.CreateLogger("Audience.Status");
+            string? lastAudience = null;
+            mixer.StateChanged += s =>
+            {
+                var message = s.Audience?.Message;
+                if (message is not null && message != lastAudience) audienceLog.LogInformation("{Message}", message);
+                lastAudience = message;
+            };
+        }
+        LogNotices();
         var pin = pairing.IssuePin();
-        log.LogInformation("DeckPanel Agent {Version}. Панель: http://localhost:{Port}/  PIN для подключения: {Pin}",
-            version, config.Port, pin);
+        // PIN в файл журнала не пишем: файлы журнала можно пересылать. В консоль (--console) он выводится, в панели есть кнопка 📱
+        log.LogInformation("DeckPanel Agent {Version}. Панель: http://localhost:{Port}/", version, config.Port);
+        try { Console.WriteLine($"PIN для подключения: {pin}"); } catch (Exception) { /* нет консоли */ }
         log.LogInformation("Конфиг: {Path}", store.Path);
 
         var hostTask = app.RunAsync();
