@@ -300,11 +300,16 @@ public sealed class ToolsService : IDisposable
         lock (_sync)
         {
             if (_clickerCts is not null) return true;
-            _clickerCts = new CancellationTokenSource();
+            var cts = new CancellationTokenSource();
+            _clickerCts = cts;
             _clicks = 0;
-            var token = _clickerCts.Token;
             var clicker = _clicker;
-            var thread = new Thread(() => ClickLoop(clicker, token)) { IsBackground = true, Name = "DeckPanel.AutoClicker" };
+            // Источник отмены освобождает сам поток щелчков, когда выйдет из цикла: освобождение снаружи ломало ожидание внутри цикла
+            var thread = new Thread(() =>
+            {
+                try { ClickLoop(clicker, cts.Token); }
+                finally { try { cts.Dispose(); } catch (ObjectDisposedException) { } }
+            }) { IsBackground = true, Name = "DeckPanel.AutoClicker" };
             thread.Start();
         }
         Raise();
@@ -316,8 +321,7 @@ public sealed class ToolsService : IDisposable
         CancellationTokenSource? cts;
         lock (_sync) { cts = _clickerCts; _clickerCts = null; }
         if (cts is null) return;
-        cts.Cancel();
-        cts.Dispose();
+        try { cts.Cancel(); } catch (ObjectDisposedException) { }
         Raise();
     }
 
