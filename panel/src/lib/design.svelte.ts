@@ -15,6 +15,42 @@ export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; acc
 
 export const ACCENTS = ['#7C47F6', '#3b82f6', '#22c55e', '#ec4899', '#ffc83d', '#f97316', '#06b6d4']
 
+export type BlockId = 'quickmix' | 'tracks' | 'side' | 'actions'
+
+/** Блок главного экрана: порядок, ширина в колонках сетки из 12 и минимальная высота в px (0 = по содержимому). */
+export interface BlockLayout { order: number; w: number; h: number }
+export type Layout = Record<BlockId, BlockLayout>
+
+export const BLOCK_IDS: BlockId[] = ['quickmix', 'tracks', 'side', 'actions']
+export const BLOCK_NAMES: Record<BlockId, string> = { quickmix: 'Быстрый микс', tracks: 'Ползунки', side: 'Режимы', actions: 'Кнопки' }
+export const MIN_COLS = 2
+export const MIN_BLOCK_H = 60
+
+export const DEFAULT_LAYOUT: Layout = {
+  quickmix: { order: 0, w: 12, h: 0 },
+  tracks: { order: 1, w: 10, h: 0 },
+  side: { order: 2, w: 2, h: 0 },
+  actions: { order: 3, w: 10, h: 0 },
+}
+
+/** Приводит сохранённую раскладку к допустимому виду: неизвестные блоки отбрасываются, числа ограничиваются. */
+function normalizeLayout(raw: unknown): Layout {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Partial<BlockLayout>>
+  const items = BLOCK_IDS.map(id => {
+    const d = DEFAULT_LAYOUT[id], r = src[id] ?? {}
+    const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+    return {
+      id,
+      order: num(r.order, d.order),
+      w: Math.min(12, Math.max(MIN_COLS, Math.round(num(r.w, d.w)))),
+      h: Math.max(0, Math.round(num(r.h, d.h))),
+    }
+  }).sort((a, b) => a.order - b.order)
+  const out = {} as Layout
+  items.forEach((it, i) => { out[it.id] = { order: i, w: it.w, h: it.h && it.h < MIN_BLOCK_H ? MIN_BLOCK_H : it.h } })
+  return out
+}
+
 export interface Design {
   scheme: Scheme
   /** Свой акцентный цвет; пустая строка значит цвет темы */
@@ -24,15 +60,19 @@ export interface Design {
   showQuickMix: boolean
   showApps: boolean
   showDevices: boolean
+  layout: Layout
 }
 
 const KEY = 'deckpanel.design'
-const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true }
+const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, layout: DEFAULT_LAYOUT }
 
 function load(): Design {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...DEFAULT, ...JSON.parse(raw) }
+    if (raw) {
+      const saved = JSON.parse(raw)
+      return { ...DEFAULT, ...saved, layout: normalizeLayout(saved.layout) }
+    }
   } catch { /* приватный режим или повреждённое значение: берём настройки по умолчанию */ }
   return { ...DEFAULT }
 }
@@ -66,6 +106,31 @@ class DesignState {
     this.value = { ...this.value, ...patch }
     try { localStorage.setItem(KEY, JSON.stringify(this.value)) } catch { /* не запомнится, не страшно */ }
     this.apply()
+  }
+
+  /** Блоки главного экрана в порядке показа. */
+  get blocks(): BlockId[] {
+    return [...BLOCK_IDS].sort((a, b) => this.value.layout[a].order - this.value.layout[b].order)
+  }
+
+  /** Меняет размер блока (ширина в колонках, высота в px). */
+  resizeBlock(id: BlockId, patch: Partial<Pick<BlockLayout, 'w' | 'h'>>) {
+    this.update({ layout: normalizeLayout({ ...this.value.layout, [id]: { ...this.value.layout[id], ...patch } }) })
+  }
+
+  /** Переносит блок на место другого блока. */
+  moveBlock(id: BlockId, target: BlockId) {
+    const ids = this.blocks
+    const from = ids.indexOf(id), to = ids.indexOf(target)
+    if (from < 0 || to < 0 || from === to) return
+    ids.splice(to, 0, ids.splice(from, 1)[0])
+    const next = {} as Layout
+    ids.forEach((b, i) => { next[b] = { ...this.value.layout[b], order: i } })
+    this.update({ layout: next })
+  }
+
+  resetLayout() {
+    this.update({ layout: normalizeLayout(null) })
   }
 
   reset() {
