@@ -27,6 +27,16 @@ internal sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть панель", null, (_, _) => OpenPanel());
         menu.Items.Add("Подключить планшет (PIN)…", null, (_, _) => ShowPairing());
+        var firewallItem = new ToolStripMenuItem("Разрешить доступ из сети (брандмауэр)…");
+        firewallItem.Click += (_, _) => AllowNetworkAccess();
+        menu.Items.Add(firewallItem);
+        // Состояние правила проверяем при каждом открытии меню: netsh отвечает за доли секунды
+        menu.Opening += (_, _) =>
+        {
+            var open = DeckPanel.Agent.WinSystem.FirewallRules.IsOpen(_state.Config.Port);
+            firewallItem.Checked = open;
+            firewallItem.Text = open ? "Доступ из сети разрешён (брандмауэр)" : "Разрешить доступ из сети (брандмауэр)…";
+        };
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Открыть папку конфига", null, (_, _) => OpenConfigFolder());
         if (Elevation.IsAdministrator())
@@ -69,6 +79,34 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception ex) { _log.LogWarning("Не удалось открыть браузер: {Message}", ex.Message); }
     }
 
+    private void AllowNetworkAccess()
+    {
+        var port = _state.Config.Port;
+        if (DeckPanel.Agent.WinSystem.FirewallRules.IsOpen(port))
+        {
+            MessageBox.Show($"Доступ уже разрешён: порт {port} открыт для частных сетей.", "Брандмауэр", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var ask = MessageBox.Show(
+            $"Чтобы телефон или планшет в вашей сети Wi-Fi могли подключиться, Windows нужно разрешить входящие подключения на порты {port} (панель) и {_state.Config.DiscoveryPort} (поиск ПК).\n\n" +
+            "Правило действует только в частных сетях (дом), в общественных порт останется закрытым. Сейчас Windows запросит права администратора.\n\nПродолжить?",
+            "Брандмауэр", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        if (ask != DialogResult.OK) return;
+
+        var error = DeckPanel.Agent.WinSystem.FirewallRules.TryOpen(port, _state.Config.DiscoveryPort);
+        if (error is null)
+        {
+            _log.LogInformation("Правила брандмауэра для портов {Port} и {Discovery} созданы", port, _state.Config.DiscoveryPort);
+            MessageBox.Show("Готово. Теперь можно подключаться с телефона или планшета по адресу из окна «Подключить планшет».", "Брандмауэр", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        else
+        {
+            _log.LogWarning("Не удалось создать правила брандмауэра: {Error}", error);
+            MessageBox.Show($"Не удалось разрешить доступ: {error}.", "Брандмауэр", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
     private void ShowPairing()
     {
         var pin = _pairing.CurrentPin ?? _pairing.IssuePin();
@@ -77,7 +115,10 @@ internal sealed class TrayApp : ApplicationContext
             $"PIN для подключения: {pin}\n" +
             $"Действует до {_pairing.PinExpires.ToLocalTime():HH:mm}.\n\n" +
             $"Откройте на планшете один из адресов:\n{addresses}\n\n" +
-            "Планшет и ПК должны быть в одной сети.";
+            "Планшет и ПК должны быть в одной сети." +
+            (DeckPanel.Agent.WinSystem.FirewallRules.IsOpen(_state.Config.Port)
+                ? ""
+                : "\n\nБрандмауэр Windows, скорее всего, блокирует подключение. Закройте это окно и выберите в меню трея «Разрешить доступ из сети».");
         _log.LogInformation("Выдан PIN {Pin}", pin);
         MessageBox.Show(text, "Подключить планшет", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
