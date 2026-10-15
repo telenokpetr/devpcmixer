@@ -102,7 +102,8 @@ internal static class Program
             config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend(),
             audienceFactory: () => new AudienceEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Audience"))));
         builder.Services.AddSingleton(_ => new MonitorsService(
-            config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend()));
+            config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend(),
+            screenBackendFactory: () => new WindowsScreenBackend()));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();
@@ -127,6 +128,7 @@ internal static class Program
         actions.RegisterHandler(app.Services.GetRequiredService<ObsActionHandler>());
         actions.RegisterHandler(app.Services.GetRequiredService<DiscordActionHandler>());
         actions.RegisterHandler(app.Services.GetRequiredService<MetricsActionHandler>());
+        actions.RegisterHandler(new ScreenActionHandler(app.Services.GetRequiredService<MonitorsService>()));
 
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.MapAgentEndpoints();
@@ -152,7 +154,7 @@ internal static class Program
         // Трей живёт в главном STA-потоке, веб-сервер — в фоне.
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync(), args);
+        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync(), args, app.Services.GetRequiredService<MonitorsService>().ReleaseScreenTools);
         Application.Run(tray);
         hostTask.GetAwaiter().GetResult();
         return 0;

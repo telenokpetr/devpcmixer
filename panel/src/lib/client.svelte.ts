@@ -366,6 +366,30 @@ export class PanelClient {
     }
   }
 
+  /** Курсор в центр монитора */
+  monitorCursor(monitorId: string) { this.send({ type: 'monitor_cursor', monitorId }) }
+
+  /** Запереть мышь внутри монитора; null снимает замок. Замок только на одном мониторе. */
+  monitorLock(monitorId: string | null) {
+    this.monitors = this.monitors.map(m => ({ ...m, cursorLocked: monitorId !== null && m.id === monitorId }))
+    this.send({ type: 'monitor_lock', monitorId })
+  }
+
+  /** Затемнение 0..100: 100 это чёрный экран, 0 убирает слой */
+  monitorDim(monitorId: string, value: number) {
+    const v = Math.round(Math.min(100, Math.max(0, value)))
+    this.monitors = this.monitors.map(m => m.id === monitorId ? { ...m, dim: v } : m)
+    this.send({ type: 'monitor_dim', monitorId, value: v })
+  }
+
+  monitorPrimary(monitorId: string) { this.send({ type: 'monitor_primary', monitorId }) }
+
+  /** Снять затемнение со всех мониторов и замок мыши */
+  monitorRelease() {
+    this.monitors = this.monitors.map(m => ({ ...m, dim: 0, cursorLocked: false }))
+    this.send({ type: 'monitor_release' })
+  }
+
   setMonitorInput(monitorId: string, inputCode: number) {
     this.monitors = this.monitors.map(m => m.id === monitorId ? { ...m, activeInput: inputCode } : m)
     this.send({ type: 'set_monitor_input', monitorId, inputCode })

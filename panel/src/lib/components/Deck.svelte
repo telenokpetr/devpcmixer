@@ -59,6 +59,7 @@
 <header class="bar">
   <div class="title">
     <div class="brand-row">
+      <img class="brand-icon" src="/favicon.svg" alt="" width="22" height="22" />
       <strong>{client.agentName}</strong>
       <button
         type="button"
@@ -116,6 +117,7 @@
     {:else if profile}
       <span class="muted profile-name">{profile.name}</span>
     {/if}
+    <a class="profile-manage-btn help-link" href="/help.html" target="_blank" rel="noopener" title="Руководство пользователя" aria-label="Руководство пользователя">?</a>
     <button
       type="button"
       class="profile-manage-btn"
@@ -244,6 +246,7 @@
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .profile-box { display: flex; align-items: center; gap: 6px; }
   .profile-name { font-size: 13px; font-weight: 500; }
+  .help-link { text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; }
   .profile-manage-btn {
     padding: 3px 7px; font-size: 13px; border-radius: 6px;
     background: var(--well); border: 1px solid var(--line); color: var(--fg-muted); cursor: pointer;
@@ -252,6 +255,7 @@
   .profile-manage-btn:hover { color: var(--fg); border-color: var(--accent); }
   .title { display: flex; flex-direction: column; line-height: 1.2; }
   .brand-row { display: flex; align-items: center; gap: 8px; }
+  .brand-icon { border-radius: 5px; flex-shrink: 0; }
 
   .obs-badge {
     padding: 2px 7px; font-size: 11px; font-weight: 600; border-radius: 6px;

@@ -335,6 +335,42 @@ public sealed class WsHub
                     await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
                     break;
 
+                case MessageTypes.MonitorCursor:
+                case MessageTypes.MonitorPrimary:
+                case MessageTypes.MonitorLock:
+                case MessageTypes.MonitorDim:
+                case MessageTypes.MonitorRelease:
+                {
+                    if (type == MessageTypes.MonitorRelease)
+                    {
+                        _monitors.ReleaseScreenTools();
+                        break;
+                    }
+
+                    var hasId = root.TryGetProperty("monitorId", out var mid);
+                    var monId = hasId && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
+                    // monitor_lock без monitorId (или с null) снимает замок
+                    if (type == MessageTypes.MonitorLock && monId is null)
+                    {
+                        _monitors.LockCursor(null);
+                        break;
+                    }
+
+                    var ok = monId is not null;
+                    if (ok && type == MessageTypes.MonitorDim)
+                    {
+                        if (!root.TryGetProperty("value", out var dv) || !dv.TryGetInt32(out var dim)) ok = false;
+                        else ok = _monitors.SetDim(monId!, dim);
+                    }
+                    else if (ok && type == MessageTypes.MonitorCursor) ok = _monitors.MoveCursorTo(monId!);
+                    else if (ok && type == MessageTypes.MonitorPrimary) ok = _monitors.SetPrimary(monId!);
+                    else if (ok && type == MessageTypes.MonitorLock) ok = _monitors.LockCursor(monId);
+
+                    if (!ok)
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужен monitorId известного монитора (и value 0..100 для затемнения)", id), ct);
+                    break;
+                }
+
                 case MessageTypes.SetBrightness:
                 {
                     var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;

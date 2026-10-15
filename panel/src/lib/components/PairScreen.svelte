@@ -15,6 +15,7 @@
 </script>
 
 <section class="screen">
+  <img src="/favicon.svg" alt="" width="64" height="64" style="border-radius: 14px; align-self: center" />
   <h1>Подключение</h1>
   <p class="muted">Агент «{client.agentName}» на {client.host}</p>
   <p>Введите PIN с ПК: кнопка 📱 в панели на ПК или пункт «Подключить планшет (PIN)…» в трее.</p>

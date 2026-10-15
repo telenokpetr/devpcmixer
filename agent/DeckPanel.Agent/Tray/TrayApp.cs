@@ -15,9 +15,11 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ILogger _log;
     private readonly Func<Task> _shutdown;
     private readonly string[] _args;
+    private readonly Action? _releaseScreen;
 
-    public TrayApp(AgentState state, PairingService pairing, ILogger log, Func<Task> shutdown, string[] args)
+    public TrayApp(AgentState state, PairingService pairing, ILogger log, Func<Task> shutdown, string[] args, Action? releaseScreen = null)
     {
+        _releaseScreen = releaseScreen;
         _args = args;
         _state = state;
         _pairing = pairing;
@@ -26,6 +28,7 @@ internal sealed class TrayApp : ApplicationContext
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть панель", null, (_, _) => OpenPanel());
+        menu.Items.Add("Справка (руководство)", null, (_, _) => OpenPanel("help.html"));
         menu.Items.Add("Подключить планшет (PIN)…", null, (_, _) => ShowPairing());
         var firewallItem = new ToolStripMenuItem("Разрешить доступ из сети (брандмауэр)…");
         firewallItem.Click += (_, _) => AllowNetworkAccess();
@@ -37,6 +40,7 @@ internal sealed class TrayApp : ApplicationContext
             firewallItem.Checked = open;
             firewallItem.Text = open ? "Доступ из сети разрешён (брандмауэр)" : "Разрешить доступ из сети (брандмауэр)…";
         };
+        menu.Items.Add("Снять затемнение и замок мыши", null, (_, _) => _releaseScreen?.Invoke());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Открыть папку конфига", null, (_, _) => OpenConfigFolder());
         if (Elevation.IsAdministrator())
@@ -63,7 +67,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = LoadIcon(),
             Text = $"DeckPanel Agent {_state.Version}",
             Visible = true,
             ContextMenuStrip = menu,
@@ -72,9 +76,21 @@ internal sealed class TrayApp : ApplicationContext
         _icon.ShowBalloonTip(3000, "DeckPanel Agent", $"Запущен. Панель: http://localhost:{_state.Config.Port}/", ToolTipIcon.Info);
     }
 
-    private void OpenPanel()
+    /// <summary>Значок микшера из ресурса exe нужного для экрана размера; без него обычный значок приложения.</summary>
+    private static Icon LoadIcon()
     {
-        var url = $"http://localhost:{_state.Config.Port}/";
+        try
+        {
+            using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("deckpanel.ico");
+            if (stream is not null) return new Icon(stream, SystemInformation.SmallIconSize);
+        }
+        catch (Exception) { /* значок не критичен */ }
+        return SystemIcons.Application;
+    }
+
+    private void OpenPanel(string page = "")
+    {
+        var url = $"http://localhost:{_state.Config.Port}/{page}";
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) { _log.LogWarning("Не удалось открыть браузер: {Message}", ex.Message); }
     }

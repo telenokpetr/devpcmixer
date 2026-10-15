@@ -48,6 +48,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install platformio
+      - name: Help page is up to date
+        run: |
+          pip install markdown
+          python docs/build_docs.py
+          git diff --exit-code panel/public/help.html
       - name: Wiring diagrams match the firmware pin map
         run: |
           python hardware/wiring/make_wiring.py
@@ -168,6 +173,12 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+      - name: Replace the launcher icons with the DeckPanel mixer icon
+        run: |
+          res=android/app/src/main/res
+          rm -rf $res/mipmap-anydpi-v26 $res/drawable-v24 $res/drawable/ic_launcher_background.xml $res/mipmap-*/ic_launcher*.png
+          cp -r resources/res/* $res/
+          ls $res/mipmap-xxhdpi $res/mipmap-anydpi-v26
       - name: Set the version (name and code) and show it in the launcher
         run: |
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"${APP_VERSION}\"/" android/app/build.gradle

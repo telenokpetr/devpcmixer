@@ -70,6 +70,14 @@ export interface DisplayMonitor {
   inputs: MonitorInputDef[]
   activeInput: number | null
   isOnline: boolean
+  /** Положение и размер на общем рабочем столе, основной ли монитор, затемнение 0..100 и замок мыши */
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  isPrimary?: boolean
+  dim?: number
+  cursorLocked?: boolean
 }
 
 export interface DisplayProfile {
@@ -199,6 +207,11 @@ export type ClientMsg =
   | { type: 'set_mute_all'; muted: boolean }
   | { type: 'assign_app'; process: string; channel: string }
   | { type: 'set_brightness'; monitorId: string; value: number }
+  | { type: 'monitor_cursor'; monitorId: string }
+  | { type: 'monitor_lock'; monitorId: string | null }
+  | { type: 'monitor_dim'; monitorId: string; value: number }
+  | { type: 'monitor_primary'; monitorId: string }
+  | { type: 'monitor_release' }
   | { type: 'set_contrast'; monitorId: string; value: number }
   | { type: 'set_monitor_input'; monitorId: string; inputCode: number }
   | { type: 'set_display_topology'; topology: string }

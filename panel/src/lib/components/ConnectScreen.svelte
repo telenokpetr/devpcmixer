@@ -17,6 +17,7 @@
 </script>
 
 <section class="screen">
+  <img src="/favicon.svg" alt="" width="64" height="64" style="border-radius: 14px; align-self: center" />
   <h1>DeckPanel</h1>
   <p class="muted">{statusText}</p>
   {#if client.lastError}<p class="error">{client.lastError}</p>{/if}

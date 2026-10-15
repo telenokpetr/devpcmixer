@@ -44,6 +44,11 @@ public static class MessageTypes
     public const string SetAudienceDevice = "set_audience_device";
     public const string SetDeviceVolume = "set_device_volume";
     public const string SetBrightness = "set_brightness";
+    public const string MonitorCursor = "monitor_cursor";
+    public const string MonitorLock = "monitor_lock";
+    public const string MonitorDim = "monitor_dim";
+    public const string MonitorPrimary = "monitor_primary";
+    public const string MonitorRelease = "monitor_release";
     public const string SetContrast = "set_contrast";
     public const string SetMonitorInput = "set_monitor_input";
     public const string SetDisplayTopology = "set_display_topology";

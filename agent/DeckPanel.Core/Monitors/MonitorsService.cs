@@ -23,7 +23,9 @@ public sealed class MonitorsService : IDisposable
     private readonly Func<IMonitorBackend> _factory;
     private readonly Func<long> _nowMs;
 
+    private readonly Func<IScreenBackend>? _screenFactory;
     private IMonitorBackend? _backend;
+    private IScreenBackend? _screen;
     private Thread? _thread;
     private volatile bool _stop;
 
@@ -40,6 +42,15 @@ public sealed class MonitorsService : IDisposable
     private long _lastActionAt;
     private string? _lastStateKey;
 
+    // Инструменты экрана: затемнение, замок мыши. Хранятся только в памяти: после перезапуска агента экран всегда чистый.
+    private readonly Queue<Action<IScreenBackend>> _screenCommands = new();
+    private readonly Dictionary<string, int> _dim = new();
+    private readonly Dictionary<string, string> _dimDevice = new();
+    private readonly Dictionary<string, ScreenRect> _dimApplied = new();
+    private string? _lockedId;
+    private long _lastLockCheck = long.MinValue / 2;
+    public static readonly TimeSpan LockRecheckInterval = TimeSpan.FromSeconds(1);
+
     public event Action<MonitorsState>? StateChanged;
 
     public MonitorsService(
@@ -47,8 +58,10 @@ public sealed class MonitorsService : IDisposable
         object sync,
         Action persist,
         Func<IMonitorBackend> backendFactory,
-        Func<long>? nowMs = null)
+        Func<long>? nowMs = null,
+        Func<IScreenBackend>? screenBackendFactory = null)
     {
+        _screenFactory = screenBackendFactory;
         _cfg = cfg;
         _sync = sync;
         _persist = persist;
@@ -80,9 +93,21 @@ public sealed class MonitorsService : IDisposable
         }
         finally
         {
+            ReleaseScreen();
             _backend?.Dispose();
             _backend = null;
         }
+    }
+
+    /// <summary>Снимает затемнение и замок мыши и освобождает бэкенд экрана: после выхода агента экран не должен остаться чёрным.</summary>
+    private void ReleaseScreen()
+    {
+        var screen = _screen;
+        _screen = null;
+        if (screen is null) return;
+        try { screen.ClipCursor(null); } catch (Exception) { }
+        try { screen.ClearDim(); } catch (Exception) { }
+        try { screen.Dispose(); } catch (Exception) { }
     }
 
     /// <summary>Создаёт бэкенд и делает первое чтение. Сбой создания оставляет сервис с пустым списком мониторов.</summary>
@@ -90,6 +115,8 @@ public sealed class MonitorsService : IDisposable
     {
         try { _backend ??= _factory(); }
         catch (Exception) { _backend = null; return; }
+        try { _screen ??= _screenFactory?.Invoke(); }
+        catch (Exception) { _screen = null; }
         Step();
     }
 
@@ -103,11 +130,112 @@ public sealed class MonitorsService : IDisposable
             thread.Join(TimeSpan.FromSeconds(3)); // бэкенд освободит рабочий поток
             return;
         }
+        ReleaseScreen();
         _backend?.Dispose();
         _backend = null;
     }
 
     // ------------------------------------------------------------- мутаторы
+
+    /// <summary>Монитор с известной геометрией или null: команды экрана принимаются только для мониторов, которые сейчас видны.</summary>
+    private DisplayMonitor? ScreenTarget(string monitorId)
+    {
+        var m = _monitors.FirstOrDefault(x => x.Id == monitorId);
+        return m is { Device: not null, Width: > 0, Height: > 0 } ? m : null;
+    }
+
+    private static ScreenRect AreaOf(DisplayMonitor m) => new(m.X, m.Y, m.Width, m.Height);
+
+    /// <summary>Переносит курсор в центр монитора. false, если монитор неизвестен.</summary>
+    public bool MoveCursorTo(string monitorId)
+    {
+        ScreenRect area;
+        lock (_sync)
+        {
+            if (ScreenTarget(monitorId) is not { } m) return false;
+            area = AreaOf(m);
+            _screenCommands.Enqueue(screen => screen.MoveCursor(area.CenterX, area.CenterY));
+        }
+        return true;
+    }
+
+    /// <summary>Запирает мышь внутри монитора; null снимает замок. false, если монитор неизвестен.</summary>
+    public bool LockCursor(string? monitorId)
+    {
+        lock (_sync)
+        {
+            if (monitorId is null)
+            {
+                _lockedId = null;
+                _screenCommands.Enqueue(screen => screen.ClipCursor(null));
+            }
+            else
+            {
+                if (ScreenTarget(monitorId) is not { } m) return false;
+                var area = AreaOf(m);
+                _lockedId = monitorId;
+                _lastLockCheck = long.MinValue / 2;
+                _screenCommands.Enqueue(screen => screen.ClipCursor(area));
+            }
+        }
+        Raise();
+        return true;
+    }
+
+    /// <summary>Затемнение монитора 0..100 (100 это чёрный экран, 0 снимает слой). false, если монитор неизвестен.</summary>
+    public bool SetDim(string monitorId, int percent)
+    {
+        percent = Math.Clamp(percent, 0, 100);
+        lock (_sync)
+        {
+            if (ScreenTarget(monitorId) is not { } m) return false;
+            var area = AreaOf(m);
+            var device = m.Device!;
+            if (percent == 0)
+            {
+                _dim.Remove(monitorId);
+                _dimDevice.Remove(monitorId);
+                _dimApplied.Remove(monitorId);
+            }
+            else
+            {
+                _dim[monitorId] = percent;
+                _dimDevice[monitorId] = device;
+                _dimApplied[monitorId] = area;
+            }
+            _screenCommands.Enqueue(screen => screen.SetDim(device, area, percent));
+        }
+        Raise();
+        return true;
+    }
+
+    /// <summary>Делает монитор основным. Итог придёт в Notice.</summary>
+    public bool SetPrimary(string monitorId)
+    {
+        lock (_sync)
+        {
+            if (ScreenTarget(monitorId) is not { } m) return false;
+            if (m.IsPrimary) return true;
+            var device = m.Device!;
+            var name = m.Name;
+            _screenCommands.Enqueue(screen => ExecuteSetPrimary(screen, device, name));
+        }
+        return true;
+    }
+
+    /// <summary>Снимает затемнение со всех мониторов и замок мыши. Нужно, если экран остался чёрным.</summary>
+    public void ReleaseScreenTools()
+    {
+        lock (_sync)
+        {
+            _dim.Clear();
+            _dimDevice.Clear();
+            _dimApplied.Clear();
+            _lockedId = null;
+            _screenCommands.Enqueue(screen => { screen.ClipCursor(null); screen.ClearDim(); });
+        }
+        Raise();
+    }
 
     /// <summary>Яркость в процентах. false, если монитор неизвестен или не поддерживает регулировку по DDC/CI.</summary>
     public bool SetBrightness(string monitorId, int value) => QueueDdc(monitorId, value, MonitorCapabilities.Brightness);
@@ -243,7 +371,8 @@ public sealed class MonitorsService : IDisposable
         lock (_sync)
         {
             var profiles = _cfg.Profiles.Select(p => new DisplayProfile(p.Id, p.Name, p.Topology, p.EncodedConfig)).ToList();
-            return new MonitorsState(_monitors.ToList(), profiles, _cfg.ActiveProfileId, _currentTopology, _notice);
+            var monitors = _monitors.Select(m => m with { Dim = _dim.GetValueOrDefault(m.Id), CursorLocked = m.Id == _lockedId }).ToList();
+            return new MonitorsState(monitors, profiles, _cfg.ActiveProfileId, _currentTopology, _notice);
         }
     }
 
@@ -265,6 +394,9 @@ public sealed class MonitorsService : IDisposable
             try { command(backend); }
             catch (Exception ex) { SetNotice(false, $"Не удалось выполнить команду: {ex.Message}"); }
         }
+
+        // 1б. инструменты экрана: курсор, замок мыши, затемнение, основной монитор
+        RunScreenCommands();
 
         // 2. отложенные записи DDC. Пока пользователь двигает слайдер, ждём паузу и пишем только последнее значение.
         Dictionary<string, int> brightness, contrast, input;
@@ -290,8 +422,15 @@ public sealed class MonitorsService : IDisposable
         bool refresh;
         lock (_sync) refresh = _refreshRequested || now - _lastRefresh >= (long)RefreshInterval.TotalMilliseconds;
         if (refresh) RefreshMonitors(backend, now);
+        KeepScreenTools(now);
 
         RaiseIfDifferent();
+    }
+
+    private static void Try(Action action)
+    {
+        try { action(); }
+        catch (Exception) { /* экран не ответил: проверка повторится в следующем проходе */ }
     }
 
     private static void Try(Func<bool> action)
@@ -355,6 +494,93 @@ public sealed class MonitorsService : IDisposable
     }
 
     // ---------------------------------------------------- долгие команды (рабочий поток)
+
+    private void RunScreenCommands()
+    {
+        var screen = _screen;
+        while (true)
+        {
+            Action<IScreenBackend>? command;
+            lock (_sync) command = _screenCommands.Count > 0 ? _screenCommands.Dequeue() : null;
+            if (command is null) break;
+            if (screen is null)
+            {
+                SetNotice(false, "Инструменты экрана недоступны на этом компьютере.");
+                continue;
+            }
+            try { command(screen); }
+            catch (Exception ex) { SetNotice(false, $"Не удалось выполнить команду экрана: {ex.Message}"); }
+        }
+    }
+
+    /// <summary>
+    /// Держит замок мыши и затемнение в порядке: игры и другие программы снимают замок сами, а раскладка мониторов может
+    /// измениться (разрешение, основной монитор, отключение). Затемнение отключённого монитора убирается, замок снимается.
+    /// </summary>
+    private void KeepScreenTools(long now)
+    {
+        var screen = _screen;
+        if (screen is null) return;
+
+        string? lockedId;
+        List<DisplayMonitor> monitors;
+        List<(string Id, string Device, int Percent, ScreenRect? Applied)> dims;
+        lock (_sync)
+        {
+            lockedId = _lockedId;
+            monitors = _monitors.ToList();
+            dims = _dim.Select(kv => (kv.Key, _dimDevice[kv.Key], kv.Value, _dimApplied.GetValueOrDefault(kv.Key))).ToList();
+        }
+
+        if (lockedId is not null && now - _lastLockCheck >= (long)LockRecheckInterval.TotalMilliseconds)
+        {
+            _lastLockCheck = now;
+            var m = monitors.FirstOrDefault(x => x.Id == lockedId && x.Width > 0 && x.Height > 0);
+            if (m is null)
+            {
+                lock (_sync) _lockedId = null;
+                Try(() => screen.ClipCursor(null));
+                SetNotice(false, "Монитор с запертой мышью отключён, замок снят.");
+            }
+            else
+            {
+                var want = AreaOf(m);
+                if (!Equals(screen.GetClip(), want)) Try(() => screen.ClipCursor(want));
+            }
+        }
+
+        foreach (var (id, device, percent, applied) in dims)
+        {
+            var m = monitors.FirstOrDefault(x => x.Id == id && x.Width > 0 && x.Height > 0);
+            if (m is null)
+            {
+                lock (_sync) { _dim.Remove(id); _dimDevice.Remove(id); _dimApplied.Remove(id); }
+                Try(() => screen.SetDim(device, new ScreenRect(0, 0, 1, 1), 0));
+                continue;
+            }
+            var area = AreaOf(m);
+            if (applied != area)
+            {
+                lock (_sync) _dimApplied[id] = area;
+                Try(() => screen.SetDim(m.Device ?? device, area, percent));
+            }
+        }
+    }
+
+    private void ExecuteSetPrimary(IScreenBackend screen, string device, string name)
+    {
+        bool ok;
+        try { ok = screen.SetPrimary(device); }
+        catch (Exception) { ok = false; }
+
+        if (!ok)
+        {
+            SetNotice(false, $"Windows не смогла сделать «{name}» основным монитором.");
+            return;
+        }
+        RequestRefresh(readDdc: false);
+        SetNotice(true, $"Основной монитор: {name}.");
+    }
 
     private void ExecuteSetTopology(IMonitorBackend backend, string topology)
     {

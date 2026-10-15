@@ -77,6 +77,10 @@
       {#if currentTopology}
         <span class="muted badge">Текущий: {TOPOLOGIES.find(t => t.id === currentTopology)?.label ?? currentTopology}</span>
       {/if}
+      {#if monitors.some(m => m.dim || m.cursorLocked)}
+        <button type="button" class="release" onclick={() => client.monitorRelease()}
+          title="Убрать затемнение со всех мониторов и снять замок мыши">Снять затемнение и замок мыши</button>
+      {/if}
     </header>
     <div class="topology-grid">
       {#each TOPOLOGIES as t}
@@ -133,6 +137,9 @@
               </div>
             </div>
             <div class="tags">
+              {#if m.isPrimary}<span class="tag ddc" title="Основной монитор: на нём меню «Пуск» и панель задач">Основной</span>{/if}
+              {#if m.cursorLocked}<span class="tag" title="Мышь заперта внутри этого монитора">🔒 Мышь</span>{/if}
+              {#if m.dim}<span class="tag" title="Монитор затемнён">{m.dim === 100 ? 'Чёрный' : `Затемнён ${m.dim}%`}</span>{/if}
               {#if m.isInternal}
                 <span class="tag">Встроенный (WMI)</span>
               {:else if m.supportedCapabilities.length > 0}
@@ -142,6 +149,38 @@
               {/if}
             </div>
           </header>
+
+          <!-- Инструменты экрана: работают на любом мониторе, включая телевизоры без DDC/CI -->
+          {#if m.width}
+            <div class="tools">
+              <div class="tool-buttons">
+                <button type="button" onclick={() => client.monitorCursor(m.id)} title="Перенести курсор в центр этого монитора">🖱️ Курсор сюда</button>
+                <button type="button" class:on={m.cursorLocked} aria-pressed={m.cursorLocked}
+                  onclick={() => client.monitorLock(m.cursorLocked ? null : m.id)}
+                  title="Мышь не сможет выйти за границы этого монитора, например в игре">
+                  🔒 {m.cursorLocked ? 'Мышь заперта' : 'Запереть мышь'}
+                </button>
+                <button type="button" disabled={m.isPrimary} onclick={() => client.monitorPrimary(m.id)}
+                  title="Сделать основным: на нём меню «Пуск» и панель задач. Расположение мониторов не меняется.">
+                  ⭐ {m.isPrimary ? 'Основной' : 'Сделать основным'}
+                </button>
+                <button type="button" class:on={m.dim === 100} aria-pressed={m.dim === 100}
+                  onclick={() => client.monitorDim(m.id, m.dim === 100 ? 0 : 100)}
+                  title="Полностью чёрный экран. Мышь и окна продолжают работать.">
+                  ⬛ {m.dim === 100 ? 'Включить экран' : 'Чёрный экран'}
+                </button>
+              </div>
+              <div class="control-group">
+                <div class="ctl-header">
+                  <span class="label">Затемнение</span>
+                  <span class="num">{m.dim ?? 0}%</span>
+                </div>
+                <input type="range" min="0" max="100" step="5" value={m.dim ?? 0}
+                  aria-label="Затемнение {m.name}"
+                  oninput={e => client.monitorDim(m.id, Number((e.target as HTMLInputElement).value))} />
+              </div>
+            </div>
+          {/if}
 
           <!-- Яркость -->
           {#if m.supportedCapabilities.includes('brightness') && m.brightness !== null}
@@ -531,4 +570,13 @@
   .del-btn:hover {
     color: var(--danger);
   }
+  .tools { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 10px; }
+  .tool-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tool-buttons button, .release {
+    min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--well); color: var(--fg); cursor: pointer; font-size: 14px;
+  }
+  .tool-buttons button.on { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .tool-buttons button:disabled { opacity: 0.5; cursor: default; }
+  .release { border-color: var(--accent); }
 </style>

@@ -26,6 +26,7 @@ MinVersion=10.0.19041
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\DeckPanel.Agent.exe
 WizardStyle=modern
+SetupIconFile=..\agent\DeckPanel.Agent\Assets\deckpanel.ico
 CloseApplications=yes
 RestartApplications=no
 
@@ -43,6 +44,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 [Icons]
 Name: "{group}\DeckPanel"; Filename: "{app}\DeckPanel.Agent.exe"
 Name: "{group}\DeckPanel (от администратора)"; Filename: "{app}\DeckPanel.Agent.exe"; Parameters: "--elevate"
+Name: "{group}\Руководство пользователя"; Filename: "{app}\wwwroot\help.html"
 Name: "{group}\Удалить DeckPanel"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\DeckPanel"; Filename: "{app}\DeckPanel.Agent.exe"; Tasks: desktopicon
 

@@ -17,7 +17,22 @@ public sealed record DisplayMonitor(
     IReadOnlyList<string> SupportedCapabilities,
     IReadOnlyList<MonitorInputDef> Inputs,
     int? ActiveInput,
-    bool IsOnline);
+    bool IsOnline,
+    string? Device = null,
+    int X = 0,
+    int Y = 0,
+    int Width = 0,
+    int Height = 0,
+    bool IsPrimary = false,
+    int Dim = 0,
+    bool CursorLocked = false);
+
+/// <summary>Прямоугольник экрана в пикселях рабочего стола (общие координаты всех мониторов).</summary>
+public sealed record ScreenRect(int X, int Y, int Width, int Height)
+{
+    public int CenterX => X + Width / 2;
+    public int CenterY => Y + Height / 2;
+}
 
 /// <summary>
 /// Именованный профиль дисплеев (топология, разрешения, частоты, позиции).

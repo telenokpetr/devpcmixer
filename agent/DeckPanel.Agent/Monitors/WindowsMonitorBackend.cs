@@ -182,7 +182,11 @@ public sealed class WindowsMonitorBackend : IMonitorBackend
                         SupportedCapabilities: new[] { MonitorCapabilities.Brightness },
                         Inputs: Array.Empty<MonitorInputDef>(),
                         ActiveInput: null,
-                        IsOnline: true));
+                        IsOnline: true,
+                        Device: deviceName,
+                        X: mi.rcMonitor.left, Y: mi.rcMonitor.top,
+                        Width: mi.rcMonitor.right - mi.rcMonitor.left, Height: mi.rcMonitor.bottom - mi.rcMonitor.top,
+                        IsPrimary: (mi.dwFlags & 1) != 0));
                 }
                 return true;
             }
@@ -241,7 +245,11 @@ public sealed class WindowsMonitorBackend : IMonitorBackend
                         SupportedCapabilities: caps,
                         Inputs: caps.Contains(MonitorCapabilities.Input) ? DefaultInputs : Array.Empty<MonitorInputDef>(),
                         ActiveInput: activeInput,
-                        IsOnline: true));
+                        IsOnline: true,
+                        Device: deviceName,
+                        X: mi.rcMonitor.left, Y: mi.rcMonitor.top,
+                        Width: mi.rcMonitor.right - mi.rcMonitor.left, Height: mi.rcMonitor.bottom - mi.rcMonitor.top,
+                        IsPrimary: (mi.dwFlags & 1) != 0));
                 }
             }
             finally
