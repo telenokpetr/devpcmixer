@@ -15,6 +15,8 @@ function loadView(): View {
 /** Общее состояние интерфейса: какой экран открыт. Из любого компонента можно переключить экран без глобальных переменных. */
 class UiState {
   view = $state<View>(loadView())
+  /** Режим правки раскладки главного экрана (не сохраняется) */
+  editLayout = $state(false)
 
   setView(view: View) {
     this.view = view

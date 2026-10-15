@@ -110,7 +110,7 @@
 </section>
 
 <style>
-  .quick { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 10px; }
+  .quick { display: flex; flex-direction: column; gap: 10px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .card.main { border-color: var(--accent); }

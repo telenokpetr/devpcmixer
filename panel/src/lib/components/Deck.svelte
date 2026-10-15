@@ -16,6 +16,7 @@
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
   import DesignModal from './DesignModal.svelte'
+  import { design, BLOCK_NAMES, MIN_COLS, MIN_BLOCK_H, type BlockId } from '../design.svelte'
 
   const VIEWS: { id: View; label: string; icon: string }[] = [
     { id: 'deck', label: 'Микшер', icon: '🎚️' },
@@ -34,6 +35,47 @@
   let showProfileModal = $state(false)
   let showPairModal = $state(false)
   let showDesignModal = $state(false)
+
+  let board = $state<HTMLElement>()
+  let dragId = $state<BlockId | null>(null)
+
+  /** Слушает движение указателя на окне до отпускания; возвращает снятие слушателей. */
+  function track(move: (e: PointerEvent) => void, done?: () => void) {
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      done?.()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
+  /** Перетаскивание: блок встаёт на место того блока, над которым находится палец или курсор. */
+  function startDrag(e: PointerEvent, id: BlockId) {
+    e.preventDefault()
+    dragId = id
+    track(ev => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-block]')
+      const target = el?.dataset.block as BlockId | undefined
+      if (target && target !== id) design.moveBlock(id, target)
+    }, () => (dragId = null))
+  }
+
+  /** Изменение размера: ширина по колонкам сетки из 12, высота свободная. */
+  function startResize(e: PointerEvent, id: BlockId) {
+    e.preventDefault()
+    const box = (e.currentTarget as HTMLElement).parentElement!
+    const colW = (board?.clientWidth ?? 12) / 12
+    const startX = e.clientX, startY = e.clientY
+    const startW = design.value.layout[id].w * colW, startH = box.offsetHeight
+    track(ev => {
+      const w = Math.min(12, Math.max(MIN_COLS, Math.round((startW + ev.clientX - startX) / colW)))
+      const h = Math.max(MIN_BLOCK_H, Math.round(startH + ev.clientY - startY))
+      design.resizeBlock(id, { w, h })
+    })
+  }
 
   function setView(v: View) {
     ui.setView(v)
@@ -121,6 +163,9 @@
     {:else if profile}
       <span class="muted profile-name">{profile.name}</span>
     {/if}
+    {#if view === 'deck'}
+      <button type="button" class="profile-manage-btn" class:on={ui.editLayout} onclick={() => (ui.editLayout = !ui.editLayout)} title="Раскладка: переставить и растянуть блоки" aria-label="Раскладка" aria-pressed={ui.editLayout}>✥</button>
+    {/if}
     <button type="button" class="profile-manage-btn" onclick={() => (showDesignModal = true)} title="Оформление: тема, цвета, размер" aria-label="Оформление">🎨</button>
     <a class="profile-manage-btn help-link" href="/help.html" target="_blank" rel="noopener" title="Руководство пользователя" aria-label="Руководство пользователя">?</a>
     <button
@@ -181,26 +226,55 @@
     </button>
   </nav>
 
-  <QuickMix />
+  <div class="board" class:editing={ui.editLayout} bind:this={board}>
+    {#each design.blocks as id (id)}
+      {@const l = design.value.layout[id]}
+      <div
+        class="block block-{id}"
+        class:dragging={dragId === id}
+        data-block={id}
+        style:--w={l.w}
+        style:--h="{l.h}px"
+      >
+        {#if id === 'quickmix'}
+          <QuickMix />
+        {:else if id === 'tracks'}
+          <div class="tracks">
+            {#each page.tracks as t (t.index)}
+              <TrackSlot track={t} onedit={slot => (editingTrack = slot)} />
+            {/each}
+          </div>
+        {:else if id === 'actions'}
+          <div class="actions">
+            {#each page.actions as a (a.index)}
+              <ActionSlot action={a} onedit={slot => (editingSlot = slot)} />
+            {/each}
+          </div>
+        {:else}
+          <aside class="side" class:row={l.w >= 6}>
+            <button class="mode" class:on={mixer?.activeMix === 'creator'} onclick={() => client.setMix('creator')}>Creator</button>
+            <button class="mode" class:on={mixer?.activeMix === 'audience'} onclick={() => client.setMix('audience')}>Audience</button>
+            <button class="mode" class:on={mixer?.link} aria-pressed={mixer?.link} onclick={() => client.setLink(!mixer?.link)}>Link</button>
+            <button class="mode danger" class:on={mixer?.muteAll} aria-pressed={mixer?.muteAll} onclick={() => client.setMuteAll(!mixer?.muteAll)}>Mute all</button>
+          </aside>
+        {/if}
 
-  <section class="deck">
-    <div class="tracks">
-      {#each page.tracks as t (t.index)}
-        <TrackSlot track={t} onedit={slot => (editingTrack = slot)} />
-      {/each}
+        {#if ui.editLayout}
+          <div class="edit-shield"></div>
+          <div class="grip" role="button" tabindex="-1" aria-label="Перетащить блок «{BLOCK_NAMES[id]}»" onpointerdown={e => startDrag(e, id)}>⠿ {BLOCK_NAMES[id]}</div>
+          <div class="resize" role="button" tabindex="-1" aria-label="Изменить размер блока «{BLOCK_NAMES[id]}»" onpointerdown={e => startResize(e, id)}></div>
+        {/if}
+      </div>
+    {/each}
+  </div>
+
+  {#if ui.editLayout}
+    <div class="edit-bar">
+      <span class="muted">Тяните за ⠿, чтобы переставить блок, и за угол, чтобы изменить размер.</span>
+      <button type="button" onclick={() => design.resetLayout()}>Сбросить раскладку</button>
+      <button type="button" class="primary" onclick={() => (ui.editLayout = false)}>Готово</button>
     </div>
-    <div class="actions">
-      {#each page.actions as a (a.index)}
-        <ActionSlot action={a} onedit={slot => (editingSlot = slot)} />
-      {/each}
-    </div>
-    <aside class="side">
-      <button class="mode" class:on={mixer?.activeMix === 'creator'} onclick={() => client.setMix('creator')}>Creator</button>
-      <button class="mode" class:on={mixer?.activeMix === 'audience'} onclick={() => client.setMix('audience')}>Audience</button>
-      <button class="mode" class:on={mixer?.link} aria-pressed={mixer?.link} onclick={() => client.setLink(!mixer?.link)}>Link</button>
-      <button class="mode danger" class:on={mixer?.muteAll} aria-pressed={mixer?.muteAll} onclick={() => client.setMuteAll(!mixer?.muteAll)}>Mute all</button>
-    </aside>
-  </section>
+  {/if}
 
   {#if mixer?.activeMix === 'audience'}
     {#if audienceDevice}
@@ -361,15 +435,30 @@
     white-space: nowrap;
   }
 
-  .deck {
-    flex: 1; display: grid; gap: 12px; padding: 0 16px 16px;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: 1fr auto;
-    grid-template-areas: "tracks side" "actions side";
+  .board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; padding: 0 16px 16px; align-items: stretch; }
+  .block { grid-column: span var(--w); min-height: var(--h); position: relative; min-width: 0; display: flex; flex-direction: column; }
+  .block > :global(:first-child) { flex: 1; }
+  .block-tracks { min-height: max(var(--h), 280px); }
+  .tracks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .side { display: flex; flex-direction: column; gap: 10px; }
+  .side.row { flex-direction: row; }
+  .side.row .mode { flex: 1; }
+  .editing .block { outline: 2px dashed rgba(var(--accent-rgb), 0.6); outline-offset: 3px; border-radius: var(--radius); }
+  .block.dragging { opacity: 0.55; outline-style: solid; }
+  .edit-shield { position: absolute; inset: 0; z-index: 5; background: rgba(var(--accent-rgb), 0.06); border-radius: var(--radius); }
+  .grip {
+    position: absolute; top: 4px; left: 4px; z-index: 6; padding: 4px 10px; font-size: 12px; font-weight: 600;
+    background: var(--accent); color: var(--on-accent); border-radius: 8px; cursor: grab; touch-action: none; user-select: none;
   }
-  .tracks { grid-area: tracks; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; min-height: 280px; }
-  .actions { grid-area: actions; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .side { grid-area: side; display: flex; flex-direction: column; gap: 10px; width: 120px; }
+  .resize {
+    position: absolute; right: 0; bottom: 0; z-index: 6; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); border-bottom-right-radius: var(--radius);
+  }
+  .edit-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px 16px; font-size: 13px; }
+  .edit-bar .muted { flex: 1; min-width: 200px; }
+  .edit-bar .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .profile-manage-btn.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
   .mode { height: 56px; }
   .mode.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .mode.danger.on { background: var(--danger); border-color: var(--danger); color: #fff; }
@@ -387,8 +476,8 @@
   .link-btn:hover { color: var(--fg); }
 
   @media (max-width: 720px) {
-    .deck { grid-template-columns: 1fr; grid-template-areas: "tracks" "actions" "side"; }
-    .side { flex-direction: row; width: auto; }
+    .block { grid-column: 1 / -1; }
+    .side { flex-direction: row; }
     .side .mode { flex: 1; }
     .tracks { grid-template-columns: repeat(2, 1fr); }
     .actions { grid-template-columns: repeat(2, 1fr); }
