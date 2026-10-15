@@ -46,11 +46,14 @@ export interface AudioDeviceDef {
 }
 
 export interface AppState { process: string; name: string; channel: string; volume: number; muted: boolean; active: boolean }
+/** Состояние выхода Audience: enabled — устройство выбрано, active — выход реально играет, message — пояснение для пользователя */
+export interface AudienceStatus { enabled: boolean; active: boolean; message: string; sources: number }
 export interface MixerMsg {
   type: 'mixer'; activeMix: MixName; link: boolean; muteAll: boolean
   device?: string; channels: ChannelState[]; apps: AppState[]
   devices?: AudioDeviceDef[]
   audienceDeviceId?: string | null
+  audience?: AudienceStatus
 }
 /** levels: уровень сигнала по каналам, целое 0..100 по шкале от -60 до 0 дБ */
 export interface VuMsg { type: 'vu'; t: number; levels: Record<string, number> }

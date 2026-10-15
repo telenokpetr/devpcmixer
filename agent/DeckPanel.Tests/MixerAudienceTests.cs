@@ -1,0 +1,297 @@
+using DeckPanel.Core.Audio;
+using DeckPanel.Core.Models;
+
+namespace DeckPanel.Tests;
+
+/// <summary>Связка MixerService с выходом Audience: что уходит движку и как Creator mute не мешает зрителям.</summary>
+public class MixerAudienceTests
+{
+    private sealed class Backend : IAudioBackend
+    {
+        public List<AudioSession> Sessions = new();
+
+        public string? DeviceName => "Test speakers";
+        public IReadOnlyList<AudioSession> GetSessions() => Sessions.ToList();
+
+        public void SetSession(string id, float? volume, bool? muted)
+        {
+            var i = Sessions.FindIndex(s => s.Id == id);
+            if (i >= 0) Sessions[i] = Sessions[i] with { Volume = volume ?? Sessions[i].Volume, Muted = muted ?? Sessions[i].Muted };
+        }
+
+        public float GetPeak(string id) => 0f;
+        public MicState? GetMic() => new(0.8f, false);
+        public void SetMic(float? volume, bool? muted) { }
+        public float GetMicPeak() => 0f;
+        public IReadOnlyList<AudioDeviceDef> GetDevices() => Array.Empty<AudioDeviceDef>();
+        public bool SetDefaultDevice(string deviceId) => true;
+        public void SetDeviceVolume(string deviceId, float? volume, bool? muted) { }
+        public void Dispose() { }
+    }
+
+    private sealed class FakeEngine : IAudienceEngine
+    {
+        public readonly List<AudienceFeed> Feeds = new();
+        public AudienceStatus Status = new(true, true, "играет", 0);
+        public Exception? ThrowOnUpdate;
+        public bool Disposed;
+        public event Action<AudienceStatus>? StatusChanged;
+
+        public AudienceStatus Update(AudienceFeed feed)
+        {
+            if (ThrowOnUpdate is not null) throw ThrowOnUpdate;
+            Feeds.Add(feed);
+            return Status;
+        }
+
+        public void Raise(AudienceStatus status) => StatusChanged?.Invoke(status);
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class Rig : IDisposable
+    {
+        public readonly MixerConfig Cfg = new();
+        public readonly Backend Backend = new();
+        public readonly FakeEngine Engine = new();
+        public readonly MixerService Mixer;
+        public int FactoryCalls;
+        public long Now = 10_000;
+
+        public Rig(bool factoryThrows = false)
+        {
+            Mixer = new MixerService(Cfg, new object(), () => { }, () => Backend, () => Now, audienceFactory: () =>
+            {
+                FactoryCalls++;
+                return factoryThrows ? throw new InvalidOperationException("нет движка") : Engine;
+            });
+            Mixer.Initialize();
+        }
+
+        public void Tick()
+        {
+            Now += 1100;
+            Mixer.Step();
+        }
+
+        public AudienceFeed LastFeed => Engine.Feeds[^1];
+        public AudioSession Session(string id) => Backend.Sessions.First(s => s.Id == id);
+        public void Dispose() => Mixer.Dispose();
+    }
+
+    private static AudioSession App(string id, string process, float volume = 1f, bool muted = false, bool system = false, int pid = 0) =>
+        new(id, pid > 0 ? pid : 100 + Math.Abs(id.GetHashCode() % 100), process, process, system, true, volume, muted);
+
+    [Fact]
+    public void Engine_is_not_created_while_audience_is_off()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Tick();
+
+        Assert.Equal(0, rig.FactoryCalls);
+        Assert.False(rig.Mixer.GetState().Audience?.Enabled ?? false);
+    }
+
+    [Fact]
+    public void Feed_lists_apps_but_not_system_sounds_the_agent_itself_or_pid_zero()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Backend.Sessions.Add(App("sys", "SystemSounds", system: true));
+        rig.Backend.Sessions.Add(App("self", "DeckPanel.Agent"));
+        rig.Backend.Sessions.Add(App("zero", "ghost", pid: 0) with { ProcessId = 0 });
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        Assert.Equal("cable", rig.LastFeed.DeviceId);
+        var keys = rig.LastFeed.Sources.Select(s => s.Key).ToList();
+        Assert.Contains("game", keys);
+        Assert.DoesNotContain("deckpanel.agent", keys);
+        Assert.DoesNotContain("systemsounds", keys);
+        Assert.DoesNotContain("ghost", keys);
+    }
+
+    [Fact]
+    public void Level_follows_the_audience_fader_and_compensation_follows_the_session_volume()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game", volume: 0.5f));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Audience, 50);
+        rig.Tick();
+
+        var source = rig.LastFeed.Sources.Single(s => s.Key == "game");
+        Assert.Equal(0.25f, source.Level, 3);                   // 50% по шкале амплитуды: 0,5 в квадрате
+        Assert.Equal(1f / (0.5f * 0.5f), source.Compensation, 3); // сессия на 0,5 даёт амплитуду 0,25
+    }
+
+    [Fact]
+    public void Chat_and_system_channels_are_silent_for_the_audience_by_default()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("d1", "discord"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        Assert.Equal(0f, rig.LastFeed.Sources.Single(s => s.Key == "discord").Level);
+    }
+
+    [Fact]
+    public void Mute_all_silences_the_audience_too()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+        Assert.True(rig.LastFeed.Sources.Single().Level > 0);
+
+        rig.Mixer.SetMuteAll(true);
+        rig.Tick();
+        Assert.Equal(0f, rig.LastFeed.Sources.Single().Level);
+    }
+
+    [Fact]
+    public void Creator_mute_with_audience_on_uses_a_near_zero_volume_instead_of_the_mute_flag()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, true);
+        rig.Tick();
+
+        Assert.False(rig.Session("g1").Muted);   // флаг mute заглушил бы и захват
+        Assert.Equal(AudienceMath.CreatorSilentVolume, rig.Session("g1").Volume, 5);
+        Assert.True(rig.LastFeed.Sources.Single().Compensation >= 900_000f); // зрители слышат компенсированный звук
+    }
+
+    [Fact]
+    public void Creator_mute_with_audience_off_uses_the_ordinary_mute_flag()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Tick();
+
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, true);
+        rig.Tick();
+
+        Assert.True(rig.Session("g1").Muted);
+        Assert.Equal(1f, rig.Session("g1").Volume, 3);
+    }
+
+    [Fact]
+    public void Turning_audience_on_after_creator_mute_swaps_the_flag_for_the_silent_volume_and_back()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Tick();
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, true);
+        rig.Tick();
+        Assert.True(rig.Session("g1").Muted);
+
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+        Assert.False(rig.Session("g1").Muted);
+        Assert.Equal(AudienceMath.CreatorSilentVolume, rig.Session("g1").Volume, 5);
+
+        rig.Mixer.SetAudienceDevice(null);
+        rig.Tick();
+        Assert.True(rig.Session("g1").Muted);
+        Assert.Equal(1f, rig.Session("g1").Volume, 3);
+    }
+
+    [Fact]
+    public void Unmuting_creator_restores_the_channel_volume()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Creator, 70);
+        rig.Tick();
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, true);
+        rig.Tick();
+
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, false);
+        rig.Tick();
+
+        Assert.False(rig.Session("g1").Muted);
+        Assert.Equal(0.7f, rig.Session("g1").Volume, 3);
+    }
+
+    [Fact]
+    public void Unchanged_feed_is_not_sent_to_the_engine_again()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+        var sent = rig.Engine.Feeds.Count;
+
+        rig.Tick();
+        rig.Tick();
+        Assert.Equal(sent, rig.Engine.Feeds.Count);
+
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Audience, 30);
+        rig.Tick();
+        Assert.Equal(sent + 1, rig.Engine.Feeds.Count);
+    }
+
+    [Fact]
+    public void Engine_status_reaches_the_panel_state_and_async_changes_are_forwarded()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+        Assert.Equal("играет", rig.Mixer.GetState().Audience?.Message);
+
+        var changes = 0;
+        rig.Mixer.StateChanged += _ => changes++;
+        rig.Engine.Raise(new AudienceStatus(true, false, "устройство пропало", 0));
+
+        Assert.Equal("устройство пропало", rig.Mixer.GetState().Audience?.Message);
+        Assert.True(changes > 0);
+    }
+
+    [Fact]
+    public void Engine_that_fails_to_start_becomes_a_status_message_not_a_crash()
+    {
+        using var rig = new Rig(factoryThrows: true);
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+        rig.Tick();
+
+        Assert.Equal(1, rig.FactoryCalls); // повторно не пытаемся каждый проход
+        Assert.Contains("нет движка", rig.Mixer.GetState().Audience?.Message);
+    }
+
+    [Fact]
+    public void Engine_that_throws_on_update_becomes_a_status_message()
+    {
+        using var rig = new Rig();
+        rig.Engine.ThrowOnUpdate = new InvalidOperationException("сбой");
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        Assert.Contains("сбой", rig.Mixer.GetState().Audience?.Message);
+    }
+
+    [Fact]
+    public void Turning_audience_off_sends_an_empty_feed_and_disposing_the_mixer_disposes_the_engine()
+    {
+        var rig = new Rig();
+        rig.Backend.Sessions.Add(App("g1", "game"));
+        rig.Mixer.SetAudienceDevice("cable");
+        rig.Tick();
+
+        rig.Mixer.SetAudienceDevice(null);
+        rig.Tick();
+        Assert.Null(rig.LastFeed.DeviceId);
+
+        rig.Dispose();
+        Assert.True(rig.Engine.Disposed);
+    }
+}

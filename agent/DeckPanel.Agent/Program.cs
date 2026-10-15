@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using DeckPanel.Agent.Actions;
 using DeckPanel.Agent.Audio;
+using DeckPanel.Agent.Audio.Loopback;
 using DeckPanel.Agent.Hardware;
 using DeckPanel.Agent.Metrics;
 using DeckPanel.Agent.Monitors;
@@ -57,6 +58,18 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("--session-peak"))
+            return Task.Run(() => DeckPanel.Agent.Audio.Loopback.LoopbackProbe.SessionPeak(args)).GetAwaiter().GetResult();
+
+        if (args.Contains("--list-sessions"))
+            return Task.Run(() => DeckPanel.Agent.Audio.Loopback.LoopbackProbe.ListSessions(args)).GetAwaiter().GetResult();
+
+        if (args.Contains("--probe-loopback"))
+        {
+            // Главный поток STA, а звуковая подсистема лучше чувствует себя в MTA
+            return Task.Run(() => DeckPanel.Agent.Audio.Loopback.LoopbackProbe.Run(args)).GetAwaiter().GetResult();
+        }
+
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
         var store = new ConfigStore(opts.ConfigPath ?? ConfigStore.DefaultPath());
         var config = store.LoadOrCreate();
@@ -85,8 +98,9 @@ internal static class Program
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(pairing);
         builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
-        builder.Services.AddSingleton(_ => new MixerService(
-            config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend()));
+        builder.Services.AddSingleton(sp => new MixerService(
+            config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend(),
+            audienceFactory: () => new AudienceEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Audience"))));
         builder.Services.AddSingleton(_ => new MonitorsService(
             config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend()));
         builder.Services.AddSingleton<ActionsService>();

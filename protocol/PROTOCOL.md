@@ -104,6 +104,7 @@ mixer: {
   activeMix: "creator" | "audience", link, muteAll, device?,
   devices: [{ id, name, isDefault, isDefaultCommunications, flow, volume, muted }],
   audienceDeviceId?: "...",
+  audience?: { enabled, active, message, sources },   // состояние выхода Audience: message объясняет, что происходит или что не так
   channels: [{ id, creator, audience, creatorMuted, audienceMuted, available, engaged }],
   apps:     [{ process, name, channel, volume, muted, active }]
 }
@@ -118,7 +119,7 @@ vu: { t, levels: { game, chat, music, system, aux, mic, linein } }   // целы
   Первое движение фейдера или mute включает канал, после этого его громкость применяется ко всем приложениям канала,
   в том числе к запущенным позже. Так агент не меняет громкость программ при старте.
 - **Микс `creator`** — это реальный вывод в ваши наушники или динамики (управляет выводом Windows по умолчанию).
-- **Микс `audience`** — микс для зрителей стрима. Может быть направлен на отдельное физическое устройство или виртуальный аудиокабель (например, VB-Audio Virtual Cable) с сохранением настройки в конфиге (`audienceDeviceId`). В OBS это устройство выбирается как источник захвата звука стрима.
+- **Микс `audience`** — микс для зрителей стрима. Агент захватывает звук каждого приложения отдельно, умножает на уровень Audience и играет смесь на устройство `audienceDeviceId` (виртуальный кабель, например VB-Audio Virtual Cable; основное устройство вывода отклоняется). В OBS берётся противоположный конец кабеля («CABLE Output»). Уровень Audience не зависит от Creator. Микрофон и системные звуки в этот микс не входят. Состояние выхода приходит в поле `audience`.
 - **Устройства вывода (`devices`)**:
   - `set_default_device`: мгновенно переключает устройство Windows по умолчанию через COM `IPolicyConfig::SetDefaultEndpoint` (`{ "type": "set_default_device", "deviceId": "..." }`).
   - `set_audience_device`: назначает или сбрасывает устройство для микса зрителей (`{ "type": "set_audience_device", "deviceId": "..." | null }`).

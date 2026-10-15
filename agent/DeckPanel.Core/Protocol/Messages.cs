@@ -149,12 +149,13 @@ public sealed record MixerMessage(
     IReadOnlyList<ChannelState> Channels,
     IReadOnlyList<AppState> Apps,
     IReadOnlyList<AudioDeviceDef>? Devices = null,
-    string? AudienceDeviceId = null)
+    string? AudienceDeviceId = null,
+    AudienceStatus? Audience = null)
 {
     public string Type => MessageTypes.Mixer;
 
     public static MixerMessage From(MixerState s) => new(
-        s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps, s.Devices, s.AudienceDeviceId);
+        s.ActiveMix, s.Link, s.MuteAll, s.Device, s.Channels, s.Apps, s.Devices, s.AudienceDeviceId, s.Audience);
 }
 
 /// <summary>Уровни сигнала по каналам, 0..100. Шлётся 25 раз в секунду подписанным на поток vu.</summary>

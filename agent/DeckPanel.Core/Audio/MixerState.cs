@@ -10,7 +10,7 @@ public static class MixNames
 
 /// <summary>Состояние одного канала для панели.</summary>
 /// <param name="Creator">Громкость микса Creator, 0..100.</param>
-/// <param name="Audience">Громкость микса Audience, 0..100. Хранится, но пока не маршрутизируется на отдельный выход.</param>
+/// <param name="Audience">Громкость микса Audience, 0..100. Определяет уровень приложения на выходе Audience.</param>
 /// <param name="Available">false, если у канала нет источника (например, нет микрофона).</param>
 /// <param name="Engaged">true, если канал управляет приложениями. Пока канал не тронут, приложения сохраняют свою громкость.</param>
 public sealed record ChannelState(
@@ -49,7 +49,8 @@ public sealed record MixerState(
     IReadOnlyList<ChannelState> Channels,
     IReadOnlyList<AppState> Apps,
     IReadOnlyList<AudioDeviceDef>? Devices = null,
-    string? AudienceDeviceId = null);
+    string? AudienceDeviceId = null,
+    AudienceStatus? Audience = null);
 
 /// <summary>Уровни сигнала по каналам, 0..100 по шкале от -60 до 0 дБ.</summary>
 public sealed record VuSample(long Timestamp, IReadOnlyDictionary<string, int> Levels);

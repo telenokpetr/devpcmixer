@@ -102,7 +102,7 @@
           <label class="audience-label">
             <span class="label-text">Устройство вывода Audience</span>
             <select value={selectedAudience} onchange={handleAudienceChange}>
-              <option value="">Не назначен (Audience дублирует Creator)</option>
+              <option value="">Не назначен (зрители ничего не слышат)</option>
               {#each devices as d}
                 <option value={d.id}>
                   {d.name}{d.name.toLowerCase().includes('cable') ? ' (Рекомендуется для OBS ⭐)' : ''}
@@ -112,10 +112,13 @@
           </label>
 
           {#if selectedAudience}
-            <div class="audience-status">
-              <span class="ok-dot"></span>
+            <div class="audience-status" class:warn={client.audience && !client.audience.active}>
+              <span class={client.audience?.active === false ? 'warn-dot' : 'ok-dot'}></span>
               <span class="status-text">
-                Микс Audience активен. В OBS добавьте это устройство как источник захвата звука.
+                {client.audience?.message ?? 'Запускаем выход Audience…'}
+                {#if client.audience?.active}
+                  В OBS добавьте источник «Захват входного звука» с устройством «CABLE Output».
+                {/if}
               </span>
               <button type="button" class="clear-btn" onclick={() => client.setAudienceDevice(null)}>
                 Отключить
@@ -212,6 +215,7 @@
     background: rgba(70, 194, 138, 0.1); border: 1px solid rgba(70, 194, 138, 0.3);
     border-radius: 8px; font-size: 12px; color: var(--ok);
   }
+  .warn-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn, #e0a030); flex-shrink: 0; }
   .ok-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
   .status-text { flex: 1; }
   .clear-btn {

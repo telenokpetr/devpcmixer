@@ -95,6 +95,7 @@ export class PanelClient {
   // Устройства вывода звука
   devices = $derived(this.mixer?.devices ?? [])
   audienceDeviceId = $derived(this.mixer?.audienceDeviceId ?? null)
+  audience = $derived(this.mixer?.audience ?? null)
   audienceDevice = $derived(this.devices.find(d => d.id === this.audienceDeviceId) ?? null)
   defaultDevice = $derived(this.devices.find(d => d.isDefault) ?? null)
 

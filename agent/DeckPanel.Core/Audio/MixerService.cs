@@ -58,13 +58,27 @@ public sealed class MixerService : IDisposable
     /// <summary>Новые уровни сигнала. Вызывается из потока микшера, только пока есть подписчики.</summary>
     public event Action<VuSample>? VuSampled;
 
-    public MixerService(MixerConfig cfg, object sync, Action persist, Func<IAudioBackend> backendFactory, Func<long>? nowMs = null)
+    // Выход Audience. Движок создаётся лениво в потоке микшера, чтобы его сбой не мешал старту агента.
+    private readonly Func<IAudienceEngine>? _audienceFactory;
+    private IAudienceEngine? _audience;
+    private bool _audienceFailed;
+    private AudienceStatus _audienceStatus = AudienceStatus.Off;
+    private string? _audienceFeedKey;
+
+    public MixerService(
+        MixerConfig cfg,
+        object sync,
+        Action persist,
+        Func<IAudioBackend> backendFactory,
+        Func<long>? nowMs = null,
+        Func<IAudienceEngine>? audienceFactory = null)
     {
         _cfg = cfg;
         _sync = sync;
         _persist = persist;
         _factory = backendFactory;
         _nowMs = nowMs ?? (() => Environment.TickCount64);
+        _audienceFactory = audienceFactory;
     }
 
     // ---------------------------------------------------------------- запуск
@@ -92,9 +106,17 @@ public sealed class MixerService : IDisposable
         }
         finally
         {
+            DisposeAudience();
             _backend?.Dispose();
             _backend = null;
         }
+    }
+
+    private void DisposeAudience()
+    {
+        var engine = _audience;
+        _audience = null;
+        try { engine?.Dispose(); } catch (Exception) { /* при выходе ошибки закрытия не важны */ }
     }
 
     /// <summary>Создаёт бэкенд. Вызывается из потока микшера; в тестах вызывается напрямую.</summary>
@@ -114,6 +136,7 @@ public sealed class MixerService : IDisposable
             thread.Join(TimeSpan.FromSeconds(3)); // бэкенд освободит сам поток микшера
             return;
         }
+        DisposeAudience();
         _backend?.Dispose(); // потока не было (тесты): освобождаем здесь
         _backend = null;
     }
@@ -265,6 +288,8 @@ public sealed class MixerService : IDisposable
         lock (_sync)
         {
             _cfg.AudienceDeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
+            // Беззвучный Creator mute устроен по-разному при включённом и выключенном Audience, поэтому каналы применяем заново.
+            foreach (var channel in Channels.All) _dirtyChannels.Add(channel.Id);
             Touched();
         }
         RaiseChanged();
@@ -312,12 +337,13 @@ public sealed class MixerService : IDisposable
                 DisplayedCreator(info.Id),
                 level?.Audience ?? 100,
                 DisplayedCreatorMuted(info.Id),
-                level?.AudienceMuted ?? false,
+                level?.AudienceMuted ?? DefaultAudienceMuted(info.Id),
                 available,
                 engaged || info.Id == Channels.Microphone));
         }
 
         var apps = _sessions
+            .Where(s => !IsSelf(s))
             .GroupBy(s => NormalizeProcess(s.Process))
             .Select(g =>
             {
@@ -334,7 +360,98 @@ public sealed class MixerService : IDisposable
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps, _devices, _cfg.AudienceDeviceId);
+        return new MixerState(_cfg.ActiveMix, _cfg.Link, _cfg.MuteAll, _device, channels, apps, _devices, _cfg.AudienceDeviceId, _audienceStatus);
+    }
+
+    /// <summary>
+    /// По умолчанию в эфир не попадают чат и системные звуки: голоса друзей из Discord и уведомления зрителям не нужны,
+    /// а случайная трансляция чужого разговора неприятна. Включается переключением mute в миксе Audience.
+    /// </summary>
+    private static bool DefaultAudienceMuted(string channel) => channel is Channels.Chat or Channels.System;
+
+    /// <summary>Имя процесса агента. Его сессии (захват и вывод Audience) не приложения пользователя и в списках не показываются.</summary>
+    public const string SelfProcessName = "deckpanel.agent";
+
+    private static bool IsSelf(AudioSession s) => NormalizeProcess(s.Process) == SelfProcessName;
+
+    // ------------------------------------------------------------- выход Audience
+
+    /// <summary>
+    /// Набор источников для выхода Audience. Звук каждого приложения захватывается уже умноженным на громкость его сессии,
+    /// поэтому усиление компенсирует эту громкость, и уровень Audience не зависит от уровня Creator.
+    /// </summary>
+    private AudienceFeed BuildAudienceFeed()
+    {
+        var device = _cfg.AudienceDeviceId;
+        if (device is null) return AudienceFeed.Off;
+
+        var sources = new List<AudienceSource>();
+        // Сам агент в эфир не берётся никогда: его захват слышал бы собственный выход Audience, и получилась бы петля обратной связи
+        foreach (var group in _sessions.Where(s => !s.IsSystem && s.ProcessId > 0 && !IsSelf(s)).GroupBy(s => NormalizeProcess(s.Process)))
+        {
+            var first = group.First();
+            var channel = ChannelOf(first);
+            if (channel is Channels.Microphone or Channels.LineIn or Channels.System) continue;
+
+            var level = _cfg.Channels.GetValueOrDefault(channel);
+            var audible = group.Where(s => !s.Muted).ToList();
+            var sessionScalar = audible.Count > 0 ? audible.Max(s => s.Volume) : 0f;
+            var amplitude = _cfg.MuteAll
+                ? 0f
+                : AudienceMath.Level(level?.Audience ?? 100, level?.AudienceMuted ?? DefaultAudienceMuted(channel));
+            var compensation = AudienceMath.Compensation(sessionScalar, audible.Count == 0);
+
+            sources.Add(new AudienceSource(group.Key, first.Process, (audible.FirstOrDefault() ?? first).ProcessId, channel, amplitude, compensation));
+        }
+        return new AudienceFeed(device, sources);
+    }
+
+    /// <summary>Передаёт движку актуальный набор источников. Дорогие операции движок выполняет в фоне.</summary>
+    private void UpdateAudience()
+    {
+        if (_audienceFactory is null) return;
+
+        AudienceFeed feed;
+        lock (_sync) feed = BuildAudienceFeed();
+
+        // движок нужен, только пока Audience включён; выключение останавливает и освобождает его
+        if (feed.DeviceId is null && _audience is null) return;
+        if (_audience is null)
+        {
+            if (_audienceFailed) return;
+            try
+            {
+                _audience = _audienceFactory();
+                _audience.StatusChanged += OnAudienceStatus;
+            }
+            catch (Exception ex)
+            {
+                _audienceFailed = true;
+                SetAudienceStatus(new AudienceStatus(true, false, $"Выход Audience недоступен: {ex.Message}", 0));
+                return;
+            }
+        }
+
+        var key = feed.Key;
+        if (key == _audienceFeedKey) return;
+        _audienceFeedKey = key;
+
+        AudienceStatus status;
+        try { status = _audience.Update(feed); }
+        catch (Exception ex) { status = new AudienceStatus(true, false, $"Ошибка выхода Audience: {ex.Message}", 0); }
+        SetAudienceStatus(status);
+    }
+
+    private void OnAudienceStatus(AudienceStatus status) => SetAudienceStatus(status);
+
+    private void SetAudienceStatus(AudienceStatus status)
+    {
+        lock (_sync)
+        {
+            if (_audienceStatus == status) return;
+            _audienceStatus = status;
+        }
+        RaiseChangedIfDifferent();
     }
 
     /// <summary>Громкость канала Creator, как её видит пользователь: заданная, если канал управляет приложениями, иначе текущая из Windows.</summary>
@@ -421,6 +538,9 @@ public sealed class MixerService : IDisposable
         // 2. применить изменения к звуку
         ApplyPending(backend);
 
+        // 2б. выход Audience получает актуальные усиления сразу после применения громкости
+        UpdateAudience();
+
         // 3. разослать состояние, если оно изменилось
         if (refresh) RaiseChangedIfDifferent();
 
@@ -453,6 +573,7 @@ public sealed class MixerService : IDisposable
         lock (_sync)
         {
             var muteAll = _cfg.MuteAll;
+            var audienceOn = _cfg.AudienceDeviceId is not null;
             foreach (var s in _sessions)
             {
                 var channel = ChannelOf(s);
@@ -479,6 +600,15 @@ public sealed class MixerService : IDisposable
                 else if (engaged)
                 {
                     muted = level!.CreatorMuted;
+                }
+
+                // Creator mute при включённом Audience делается почти нулевой громкостью, а не флагом mute: захват звука
+                // приложения идёт после громкости сессии, и при mute зрители тоже ничего бы не услышали.
+                // Громкость 0,001 это амплитуда 1e-6, минус 120 дБ: неслышно, но сигнал для захвата сохраняется.
+                if (!muteAll && audienceOn && engaged && level!.CreatorMuted)
+                {
+                    volume = AudienceMath.CreatorSilentVolume;
+                    muted = false;
                 }
 
                 _applied.Add(s.Id);
@@ -578,7 +708,7 @@ public sealed class MixerService : IDisposable
     private ChannelLevel Level(string channel)
     {
         if (!_cfg.Channels.TryGetValue(channel, out var level))
-            _cfg.Channels[channel] = level = new ChannelLevel();
+            _cfg.Channels[channel] = level = new ChannelLevel { AudienceMuted = DefaultAudienceMuted(channel) };
         return level;
     }
 
