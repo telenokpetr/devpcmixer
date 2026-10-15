@@ -13,6 +13,7 @@
   import Outputs from './Outputs.svelte'
   import Monitors from './Monitors.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
+  import PairInfoModal from './PairInfoModal.svelte'
 
   const VIEWS: { id: View; label: string }[] = [
     { id: 'deck', label: 'Микшер' },
@@ -28,6 +29,7 @@
   let showObsModal = $state(false)
   let showDeviceModal = $state(false)
   let showProfileModal = $state(false)
+  let showPairModal = $state(false)
 
   function setView(v: View) {
     ui.setView(v)
@@ -114,6 +116,14 @@
     {:else if profile}
       <span class="muted profile-name">{profile.name}</span>
     {/if}
+    <button
+      type="button"
+      class="profile-manage-btn"
+      onclick={() => (showPairModal = true)}
+      title="Подключить телефон или планшет: PIN и адрес"
+    >
+      📱
+    </button>
     <button
       type="button"
       class="profile-manage-btn"
@@ -220,6 +230,10 @@
 
 {#if showDeviceModal}
   <DeviceSelectorModal onclose={() => (showDeviceModal = false)} />
+{/if}
+
+{#if showPairModal}
+  <PairInfoModal onclose={() => (showPairModal = false)} />
 {/if}
 
 {#if showProfileModal}

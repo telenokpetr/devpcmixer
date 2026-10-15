@@ -189,6 +189,15 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.GetPairInfo:
+                {
+                    // Уже сопряжённое устройство (или ПК, которому доверяем) может показать PIN для следующего устройства
+                    var pin = _pairing.CurrentPin ?? _pairing.IssuePin();
+                    var addresses = LocalNetwork.Addresses().Select(a => $"{a}:{_state.Config.Port}").ToList();
+                    await s.SendAsync(new PairInfoMessage(pin, _pairing.PinExpires.ToUnixTimeMilliseconds(), addresses), ct);
+                    break;
+                }
+
                 case MessageTypes.SetApp:
                 {
                     var process = root.TryGetProperty("process", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;

@@ -12,6 +12,7 @@ import type {
   MixName,
   MixerMsg,
   MonitorsMsg,
+  PairInfoMsg,
   MonitorsNotice,
   ObsState,
   Page,
@@ -73,6 +74,8 @@ export class PanelClient {
   mixer = $state.raw<MixerMsg | null>(null)
   vu = $state.raw<Record<string, number>>({})
   private serverMixer: MixerMsg | null = null
+  /** PIN и адреса для подключения ещё одного устройства (приходит по запросу requestPairInfo) */
+  pairInfo = $state<PairInfoMsg | null>(null)
   private dragging = new Set<string>()
   private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
   private vuWatchers = 0
@@ -245,6 +248,11 @@ export class PanelClient {
   assignApp(process: string, channel: string) {
     if (this.mixer) this.mixer = { ...this.mixer, apps: this.mixer.apps.map(a => a.process === process ? { ...a, channel } : a) }
     this.send({ type: 'assign_app', process, channel })
+  }
+
+  requestPairInfo() {
+    this.pairInfo = null
+    this.send({ type: 'get_pair_info' })
   }
 
   /** Своя громкость или mute приложения; reset возвращает его под управление канала */
@@ -488,6 +496,9 @@ export class PanelClient {
         this.status = 'online'
         this.startPing()
         this.resubscribe()
+        break
+      case 'pair_info':
+        this.pairInfo = msg
         break
       case 'mixer':
         this.serverMixer = msg

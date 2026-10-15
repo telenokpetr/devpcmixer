@@ -72,7 +72,7 @@ internal sealed class TrayApp : ApplicationContext
     private void ShowPairing()
     {
         var pin = _pairing.CurrentPin ?? _pairing.IssuePin();
-        var addresses = string.Join("\n", LocalAddresses().Select(a => $"  http://{a}:{_state.Config.Port}/"));
+        var addresses = string.Join("\n", DeckPanel.Agent.Server.LocalNetwork.Addresses().Select(a => $"  http://{a}:{_state.Config.Port}/"));
         var text =
             $"PIN для сопряжения: {pin}\n" +
             $"Действует до {_pairing.PinExpires.ToLocalTime():HH:mm}.\n\n" +
@@ -103,17 +103,6 @@ internal sealed class TrayApp : ApplicationContext
         _icon.Visible = false;
         _ = _shutdown();
         ExitThread();
-    }
-
-    private static IEnumerable<IPAddress> LocalAddresses()
-    {
-        try
-        {
-            return Dns.GetHostAddresses(Dns.GetHostName())
-                .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
-                .OrderBy(a => a.ToString());
-        }
-        catch { return Array.Empty<IPAddress>(); }
     }
 
     protected override void Dispose(bool disposing)

@@ -161,6 +161,8 @@ export interface ActionResultMsg {
   replyTo?: string | null
 }
 
+export interface PairInfoMsg { type: 'pair_info'; pin: string; expiresAt: number; addresses: string[] }
+
 export type ServerMsg =
   | WelcomeMsg
   | PairedMsg
@@ -176,12 +178,14 @@ export type ServerMsg =
   | ActionDescriptorsMsg
   | ActionsStateMsg
   | ActionResultMsg
+  | PairInfoMsg
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
   | { type: 'pair'; pin: string; clientName: string }
   | { type: 'ping' }
   | { type: 'get_snapshot' }
+  | { type: 'get_pair_info' }
   | { type: 'get_monitors' }
   | { type: 'get_action_descriptors' }
   | { type: 'set_page'; pageId: string }

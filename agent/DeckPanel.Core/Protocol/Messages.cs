@@ -38,6 +38,8 @@ public static class MessageTypes
     public const string SetMuteAll = "set_mute_all";
     public const string AssignApp = "assign_app";
     public const string SetApp = "set_app";
+    public const string GetPairInfo = "get_pair_info";
+    public const string PairInfo = "pair_info";
     public const string SetDefaultDevice = "set_default_device";
     public const string SetAudienceDevice = "set_audience_device";
     public const string SetDeviceVolume = "set_device_volume";
@@ -95,6 +97,12 @@ public sealed record WelcomeMessage(AgentInfo Agent, bool Paired, string? Device
 public sealed record PairedMessage(string Token, string DeviceId)
 {
     public string Type => MessageTypes.Paired;
+}
+
+/// <summary>PIN и адреса для подключения ещё одного устройства. ExpiresAt в миллисекундах Unix.</summary>
+public sealed record PairInfoMessage(string Pin, long ExpiresAt, IReadOnlyList<string> Addresses)
+{
+    public string Type => MessageTypes.PairInfo;
 }
 
 public sealed record PongMessage(long T)
