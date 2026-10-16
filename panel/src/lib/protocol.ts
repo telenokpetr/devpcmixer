@@ -191,6 +191,30 @@ export interface ToolsMsg {
   notice?: string | null
 }
 
+export interface MicConfig {
+  enabled: boolean
+  outputDeviceId: string | null
+  inputDeviceId: string | null
+  inputGainDb: number
+  outputGainDb: number
+  highPass: boolean
+  highPassHz: number
+  denoise: { enabled: boolean; strength: number }
+  gate: { enabled: boolean; thresholdDb: number; attackMs: number; holdMs: number; releaseMs: number; rangeDb: number }
+  eq: { enabled: boolean; lowDb: number; midDb: number; midHz: number; midQ: number; highDb: number }
+  compressor: { enabled: boolean; thresholdDb: number; ratio: number; attackMs: number; releaseMs: number; kneeDb: number; makeupDb: number }
+  limiter: { enabled: boolean; ceilingDb: number }
+  preset: string
+}
+export interface MicMeters { inputDb: number; outputDb: number; reductionDb: number; gateOpen: boolean }
+export interface MicMsg {
+  type: 'mic'
+  config: MicConfig
+  status: { enabled: boolean; running: boolean; message: string }
+  meters: MicMeters
+  inputs?: { id: string; name: string; isDefault: boolean }[]
+}
+
 export type ServerMsg =
   | WelcomeMsg
   | PairedMsg
@@ -208,6 +232,8 @@ export type ServerMsg =
   | ActionResultMsg
   | PairInfoMsg
   | ToolsMsg
+  | MicMsg
+  | ({ type: 'mic_meters' } & MicMeters)
 
 export type ClientMsg =
   | { type: 'hello'; clientName: string; token?: string }
@@ -233,6 +259,9 @@ export type ClientMsg =
   | { type: 'monitor_dim'; monitorId: string; value: number }
   | { type: 'monitor_primary'; monitorId: string }
   | { type: 'monitor_release' }
+  | { type: 'mic_config'; config: MicConfig }
+  | { type: 'mic_preset'; name: string }
+  | { type: 'mic_enable'; enabled: boolean }
   | { type: 'tools_script'; op: 'add' | 'remove' | 'start' | 'stop' | 'toggle' | 'restart' | 'autostart'; id?: string; path?: string; name?: string; value?: boolean }
   | { type: 'tools_clicker'; op?: 'start' | 'stop' | 'toggle'; intervalMs?: number; button?: string }
   | { type: 'tools_hotkeys'; items: HotkeyDraft[] }

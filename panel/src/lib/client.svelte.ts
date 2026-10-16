@@ -14,6 +14,9 @@ import type {
   MonitorsMsg,
   PairInfoMsg,
   ToolsMsg,
+  MicMsg,
+  MicConfig,
+  MicMeters,
   HotkeyDraft,
   MonitorsNotice,
   ObsState,
@@ -80,6 +83,9 @@ export class PanelClient {
   pairInfo = $state<PairInfoMsg | null>(null)
   /** Скрипты, автокликер и горячие клавиши */
   tools = $state<ToolsMsg | null>(null)
+  /** Обработка микрофона: настройки и состояние; уровни приходят отдельным потоком */
+  mic = $state<MicMsg | null>(null)
+  micMeters = $state<MicMeters | null>(null)
   private dragging = new Set<string>()
   private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
   private vuWatchers = 0
@@ -374,6 +380,15 @@ export class PanelClient {
     }
   }
 
+  setMicConfig(config: MicConfig) {
+    if (this.mic) this.mic = { ...this.mic, config }
+    this.send({ type: 'mic_config', config })
+  }
+
+  micPreset(name: string) { this.send({ type: 'mic_preset', name }) }
+
+  micEnable(enabled: boolean) { this.send({ type: 'mic_enable', enabled }) }
+
   toolsScript(op: 'add' | 'remove' | 'start' | 'stop' | 'toggle' | 'restart' | 'autostart', args: { id?: string; path?: string; name?: string; value?: boolean } = {}) {
     this.send({ type: 'tools_script', op, ...args })
   }
@@ -572,6 +587,13 @@ export class PanelClient {
         if (changed) this.send({ type: 'get_snapshot' })
         break
       }
+      case 'mic':
+        this.mic = msg
+        this.micMeters = msg.meters
+        break
+      case 'mic_meters':
+        this.micMeters = { inputDb: msg.inputDb, outputDb: msg.outputDb, reductionDb: msg.reductionDb, gateOpen: msg.gateOpen }
+        break
       case 'pair_info':
         this.pairInfo = msg
         break

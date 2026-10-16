@@ -124,6 +124,10 @@ internal static class Program
             () => new DeckPanel.Agent.Tools.WindowsScriptRunner(),
             () => new DeckPanel.Agent.Tools.WindowsMouseClicker(),
             () => new DeckPanel.Agent.Tools.WindowsHotkeyBackend()));
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Mic.MicService(
+            config, state.SyncRoot, state.Persist,
+            () => new DeckPanel.Agent.Mic.MicEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Mic")),
+            DeckPanel.Agent.Mic.MicEngine.ListInputs));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();
@@ -152,6 +156,9 @@ internal static class Program
         actions.RegisterHandler(new ScreenActionHandler(app.Services.GetRequiredService<MonitorsService>()));
         var tools = app.Services.GetRequiredService<DeckPanel.Core.Tools.ToolsService>();
         actions.RegisterHandler(new ToolsActionHandler(tools));
+        var micFx = app.Services.GetRequiredService<DeckPanel.Core.Mic.MicService>();
+        actions.RegisterHandler(new MicActionHandler(micFx));
+        micFx.Start();
         actions.RegisterHandler(new DeckPanel.Agent.Widget.WidgetActionHandler(widget));
         // Горячие клавиши запускают те же действия, что и кнопки пульта
         tools.ExecuteAction = (type, parameters) => actions.ExecuteActionAsync(type, parameters);

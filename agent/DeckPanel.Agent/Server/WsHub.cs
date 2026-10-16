@@ -24,6 +24,7 @@ public sealed class WsHub
     private readonly MixerService _mixer;
     private readonly MonitorsService _monitors;
     private readonly DeckPanel.Core.Tools.ToolsService _tools;
+    private readonly DeckPanel.Core.Mic.MicService _mic;
     private readonly ActionsService _actions;
     private readonly ObsActionHandler? _obsHandler;
     private readonly ILogger<WsHub> _log;
@@ -36,6 +37,7 @@ public sealed class WsHub
         MixerService mixer,
         MonitorsService monitors,
         DeckPanel.Core.Tools.ToolsService tools,
+        DeckPanel.Core.Mic.MicService mic,
         ActionsService actions,
         ObsActionHandler? obsHandler,
         ILogger<WsHub> log)
@@ -46,6 +48,7 @@ public sealed class WsHub
         _mixer = mixer;
         _monitors = monitors;
         _tools = tools;
+        _mic = mic;
         _actions = actions;
         _obsHandler = obsHandler;
         _log = log;
@@ -56,6 +59,8 @@ public sealed class WsHub
         _mixer.VuSampled += v => _ = BroadcastToStreamAsync(Streams.Vu, new VuMessage(v.Timestamp, v.Levels));
         _monitors.StateChanged += ms => _ = BroadcastAsync(MonitorsMessage.From(ms));
         _tools.StateChanged += ts => _ = BroadcastAsync(ToolsMessage.From(ts));
+        _mic.StateChanged += ms => _ = BroadcastAsync(MicMessage.From(ms));
+        _mic.MetersChanged += m => _ = BroadcastAsync(new MicMetersMessage(m.InputDb, m.OutputDb, m.ReductionDb, m.GateOpen));
         _actions.StateChanged += actMsg => _ = BroadcastAsync(actMsg);
     }
 
@@ -141,6 +146,7 @@ public sealed class WsHub
                     await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
                     await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
                     await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
+            await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
                     await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
                     await s.SendAsync(_actions.GetState(), ct);
                     break;
@@ -369,6 +375,36 @@ public sealed class WsHub
                     };
                     if (!ok)
                         await s.SendAsync(new ErrorMessage("tools_failed", _tools.GetState().Notice ?? "Не удалось выполнить действие со скриптом", id), ct);
+                    break;
+                }
+
+                case MessageTypes.MicConfigSet:
+                {
+                    if (root.TryGetProperty("config", out var cfgEl) && cfgEl.ValueKind == JsonValueKind.Object)
+                    {
+                        try
+                        {
+                            var cfg = JsonSerializer.Deserialize<DeckPanel.Core.Mic.MicConfig>(cfgEl.GetRawText(), ProtocolJson.Options);
+                            if (cfg is not null) { _mic.SetConfig(cfg); break; }
+                        }
+                        catch (JsonException) { }
+                    }
+                    await s.SendAsync(new ErrorMessage("bad_request", "Нужен объект config с настройками микрофона", id), ct);
+                    break;
+                }
+
+                case MessageTypes.MicPresetSet:
+                {
+                    var name = root.TryGetProperty("name", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString() : null;
+                    if (name is null || !_mic.ApplyPreset(name))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нужен name: clean, stream, call или podcast", id), ct);
+                    break;
+                }
+
+                case MessageTypes.MicEnable:
+                {
+                    if (root.TryGetProperty("enabled", out var en) && en.ValueKind is JsonValueKind.True or JsonValueKind.False) _mic.SetEnabled(en.GetBoolean());
+                    else await s.SendAsync(new ErrorMessage("bad_request", "Нужно поле enabled (true или false)", id), ct);
                     break;
                 }
 
@@ -742,6 +778,7 @@ public sealed class WsHub
             await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
             await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
             await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
+            await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
             await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
             await s.SendAsync(_actions.GetState(), ct);
         }
@@ -769,6 +806,7 @@ public sealed class WsHub
         await s.SendAsync(MixerMessage.From(_mixer.GetState()), ct);
         await s.SendAsync(MonitorsMessage.From(_monitors.GetState()), ct);
         await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
+            await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
         await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
         await s.SendAsync(_actions.GetState(), ct);
     }

@@ -52,6 +52,11 @@ public static class MessageTypes
     public const string MonitorRelease = "monitor_release";
     public const string SetAppMonitor = "set_app_monitor";
     public const string Tools = "tools";
+    public const string Mic = "mic";
+    public const string MicMetersType = "mic_meters";
+    public const string MicConfigSet = "mic_config";
+    public const string MicPresetSet = "mic_preset";
+    public const string MicEnable = "mic_enable";
     public const string ToolsScript = "tools_script";
     public const string ToolsClicker = "tools_clicker";
     public const string ToolsHotkeys = "tools_hotkeys";
@@ -199,6 +204,20 @@ public sealed record MonitorsMessage(
     public string Type => MessageTypes.Monitors;
 
     public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors, s.AppMouseLock);
+}
+
+/// <summary>Обработка микрофона: настройки, состояние движка и уровни.</summary>
+public sealed record MicMessage(DeckPanel.Core.Mic.MicConfig Config, DeckPanel.Core.Mic.MicStatus Status, DeckPanel.Core.Mic.MicMeters Meters, IReadOnlyList<DeckPanel.Core.Mic.MicInput>? Inputs = null)
+{
+    public string Type => MessageTypes.Mic;
+
+    public static MicMessage From(DeckPanel.Core.Mic.MicState s) => new(s.Config, s.Status, s.Meters, s.Inputs);
+}
+
+/// <summary>Уровни микрофона для индикаторов (дБ). Рассылаются, пока обработка работает.</summary>
+public sealed record MicMetersMessage(double InputDb, double OutputDb, double ReductionDb, bool GateOpen)
+{
+    public string Type => MessageTypes.MicMetersType;
 }
 
 /// <summary>Скрипты, автокликер и горячие клавиши. Рассылается при подключении и при любых изменениях.</summary>

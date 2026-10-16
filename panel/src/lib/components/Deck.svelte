@@ -13,6 +13,7 @@
   import QuickMix from './QuickMix.svelte'
   import Monitors from './Monitors.svelte'
   import Tools from './Tools.svelte'
+  import MicFx from './MicFx.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
   import DesignModal from './DesignModal.svelte'
@@ -21,6 +22,7 @@
   const VIEWS: { id: View; label: string; icon: string }[] = [
     { id: 'deck', label: 'Микшер', icon: '🎚️' },
     { id: 'apps', label: 'Приложения', icon: '🧩' },
+    { id: 'mic', label: 'Микрофон', icon: '🎙️' },
     { id: 'monitors', label: 'Мониторы', icon: '🖥️' },
     { id: 'tools', label: 'Инструменты', icon: '⚡' },
     { id: 'system', label: 'Система', icon: '📊' },
@@ -195,6 +197,8 @@
   <Monitors />
 {:else if view === 'tools'}
   <Tools />
+{:else if view === 'mic'}
+  <MicFx />
 {:else if profile && page}
   <nav class="pages">
     {#each profile.pages as p, i}
