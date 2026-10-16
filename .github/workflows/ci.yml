@@ -130,6 +130,9 @@ jobs:
     name: Установщик для Windows (Inno Setup, самодостаточная сборка)
     runs-on: windows-latest
     needs: panel
+    env:
+      SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+      SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Version from tag
@@ -145,6 +148,11 @@ jobs:
           path: agent/DeckPanel.Agent/wwwroot
       - name: Publish agent (self-contained, win-x64)
         run: dotnet publish agent/DeckPanel.Agent -c Release -r win-x64 --self-contained true -p:Version=${{ env.APP_VERSION }} -o publish-sc
+      - name: Sign DeckPanel.Agent.exe
+        if: env.SIGN_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          ./installer/sign.ps1 -Files publish-sc\DeckPanel.Agent.exe
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build installer
@@ -154,6 +162,11 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\publish-sc" installer\DeckPanel.iss
           if ($LASTEXITCODE -ne 0) { throw 'iscc failed' }
           Get-ChildItem dist | Format-Table Name, Length
+      - name: Sign the installer
+        if: env.SIGN_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          ./installer/sign.ps1 -Files (Get-ChildItem dist\DeckPanel-Setup-*.exe).FullName
       - uses: actions/upload-artifact@v4
         with:
           name: DeckPanel-Setup
