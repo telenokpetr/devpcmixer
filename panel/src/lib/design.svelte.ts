@@ -66,11 +66,13 @@ export interface Design {
 }
 
 const KEY = 'deckpanel.design'
+const KEY_PER_PROFILE = 'deckpanel.design.perProfile'
+const profileKey = (id: string) => `deckpanel.design.p.${id}`
 const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, layout: DEFAULT_LAYOUT }
 
-function load(): Design {
+function load(key = KEY): Design {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(key)
     if (raw) {
       const saved = JSON.parse(raw)
       return { ...DEFAULT, ...saved, layout: normalizeLayout(saved.layout) }
@@ -78,6 +80,11 @@ function load(): Design {
   } catch { /* приватный режим или повреждённое значение: берём настройки по умолчанию */ }
   return { ...DEFAULT }
 }
+
+function read(key: string): string | null {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+function hasKey(key: string): boolean { return read(key) !== null }
 
 function hexToRgb(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
@@ -99,6 +106,9 @@ function onAccent([r, g, b]: [number, number, number]): string {
 
 class DesignState {
   value = $state<Design>(load())
+  /** true: у каждого профиля своё оформление и раскладка (на этом устройстве) */
+  perProfile = $state(read(KEY_PER_PROFILE) === '1')
+  private profileId: string | null = null
 
   constructor() {
     this.apply()
@@ -106,7 +116,30 @@ class DesignState {
 
   update(patch: Partial<Design>) {
     this.value = { ...this.value, ...patch }
-    try { localStorage.setItem(KEY, JSON.stringify(this.value)) } catch { /* не запомнится, не страшно */ }
+    this.save()
+    this.apply()
+  }
+
+  private save() {
+    const key = this.perProfile && this.profileId ? profileKey(this.profileId) : KEY
+    try { localStorage.setItem(key, JSON.stringify(this.value)) } catch { /* не запомнится, не страшно */ }
+  }
+
+  /** Вызывается при смене активного профиля: подгружает его оформление (или общее, если своего ещё нет). */
+  useProfile(id: string | null) {
+    if (id === this.profileId) return
+    this.profileId = id
+    if (!this.perProfile || !id) return
+    this.value = hasKey(profileKey(id)) ? load(profileKey(id)) : load()
+    this.apply()
+  }
+
+  /** Включает или выключает своё оформление для каждого профиля. Текущее оформление остаётся за текущим профилем. */
+  setPerProfile(on: boolean) {
+    this.perProfile = on
+    try { localStorage.setItem(KEY_PER_PROFILE, on ? '1' : '0') } catch { /* ignore */ }
+    if (on) this.save()
+    else this.value = load()
     this.apply()
   }
 

@@ -51,6 +51,11 @@
     </section>
 
     <section>
+      <div class="caps">Профили</div>
+      <label class="check"><input type="checkbox" checked={design.perProfile} onchange={e => design.setPerProfile((e.target as HTMLInputElement).checked)} /> Своё оформление и раскладка для каждого профиля (на этом устройстве)</label>
+    </section>
+
+    <section>
       <div class="caps">Главный экран</div>
       <label class="check"><input type="checkbox" checked={d.showQuickMix} onchange={e => design.update({ showQuickMix: (e.target as HTMLInputElement).checked })} /> Быстрый микс: основной звук, микрофон, системные звуки</label>
       <label class="check"><input type="checkbox" checked={d.showApps} onchange={e => design.update({ showApps: (e.target as HTMLInputElement).checked })} /> Приложения со своими ползунками</label>

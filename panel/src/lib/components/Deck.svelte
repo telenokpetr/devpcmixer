@@ -97,6 +97,8 @@
 
   const profile = $derived(client.activeProfile)
   const page = $derived(client.activePage)
+  // при смене профиля подхватываем его оформление и раскладку (если включено «для каждого профиля»)
+  $effect(() => { design.useProfile(profile?.id ?? null) })
   const mixer = $derived(client.mixer)
   const obs = $derived(client.obs)
   const media = $derived(client.media)
