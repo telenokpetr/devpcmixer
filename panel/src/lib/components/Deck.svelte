@@ -14,6 +14,7 @@
   import Monitors from './Monitors.svelte'
   import Tools from './Tools.svelte'
   import MicFx from './MicFx.svelte'
+  import UpdateBanner from './UpdateBanner.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
   import DesignModal from './DesignModal.svelte'
@@ -191,8 +192,13 @@
   </div>
 </header>
 
+<UpdateBanner />
+
 {#if view === 'system'}
-  <div class="system"><Metrics /></div>
+  <div class="system"><Metrics />
+    <p class="muted updline">Версия агента {client.update?.current ?? client.agentVersion}. {client.update?.status ?? ''}
+      <button type="button" onclick={() => client.updateCheck()}>Проверить обновления</button></p>
+  </div>
 {:else if view === 'apps'}
   <Apps />
 {:else if view === 'monitors'}

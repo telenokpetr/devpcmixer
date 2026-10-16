@@ -132,6 +132,11 @@ internal static class Program
             sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()));
         builder.Services.AddSingleton<DeckPanel.Core.Weather.IWeatherSource, DeckPanel.Agent.Weather.OpenMeteoSource>();
         builder.Services.AddSingleton(sp => new DeckPanel.Core.Weather.WeatherService(config, state.SyncRoot, sp.GetRequiredService<DeckPanel.Core.Weather.IWeatherSource>()));
+        builder.Services.AddSingleton<DeckPanel.Core.Updates.IUpdateSource, DeckPanel.Agent.Updates.GitHubUpdateSource>();
+        builder.Services.AddSingleton<DeckPanel.Core.Updates.IUpdateInstaller, DeckPanel.Agent.Updates.WindowsUpdateInstaller>();
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Updates.UpdateService(config, state.SyncRoot, version,
+            sp.GetRequiredService<DeckPanel.Core.Updates.IUpdateSource>(), sp.GetRequiredService<DeckPanel.Core.Updates.IUpdateInstaller>(),
+            async () => { await Task.Delay(1500); Environment.Exit(0); }));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();
@@ -164,6 +169,7 @@ internal static class Program
         actions.RegisterHandler(new MicActionHandler(micFx));
         micFx.Start();
         app.Services.GetRequiredService<DeckPanel.Core.Weather.WeatherService>().Start();
+        app.Services.GetRequiredService<DeckPanel.Core.Updates.UpdateService>().Start();
         actions.RegisterHandler(new DeckPanel.Agent.Widget.WidgetActionHandler(widget));
         // Горячие клавиши запускают те же действия, что и кнопки пульта
         tools.ExecuteAction = (type, parameters) => actions.ExecuteActionAsync(type, parameters);

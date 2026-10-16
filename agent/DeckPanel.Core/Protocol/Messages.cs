@@ -54,6 +54,9 @@ public static class MessageTypes
     public const string Tools = "tools";
     public const string Mic = "mic";
     public const string WeatherType = "weather";
+    public const string UpdateType = "update";
+    public const string UpdateCheck = "update_check";
+    public const string UpdateInstall = "update_install";
     public const string MicMetersType = "mic_meters";
     public const string MicConfigSet = "mic_config";
     public const string MicPresetSet = "mic_preset";
@@ -213,6 +216,14 @@ public sealed record MicMessage(DeckPanel.Core.Mic.MicConfig Config, DeckPanel.C
     public string Type => MessageTypes.Mic;
 
     public static MicMessage From(DeckPanel.Core.Mic.MicState s) => new(s.Config, s.Status, s.Meters, s.Inputs);
+}
+
+/// <summary>Состояние автообновления: текущая и доступная версии, статус, описание релиза.</summary>
+public sealed record UpdateMessage(string Current, string? Latest, bool Available, string Status, string? Notes, bool Busy)
+{
+    public string Type => MessageTypes.UpdateType;
+
+    public static UpdateMessage From(DeckPanel.Core.Updates.UpdateState s) => new(s.Current, s.Latest, s.Available, s.Status, s.Notes, s.Busy);
 }
 
 /// <summary>Погода: температура, описание, ветер.</summary>

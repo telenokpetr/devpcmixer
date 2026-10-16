@@ -13,6 +13,7 @@ import type {
   MixerMsg,
   MonitorsMsg,
   PairInfoMsg,
+  UpdateMsg,
   ToolsMsg,
   MicMsg,
   MicConfig,
@@ -81,6 +82,8 @@ export class PanelClient {
   private serverMixer: MixerMsg | null = null
   /** PIN и адреса для подключения ещё одного устройства (приходит по запросу requestPairInfo) */
   pairInfo = $state<PairInfoMsg | null>(null)
+  /** Автообновление агента: найденная версия и статус */
+  update = $state<UpdateMsg | null>(null)
   /** Скрипты, автокликер и горячие клавиши */
   tools = $state<ToolsMsg | null>(null)
   /** Обработка микрофона: настройки и состояние; уровни приходят отдельным потоком */
@@ -380,6 +383,10 @@ export class PanelClient {
     }
   }
 
+  updateCheck() { this.send({ type: 'update_check' }) }
+
+  updateInstall() { this.send({ type: 'update_install' }) }
+
   setMicConfig(config: MicConfig) {
     if (this.mic) this.mic = { ...this.mic, config }
     this.send({ type: 'mic_config', config })
@@ -593,6 +600,9 @@ export class PanelClient {
         break
       case 'mic_meters':
         this.micMeters = { inputDb: msg.inputDb, outputDb: msg.outputDb, reductionDb: msg.reductionDb, gateOpen: msg.gateOpen }
+        break
+      case 'update':
+        this.update = msg
         break
       case 'pair_info':
         this.pairInfo = msg

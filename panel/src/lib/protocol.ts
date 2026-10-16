@@ -175,6 +175,7 @@ export interface ActionResultMsg {
   replyTo?: string | null
 }
 
+export interface UpdateMsg { type: 'update'; current: string; latest: string | null; available: boolean; status: string; notes: string | null; busy: boolean }
 export interface PairInfoMsg { type: 'pair_info'; pin: string; expiresAt: number; addresses: string[] }
 
 export interface ScriptState { id: string; name: string; path: string; kind: string; running: boolean; pid: number | null; autoStart: boolean; missing: boolean; args: string }
@@ -233,6 +234,7 @@ export type ServerMsg =
   | ActionsStateMsg
   | ActionResultMsg
   | PairInfoMsg
+  | UpdateMsg
   | ToolsMsg
   | MicMsg
   | ({ type: 'mic_meters' } & MicMeters)
@@ -243,6 +245,8 @@ export type ClientMsg =
   | { type: 'ping' }
   | { type: 'get_snapshot' }
   | { type: 'get_pair_info' }
+  | { type: 'update_check' }
+  | { type: 'update_install' }
   | { type: 'get_monitors' }
   | { type: 'get_action_descriptors' }
   | { type: 'set_page'; pageId: string }

@@ -26,6 +26,7 @@ public sealed class WsHub
     private readonly DeckPanel.Core.Tools.ToolsService _tools;
     private readonly DeckPanel.Core.Mic.MicService _mic;
     private readonly DeckPanel.Core.Weather.WeatherService _weather;
+    private readonly DeckPanel.Core.Updates.UpdateService _update;
     private readonly ActionsService _actions;
     private readonly ObsActionHandler? _obsHandler;
     private readonly ILogger<WsHub> _log;
@@ -40,6 +41,7 @@ public sealed class WsHub
         DeckPanel.Core.Tools.ToolsService tools,
         DeckPanel.Core.Mic.MicService mic,
         DeckPanel.Core.Weather.WeatherService weather,
+        DeckPanel.Core.Updates.UpdateService update,
         ActionsService actions,
         ObsActionHandler? obsHandler,
         ILogger<WsHub> log)
@@ -52,6 +54,8 @@ public sealed class WsHub
         _tools = tools;
         _mic = mic;
         _weather = weather;
+        _update = update;
+        _update.StateChanged += u => _ = BroadcastAsync(UpdateMessage.From(u));
         _weather.Changed += w => _ = BroadcastAsync(WeatherMessage.From(w));
         _actions = actions;
         _obsHandler = obsHandler;
@@ -152,6 +156,7 @@ public sealed class WsHub
                     await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
             await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
             if (_weather.Current is { } weather) await s.SendAsync(WeatherMessage.From(weather), ct);
+            await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
                     await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
                     await s.SendAsync(_actions.GetState(), ct);
                     break;
@@ -509,6 +514,15 @@ public sealed class WsHub
                     break;
                 }
 
+                case MessageTypes.UpdateCheck:
+                    _ = _update.CheckAsync();
+                    break;
+
+                case MessageTypes.UpdateInstall:
+                    _log.LogInformation("Установка обновления по запросу устройства");
+                    _ = _update.InstallAsync();
+                    break;
+
                 case MessageTypes.SetBrightness:
                 {
                     var monId = root.TryGetProperty("monitorId", out var mid) && mid.ValueKind == JsonValueKind.String ? mid.GetString() : null;
@@ -785,6 +799,7 @@ public sealed class WsHub
             await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
             await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
             if (_weather.Current is { } weather) await s.SendAsync(WeatherMessage.From(weather), ct);
+            await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
             await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
             await s.SendAsync(_actions.GetState(), ct);
         }
@@ -814,6 +829,7 @@ public sealed class WsHub
         await s.SendAsync(ToolsMessage.From(_tools.GetState()), ct);
             await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
             if (_weather.Current is { } weather) await s.SendAsync(WeatherMessage.From(weather), ct);
+            await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
         await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
         await s.SendAsync(_actions.GetState(), ct);
     }
