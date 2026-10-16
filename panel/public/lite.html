@@ -36,11 +36,11 @@
   #pair p { color: #8b93a3; }
   #err { color: #ff7b72; min-height: 20px; }
   .hide { display: none !important; }
-  /* Заставка с часами: чёрный экран, касание закрывает. Вид часов меняется в функции drawClock() и в блоке #clock */
-  #saver { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 10; }
-  #clock { position: absolute; left: 0; right: 0; text-align: center; color: #cfd3dc; -webkit-transition: top 1s; transition: top 1s; }
-  #clock .time { font-size: 150px; font-weight: 200; letter-spacing: 4px; line-height: 1; }
-  #clock .date { font-size: 28px; color: #6f7686; margin-top: 12px; }
+  /* Заставка: плитки с точечной матрицей; касание закрывает */
+  #saver { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 10; overflow: hidden; }
+  #sbox { position: absolute; left: 50%; top: 50%; -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
+  .tile { position: absolute; background: #1c1d21; border-radius: 34px; overflow: hidden; }
+  .tile canvas { display: block; }
 </style>
 </head>
 <body>
@@ -64,7 +64,7 @@
 </div>
 <div id="strips" class="hide"></div>
 
-<div id="saver" class="hide"><div id="clock"><div class="time"></div><div class="date"></div></div></div>
+<div id="saver" class="hide"><div id="sbox"></div></div>
 
 <script>
 (function () {
@@ -72,7 +72,7 @@
   var host = location.host;
   var NAMES = { game: 'Game', chat: 'Chat', music: 'Music', browser: 'Browser', system: 'System', mic: 'Mic', aux: 'Aux', line: 'Line' };
   var ws = null, reconnect = null, ping = null;
-  var mixer = null, token = null, dragging = null, sendTimers = {};
+  var mixer = null, token = null, dragging = null, sendTimers = {}, agentName = '';
 
   function $(id) { return document.getElementById(id); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -116,7 +116,8 @@
 
   function handle(msg) {
     if (msg.type === 'welcome') {
-      $('title').textContent = msg.agent && msg.agent.name ? msg.agent.name : 'DeckPanel';
+      agentName = msg.agent && msg.agent.name ? msg.agent.name : '';
+      $('title').textContent = agentName || 'DeckPanel';
       if (msg.paired) online();
       else { setStatus('Нужен PIN', false); show('pair', true); show('modes', false); show('strips', false); show('muteAll', false); }
     } else if (msg.type === 'paired') {
@@ -124,6 +125,8 @@
       $('err').textContent = '';
       online();
       send({ type: 'get_snapshot' });
+    } else if (msg.type === 'metrics') {
+      metrics = msg.v || {};
     } else if (msg.type === 'mixer') {
       mixer = msg;
       render();
@@ -230,29 +233,184 @@
     send({ type: 'pair', pin: $('pin').value.replace(/\s+/g, ''), clientName: clientName() });
   }, false);
 
-  // ---- заставка: через IDLE_SEC без касаний показываются часы; касание возвращает микшер ----
+  // ---- заставка в стиле «точечной матрицы»: тёмные плитки, белые точки, красный акцент ----
   var IDLE_SEC = parseInt((location.search.match(/saver=(\d+)/) || [])[1], 10) || 60;
-  var idleAt = Date.now(), saverOn = false, clockTimer = null;
-  var DAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
-  var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  var idleAt = Date.now(), saverOn = false, clockTimer = null, metrics = {};
+  var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   function two(n) { return (n < 10 ? '0' : '') + n; }
 
-  // Отрисовка часов. Здесь меняется внешний вид (цифры, стрелки, шрифт); сдвиг по экрану защищает от выгорания
-  function drawClock() {
-    var d = new Date();
-    var clock = $('clock');
-    clock.querySelector('.time').textContent = two(d.getHours()) + ':' + two(d.getMinutes());
-    clock.querySelector('.date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
-    var room = Math.max(0, window.innerHeight - clock.offsetHeight - 40);
-    clock.style.top = 20 + Math.round(((d.getMinutes() * 7) % 100) / 100 * room) + 'px';
+  // шрифт 5x7: строки глифа через «/»; у разных знаков своя ширина
+  var FONT = {};
+  (function () {
+    var src = {
+      '0': '01110/10001/10011/10101/11001/10001/01110', '1': '00100/01100/00100/00100/00100/00100/01110',
+      '2': '01110/10001/00001/00010/00100/01000/11111', '3': '11110/00001/00001/01110/00001/00001/11110',
+      '4': '00010/00110/01010/10010/11111/00010/00010', '5': '11111/10000/11110/00001/00001/10001/01110',
+      '6': '00110/01000/10000/11110/10001/10001/01110', '7': '11111/00001/00010/00100/01000/01000/01000',
+      '8': '01110/10001/10001/01110/10001/10001/01110', '9': '01110/10001/10001/01111/00001/00010/01100',
+      'A': '01110/10001/10001/11111/10001/10001/10001', 'B': '11110/10001/10001/11110/10001/10001/11110',
+      'C': '01110/10001/10000/10000/10000/10001/01110', 'D': '11110/10001/10001/10001/10001/10001/11110',
+      'E': '11111/10000/10000/11110/10000/10000/11111', 'F': '11111/10000/10000/11110/10000/10000/10000',
+      'G': '01110/10001/10000/10111/10001/10001/01111', 'H': '10001/10001/10001/11111/10001/10001/10001',
+      'I': '01110/00100/00100/00100/00100/00100/01110', 'J': '00111/00010/00010/00010/00010/10010/01100',
+      'K': '10001/10010/10100/11000/10100/10010/10001', 'L': '10000/10000/10000/10000/10000/10000/11111',
+      'M': '10001/11011/10101/10101/10001/10001/10001', 'N': '10001/11001/10101/10011/10001/10001/10001',
+      'O': '01110/10001/10001/10001/10001/10001/01110', 'P': '11110/10001/10001/11110/10000/10000/10000',
+      'Q': '01110/10001/10001/10001/10101/10010/01101', 'R': '11110/10001/10001/11110/10100/10010/10001',
+      'S': '01111/10000/10000/01110/00001/00001/11110', 'T': '11111/00100/00100/00100/00100/00100/00100',
+      'U': '10001/10001/10001/10001/10001/10001/01110', 'V': '10001/10001/10001/10001/10001/01010/00100',
+      'W': '10001/10001/10001/10101/10101/11011/10001', 'X': '10001/10001/01010/00100/01010/10001/10001',
+      'Y': '10001/10001/01010/00100/00100/00100/00100', 'Z': '11111/00001/00010/00100/01000/10000/11111',
+      ':': '0/1/1/0/1/1/0', '.': '0/0/0/0/0/0/1', '-': '000/000/000/111/000/000/000', ' ': '00/00/00/00/00/00/00',
+      '%': '11001/11010/00010/00100/01000/01011/10011', '°': '010/101/010/000/000/000/000'
+    };
+    for (var k in src) if (src.hasOwnProperty(k)) FONT[k] = src[k].split('/');
+  })();
+
+  function textWidth(text, pitch) {
+    var w = 0;
+    for (var i = 0; i < text.length; i++) { var g = FONT[text.charAt(i)] || FONT[' ']; w += (g[0].length + 1) * pitch; }
+    return w - pitch;
   }
+  // рисует текст точками; x, y: левый верхний угол; возвращает ширину
+  function dotText(ctx, text, x, y, pitch, color) {
+    ctx.fillStyle = color || '#fff';
+    var cx = x;
+    for (var i = 0; i < text.length; i++) {
+      var g = FONT[text.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 7; r++)
+        for (var c = 0; c < g[r].length; c++)
+          if (g[r].charAt(c) === '1') {
+            ctx.beginPath();
+            ctx.arc(cx + c * pitch + pitch / 2, y + r * pitch + pitch / 2, pitch * 0.4, 0, 6.2832);
+            ctx.fill();
+          }
+      cx += (g[0].length + 1) * pitch;
+    }
+    return cx - x - pitch;
+  }
+
+  var RED = '#ff3b3b', DIM = '#7d828d';
+  // макеты в условных пикселях: [x, y, ширина, высота]; плитки: время, дата, аналоговые часы, ЦП, ГП, ОЗУ
+  var LAYOUTS = {
+    land: { w: 960, h: 600, time: [0, 0, 620, 250], date: [640, 0, 320, 250], analog: [0, 270, 300, 330], cpu: [320, 270, 300, 330], gpu: [640, 270, 320, 150], ram: [640, 450, 320, 150] },
+    port: { w: 640, h: 900, time: [0, 0, 640, 240], date: [0, 260, 640, 170], analog: [0, 450, 310, 300], cpu: [330, 450, 310, 300], gpu: [0, 770, 310, 130], ram: [330, 770, 310, 130] }
+  };
+  var tiles = {};
+
+  function buildTiles() {
+    var box = $('sbox');
+    box.innerHTML = '';
+    tiles = {};
+    ['time', 'date', 'analog', 'cpu', 'gpu', 'ram'].forEach(function (name) {
+      var d = document.createElement('div');
+      d.className = 'tile';
+      var cv = document.createElement('canvas');
+      d.appendChild(cv);
+      box.appendChild(d);
+      tiles[name] = { el: d, cv: cv };
+    });
+  }
+
+  function layoutTiles() {
+    var L = LAYOUTS[window.innerWidth >= window.innerHeight ? 'land' : 'port'];
+    var box = $('sbox');
+    box.style.width = L.w + 'px';
+    box.style.height = L.h + 'px';
+    var scale = Math.min((window.innerWidth - 24) / L.w, (window.innerHeight - 24) / L.h);
+    var t = 'translate(-50%,-50%) scale(' + scale + ')';
+    box.style.webkitTransform = t; box.style.transform = t;
+    for (var name in tiles) if (tiles.hasOwnProperty(name)) {
+      var r = L[name], tile = tiles[name];
+      tile.el.style.left = r[0] + 'px'; tile.el.style.top = r[1] + 'px';
+      tile.el.style.width = r[2] + 'px'; tile.el.style.height = r[3] + 'px';
+      // холст вдвое плотнее макета, чтобы точки были чёткими после масштабирования
+      tile.cv.width = r[2] * 2; tile.cv.height = r[3] * 2;
+      tile.cv.style.width = r[2] + 'px'; tile.cv.style.height = r[3] + 'px';
+      tile.w = r[2]; tile.h = r[3];
+    }
+  }
+
+  function ctxOf(name) {
+    var t = tiles[name], c = t.cv.getContext('2d');
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.clearRect(0, 0, t.w, t.h);
+    return { c: c, w: t.w, h: t.h };
+  }
+
+  function fmtNum(v, digits) { return v === undefined || v === null ? '--' : (digits ? v.toFixed(digits) : String(Math.round(v))); }
+
+  function drawClock() {
+    if (!tiles.time) return;
+    var d = new Date(), k = ctxOf('time'), c = k.c;
+    // время: HH:MM крупно, секунды мельче справа от них
+    var hhmm = two(d.getHours()) + ':' + two(d.getMinutes()), sec = two(d.getSeconds());
+    var p = 1;
+    while (textWidth(hhmm, p + 1) + 14 + textWidth('00', Math.max(2, Math.round((p + 1) * 0.42))) <= k.w - 56 && (p + 1) * 7 <= k.h - 50) p++;
+    var sp = Math.max(2, Math.round(p * 0.42));
+    var total = textWidth(hhmm, p) + 14 + textWidth(sec, sp);
+    var x0 = (k.w - total) / 2, y0 = (k.h - p * 7) / 2;
+    var w1 = dotText(c, hhmm, x0, y0, p, '#fff');
+    dotText(c, sec, x0 + w1 + 14, y0 + p * 7 - sp * 7, sp, DIM);
+
+    // дата: день недели, число и месяц, имя ПК
+    k = ctxOf('date'); c = k.c;
+    var pitch = Math.max(3, Math.floor((k.w - 48) / 36));
+    var lines = [DAYS[d.getDay()], d.getDate() + ' ' + MONTHS[d.getMonth()]];
+    var yy = 24;
+    for (var i = 0; i < lines.length; i++) { dotText(c, lines[i], 24, yy, pitch, '#fff'); yy += pitch * 9; }
+    dotText(c, (agentName || 'PC').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').substr(0, 11), 24, k.h - 24 - 21, 3, DIM);
+
+    // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
+    k = ctxOf('analog'); c = k.c;
+    var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 18;
+    c.fillStyle = '#25262b'; c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fill();
+    var ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * 6.2832 - 1.5708;
+    var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * 6.2832 - 1.5708;
+    c.lineCap = 'round';
+    c.strokeStyle = '#8a8d96'; c.lineWidth = 6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ma) * R * 0.78, cy + Math.sin(ma) * R * 0.78); c.stroke();
+    c.strokeStyle = '#fff'; c.lineWidth = R * 0.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ha) * R * 0.5, cy + Math.sin(ha) * R * 0.5); c.stroke();
+    var sa = d.getSeconds() / 60 * 6.2832 - 1.5708;
+    c.fillStyle = RED; c.beginPath(); c.arc(cx + Math.cos(sa) * (R - 14), cy + Math.sin(sa) * (R - 14), 7, 0, 6.2832); c.fill();
+
+    // метрики ПК
+    var temp = metrics['cpu.temp'];
+    metricTile('cpu', 'CPU', fmtNum(metrics['cpu.load']) + '%', temp !== undefined && temp !== null ? fmtNum(temp) + '°' : '', metrics['cpu.load'] > 90 || temp > 85, true);
+    metricTile('gpu', 'GPU', fmtNum(metrics['gpu.load']) + '%', '', metrics['gpu.load'] > 95, false);
+    metricTile('ram', 'RAM', fmtNum(metrics['ram.used'], 1) + 'G', '', false, false);
+  }
+
+  function metricTile(name, label, value, sub, hot, big) {
+    var k = ctxOf(name), c = k.c;
+    dotText(c, label, 24, 24, 4, DIM);
+    var p = big ? 12 : 8;
+    while (textWidth(value, p) > k.w - 48 && p > 2) p--;
+    var vw = textWidth(value, p);
+    dotText(c, value, (k.w - vw) / 2, big ? (k.h - p * 7) / 2 : k.h - 24 - p * 7, p, '#fff');
+    if (sub) { var sw = textWidth(sub, 5); dotText(c, sub, (k.w - sw) / 2, k.h - 24 - 35, 5, DIM); }
+    if (hot) { c.fillStyle = RED; c.beginPath(); c.arc(k.w - 28, 30, 8, 0, 6.2832); c.fill(); }
+  }
+
   function startSaver() {
-    saverOn = true; show('saver', true); drawClock();
-    clearInterval(clockTimer); clockTimer = setInterval(drawClock, 5000);
+    saverOn = true; show('saver', true);
+    if (!tiles.time) buildTiles();
+    layoutTiles(); drawClock();
+    send({ type: 'subscribe', streams: ['metrics'] });
+    clearInterval(clockTimer);
+    clockTimer = setInterval(function () {
+      drawClock();
+      // сдвигаем картинку на пару точек: защита экрана от выгорания
+      var m = new Date().getMinutes(), box = $('sbox');
+      box.style.marginLeft = ((m % 5) - 2) * 3 + 'px'; box.style.marginTop = (((m * 3) % 5) - 2) * 3 + 'px';
+    }, 1000);
   }
   function stopSaver() {
     saverOn = false; show('saver', false); clearInterval(clockTimer); idleAt = Date.now();
+    send({ type: 'unsubscribe', streams: ['metrics'] });
   }
+  window.addEventListener('resize', function () { if (saverOn) { layoutTiles(); drawClock(); } }, false);
+  window.addEventListener('orientationchange', function () { if (saverOn) setTimeout(function () { layoutTiles(); drawClock(); }, 300); }, false);
   function touched() { idleAt = Date.now(); }
   document.addEventListener('touchstart', touched, true);
   document.addEventListener('mousedown', touched, true);
