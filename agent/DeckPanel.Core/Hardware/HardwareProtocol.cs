@@ -18,6 +18,8 @@ public enum HardwareCommandType
     PageNext,
     PagePrev,
     PageSet,
+    ProfileNext,
+    ProfilePrev,
     Ping,
     Hello,
     Json,
@@ -77,6 +79,12 @@ public static class HardwareProtocol
             case "PAGE_PREV":
             case "PREV_PAGE":
                 return new HardwareCommand(HardwareCommandType.PagePrev);
+
+            case "PROFILE_NEXT" or "NEXT_PROFILE":
+                return new HardwareCommand(HardwareCommandType.ProfileNext);
+
+            case "PROFILE_PREV" or "PREV_PROFILE":
+                return new HardwareCommand(HardwareCommandType.ProfilePrev);
 
             case "PAGE" when parts.Length > 1:
                 return new HardwareCommand(HardwareCommandType.PageSet, StringParam: parts[1]);
@@ -138,6 +146,20 @@ public static class HardwareProtocol
                 var nextIdx = (curIdx + delta + prof.Pages.Count) % prof.Pages.Count;
                 state.SetPage(prof.Pages[nextIdx].Id);
                 return $"PAGE {nextIdx} {prof.Pages[nextIdx].Name}";
+            }
+
+            case HardwareCommandType.ProfileNext:
+            case HardwareCommandType.ProfilePrev:
+            {
+                var profiles = state.Snapshot().Profiles;
+                if (profiles.Count <= 1) return null;
+                var activeId = state.ActiveProfile.Id;
+                var cur = profiles.ToList().FindIndex(p => p.Id == activeId);
+                if (cur < 0) cur = 0;
+                var step = cmd.Type == HardwareCommandType.ProfileNext ? 1 : -1;
+                var next = (cur + step + profiles.Count) % profiles.Count;
+                state.SetProfile(profiles[next].Id);
+                return $"PROFILE {next} {profiles[next].Name}";
             }
 
             case HardwareCommandType.PageSet:

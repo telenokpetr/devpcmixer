@@ -95,6 +95,8 @@ public class HardwareProtocolTests
     [InlineData("HELLO", HardwareCommandType.Hello, -1, 0)]
     [InlineData("PAGE_NEXT", HardwareCommandType.PageNext, -1, 0)]
     [InlineData("PAGE_PREV", HardwareCommandType.PagePrev, -1, 0)]
+    [InlineData("PROFILE_NEXT", HardwareCommandType.ProfileNext, -1, 0)]
+    [InlineData("PROFILE_PREV", HardwareCommandType.ProfilePrev, -1, 0)]
     [InlineData("ENC 0 +2", HardwareCommandType.EncoderDelta, 0, 2)]
     [InlineData("ENC 1 -3", HardwareCommandType.EncoderDelta, 1, -3)]
     [InlineData("ENC_BTN 0", HardwareCommandType.EncoderButton, 0, 0)]
@@ -186,6 +188,26 @@ public class HardwareProtocolTests
 
         Assert.Equal("page2", state.ActivePage.Id);
         Assert.Equal("PAGE 1 Page 2", reply);
+    }
+
+    [Fact]
+    public async Task ExecuteCommandAsync_ProfileNextAndPrev_CycleProfiles()
+    {
+        var (state, mixer, actions, _) = CreateSetup();
+        var first = state.ActiveProfile.Id;
+        Assert.Null(await HardwareProtocol.ExecuteCommandAsync(HardwareProtocol.ParseLine("PROFILE_NEXT"), state, mixer, actions)); // профиль один: нечего листать
+
+        var second = state.CreateProfile("Второй")!;
+        state.SetProfile(first);                                        // создание профиля могло переключить на него
+        var reply = await HardwareProtocol.ExecuteCommandAsync(HardwareProtocol.ParseLine("PROFILE_NEXT"), state, mixer, actions);
+        Assert.Equal(second.Id, state.ActiveProfile.Id);
+        Assert.Equal("PROFILE 1 Второй", reply);
+
+        await HardwareProtocol.ExecuteCommandAsync(HardwareProtocol.ParseLine("PROFILE_NEXT"), state, mixer, actions);
+        Assert.Equal(first, state.ActiveProfile.Id);                    // по кругу
+
+        await HardwareProtocol.ExecuteCommandAsync(HardwareProtocol.ParseLine("PROFILE_PREV"), state, mixer, actions);
+        Assert.Equal(second.Id, state.ActiveProfile.Id);
     }
 
     [Fact]

@@ -396,12 +396,16 @@ void scanButtons() {
         }
       }
     } else if (rawDown && !encBtnStates[i].longPressHandled && (now - encBtnStates[i].pressStartTime >= 800)) {
-      // Long press (>800ms) on Encoder 0 -> Page Prev, Encoder 3 -> Page Next
+      // Долгое нажатие (>800 мс): энкодер 0 / 3 листают страницы, энкодер 1 / 2 листают профили
       encBtnStates[i].longPressHandled = true;
       if (i == 0) {
         Serial.println("PAGE_PREV");
       } else if (i == 3) {
         Serial.println("PAGE_NEXT");
+      } else if (i == 1) {
+        Serial.println("PROFILE_PREV");
+      } else if (i == 2) {
+        Serial.println("PROFILE_NEXT");
       }
     }
   }
