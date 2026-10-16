@@ -287,13 +287,12 @@ internal sealed class MiniMixerForm : Form
 
     public void ShowWidget()
     {
-        if (_cfg.X is { } x && _cfg.Y is { } y && Screen.AllScreens.Any(s => s.WorkingArea.Contains(x + 20, y + 20)))
+        // окно открывается на активном мониторе (там, где курсор); запомненное место сохраняется, если оно на этом же мониторе
+        var active = Screen.FromPoint(Cursor.Position).WorkingArea;
+        if (_cfg.X is { } x && _cfg.Y is { } y && active.Contains(x + 20, y + 20))
             Location = new Point(x, y);
         else
-        {
-            var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-            Location = new Point(area.Right - Width - 24, area.Bottom - Height - 24);
-        }
+            Location = new Point(active.Right - Width - 24, active.Bottom - Height - 24);
         _cfg.Visible = true;
         Show();
         try { _persist(); } catch (Exception) { }
