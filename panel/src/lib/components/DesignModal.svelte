@@ -59,6 +59,7 @@
       <div class="caps">Главный экран</div>
       <label class="check"><input type="checkbox" checked={d.showQuickMix} onchange={e => design.update({ showQuickMix: (e.target as HTMLInputElement).checked })} /> Быстрый микс: основной звук, микрофон, системные звуки</label>
       <label class="check"><input type="checkbox" checked={d.showApps} onchange={e => design.update({ showApps: (e.target as HTMLInputElement).checked })} /> Приложения со своими ползунками</label>
+      <label class="check"><input type="checkbox" checked={d.showMetrics} onchange={e => design.update({ showMetrics: (e.target as HTMLInputElement).checked })} /> Показатели ПК: загрузка CPU и GPU, память, сеть</label>
       <label class="check"><input type="checkbox" checked={d.showDevices} onchange={e => design.update({ showDevices: (e.target as HTMLInputElement).checked })} /> Другие устройства вывода</label>
     </section>
 

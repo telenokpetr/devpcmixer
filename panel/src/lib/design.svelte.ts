@@ -17,14 +17,14 @@ export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; acc
 
 export const ACCENTS = ['#7C47F6', '#3b82f6', '#22c55e', '#ec4899', '#ffc83d', '#f97316', '#06b6d4']
 
-export type BlockId = 'quickmix' | 'tracks' | 'side' | 'actions'
+export type BlockId = 'quickmix' | 'tracks' | 'side' | 'actions' | 'metrics'
 
 /** Блок главного экрана: порядок, ширина в колонках сетки из 12 и минимальная высота в px (0 = по содержимому). */
 export interface BlockLayout { order: number; w: number; h: number }
 export type Layout = Record<BlockId, BlockLayout>
 
-export const BLOCK_IDS: BlockId[] = ['quickmix', 'tracks', 'side', 'actions']
-export const BLOCK_NAMES: Record<BlockId, string> = { quickmix: 'Быстрый микс', tracks: 'Ползунки', side: 'Режимы', actions: 'Кнопки' }
+export const BLOCK_IDS: BlockId[] = ['quickmix', 'tracks', 'side', 'actions', 'metrics']
+export const BLOCK_NAMES: Record<BlockId, string> = { quickmix: 'Быстрый микс', tracks: 'Ползунки', side: 'Режимы', actions: 'Кнопки', metrics: 'Показатели ПК' }
 export const MIN_COLS = 2
 export const MIN_BLOCK_H = 60
 
@@ -33,6 +33,7 @@ export const DEFAULT_LAYOUT: Layout = {
   tracks: { order: 1, w: 10, h: 0 },
   side: { order: 2, w: 2, h: 0 },
   actions: { order: 3, w: 10, h: 0 },
+  metrics: { order: 4, w: 12, h: 0 },
 }
 
 /** Приводит сохранённую раскладку к допустимому виду: неизвестные блоки отбрасываются, числа ограничиваются. */
@@ -62,13 +63,15 @@ export interface Design {
   showQuickMix: boolean
   showApps: boolean
   showDevices: boolean
+  /** Блок «Показатели ПК» на главном экране (по умолчанию скрыт) */
+  showMetrics: boolean
   layout: Layout
 }
 
 const KEY = 'deckpanel.design'
 const KEY_PER_PROFILE = 'deckpanel.design.perProfile'
 const profileKey = (id: string) => `deckpanel.design.p.${id}`
-const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, layout: DEFAULT_LAYOUT }
+const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, showMetrics: false, layout: DEFAULT_LAYOUT }
 
 function load(key = KEY): Design {
   try {

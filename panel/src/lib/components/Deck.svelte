@@ -15,6 +15,7 @@
   import Tools from './Tools.svelte'
   import MicFx from './MicFx.svelte'
   import UpdateBanner from './UpdateBanner.svelte'
+  import MetricsBlock from './MetricsBlock.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
   import PairInfoModal from './PairInfoModal.svelte'
   import DesignModal from './DesignModal.svelte'
@@ -239,7 +240,7 @@
   </nav>
 
   <div class="board" class:editing={ui.editLayout} bind:this={board}>
-    {#each design.blocks as id (id)}
+    {#each design.blocks.filter(b => b !== 'metrics' || design.value.showMetrics) as id (id)}
       {@const l = design.value.layout[id]}
       <div
         class="block block-{id}"
@@ -250,6 +251,8 @@
       >
         {#if id === 'quickmix'}
           <QuickMix />
+        {:else if id === 'metrics'}
+          <MetricsBlock />
         {:else if id === 'tracks'}
           <div class="tracks">
             {#each page.tracks as t (t.index)}
