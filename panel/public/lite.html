@@ -36,12 +36,18 @@
   #pair p { color: #8b93a3; }
   #err { color: #ff7b72; min-height: 20px; }
   .hide { display: none !important; }
+  /* Заставка с часами: чёрный экран, касание закрывает. Вид часов меняется в функции drawClock() и в блоке #clock */
+  #saver { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 10; }
+  #clock { position: absolute; left: 0; right: 0; text-align: center; color: #cfd3dc; -webkit-transition: top 1s; transition: top 1s; }
+  #clock .time { font-size: 150px; font-weight: 200; letter-spacing: 4px; line-height: 1; }
+  #clock .date { font-size: 28px; color: #6f7686; margin-top: 12px; }
 </style>
 </head>
 <body>
 <header>
   <h1 id="title">DeckPanel</h1>
   <span id="status">Подключение…</span>
+  <button id="saverBtn" style="margin-right:8px" aria-label="Заставка">🌙</button>
   <button id="muteAll" class="danger hide">Mute all</button>
 </header>
 
@@ -57,6 +63,8 @@
   <button id="mAudience">Audience</button>
 </div>
 <div id="strips" class="hide"></div>
+
+<div id="saver" class="hide"><div id="clock"><div class="time"></div><div class="date"></div></div></div>
 
 <script>
 (function () {
@@ -221,6 +229,37 @@
     $('err').textContent = '';
     send({ type: 'pair', pin: $('pin').value.replace(/\s+/g, ''), clientName: clientName() });
   }, false);
+
+  // ---- заставка: через IDLE_SEC без касаний показываются часы; касание возвращает микшер ----
+  var IDLE_SEC = parseInt((location.search.match(/saver=(\d+)/) || [])[1], 10) || 60;
+  var idleAt = Date.now(), saverOn = false, clockTimer = null;
+  var DAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+  var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+
+  // Отрисовка часов. Здесь меняется внешний вид (цифры, стрелки, шрифт); сдвиг по экрану защищает от выгорания
+  function drawClock() {
+    var d = new Date();
+    var clock = $('clock');
+    clock.querySelector('.time').textContent = two(d.getHours()) + ':' + two(d.getMinutes());
+    clock.querySelector('.date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    var room = Math.max(0, window.innerHeight - clock.offsetHeight - 40);
+    clock.style.top = 20 + Math.round(((d.getMinutes() * 7) % 100) / 100 * room) + 'px';
+  }
+  function startSaver() {
+    saverOn = true; show('saver', true); drawClock();
+    clearInterval(clockTimer); clockTimer = setInterval(drawClock, 5000);
+  }
+  function stopSaver() {
+    saverOn = false; show('saver', false); clearInterval(clockTimer); idleAt = Date.now();
+  }
+  function touched() { idleAt = Date.now(); }
+  document.addEventListener('touchstart', touched, true);
+  document.addEventListener('mousedown', touched, true);
+  $('saver').addEventListener('click', stopSaver, false);
+  $('saver').addEventListener('touchstart', function (e) { e.preventDefault(); stopSaver(); }, false);
+  $('saverBtn').addEventListener('click', startSaver, false);
+  setInterval(function () { if (!saverOn && Date.now() - idleAt > IDLE_SEC * 1000) startSaver(); }, 2000);
 
   connect();
 })();
