@@ -242,6 +242,41 @@ public sealed class MonitorsService : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Запирает мышь на мониторе, где сейчас находится активное окно. Если мышь уже заперта, снимает замок.
+    /// Определение монитора идёт в потоке экрана, поэтому итог виден в состоянии чуть позже.
+    /// </summary>
+    public void ToggleLockActiveMonitor()
+    {
+        lock (_sync)
+        {
+            if (_lockedId is not null)
+            {
+                _lockedId = null;
+                _autoLocked = false;
+                _suppressPending = _cfg.AppMouseLock.Count > 0;
+                _screenCommands.Enqueue(screen => screen.ClipCursor(null));
+            }
+            else
+            {
+                _screenCommands.Enqueue(screen =>
+                {
+                    var window = screen.GetForegroundWindowArea();
+                    DisplayMonitor? target;
+                    lock (_sync) target = _monitors.FirstOrDefault(m => m.Width > 0 && window is not null && AreaOf(m) == window);
+                    if (target is null)
+                    {
+                        SetNotice(false, "Не удалось определить монитор активного окна.");
+                        return;
+                    }
+                    lock (_sync) { _lockedId = target.Id; _lastLockCheck = long.MinValue / 2; }
+                    screen.ClipCursor(AreaOf(target));
+                });
+            }
+        }
+        Raise();
+    }
+
     /// <summary>Затемнение монитора 0..100 (100 это чёрный экран, 0 снимает слой). false, если монитор неизвестен.</summary>
     public bool SetDim(string monitorId, int percent)
     {

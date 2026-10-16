@@ -8,6 +8,8 @@ namespace DeckPanel.Core.Actions;
 /// </summary>
 public sealed class ScreenActionHandler : IActionHandler
 {
+    private static readonly string[] Topologies = { "internal", "clone", "extend", "external" };
+    private static readonly string[] TopologyCycle = { "extend", "internal", "external", "clone" };
     private static readonly string[] MonitorNumbers = { "1", "2", "3", "4" };
     private readonly MonitorsService _monitors;
     private int _cursorIndex = -1;
@@ -19,6 +21,11 @@ public sealed class ScreenActionHandler : IActionHandler
         new ActionDescriptor("monitor.cursor_next", "Курсор на следующий монитор", ActionCategories.System, "🖱️", Array.Empty<ActionParamDef>()),
         new ActionDescriptor("monitor.lock_toggle", "Запереть мышь в мониторе (вкл/выкл)", ActionCategories.System, "🔒",
             new[] { new ActionParamDef("monitor", "Номер монитора", "select", MonitorNumbers, "1") }),
+        new ActionDescriptor("monitor.lock_active", "Запереть мышь на мониторе активного окна (вкл/выкл)", ActionCategories.System, "🔒", Array.Empty<ActionParamDef>()),
+        new ActionDescriptor("monitor.primary_next", "Сделать основным следующий монитор", ActionCategories.System, "⭐", Array.Empty<ActionParamDef>()),
+        new ActionDescriptor("monitor.topology", "Режим экранов", ActionCategories.System, "🖥️",
+            new[] { new ActionParamDef("mode", "Режим: internal (только основной), clone (дублирование), extend (расширение), external (только второй)", "select", Topologies, "extend") }),
+        new ActionDescriptor("monitor.topology_next", "Следующий режим экранов (расширение, только основной, только второй, дублирование)", ActionCategories.System, "🖥️", Array.Empty<ActionParamDef>()),
         new ActionDescriptor("monitor.blank_toggle", "Чёрный экран монитора (вкл/выкл)", ActionCategories.System, "⬛",
             new[] { new ActionParamDef("monitor", "Номер монитора", "select", MonitorNumbers, "1") }),
         new ActionDescriptor("monitor.release", "Снять затемнение и замок мыши", ActionCategories.System, "🔓", Array.Empty<ActionParamDef>()),
@@ -39,6 +46,27 @@ public sealed class ScreenActionHandler : IActionHandler
             {
                 if (monitors.Any(m => m.CursorLocked)) return Done(_monitors.LockCursor(null), null);
                 return Pick(monitors, parameters) is { } m ? Done(_monitors.LockCursor(m.Id), "Не удалось запереть мышь") : Done(false, "Нет монитора с таким номером");
+            }
+
+            case "monitor.lock_active":
+                _monitors.ToggleLockActiveMonitor();
+                return Done(true, null);
+
+            case "monitor.primary_next":
+            {
+                var current = monitors.FindIndex(m => m.IsPrimary);
+                var next = monitors[(current + 1) % monitors.Count];
+                return Done(_monitors.SetPrimary(next.Id), "Не удалось сменить основной монитор");
+            }
+
+            case "monitor.topology":
+                return Done(parameters.TryGetValue("mode", out var mode) && _monitors.SetTopology(mode), "Неизвестный режим экранов");
+
+            case "monitor.topology_next":
+            {
+                var now = _monitors.GetState().CurrentTopology;
+                var at = Array.IndexOf(TopologyCycle, now);
+                return Done(_monitors.SetTopology(TopologyCycle[(at + 1) % TopologyCycle.Length]), "Не удалось сменить режим экранов");
             }
 
             case "monitor.blank_toggle":

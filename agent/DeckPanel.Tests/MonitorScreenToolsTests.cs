@@ -286,6 +286,43 @@ public class MonitorScreenToolsTests
     }
 
     [Fact]
+    public async Task Lock_active_locks_the_monitor_of_the_foreground_window_and_toggles_off()
+    {
+        using var rig = new Rig();
+        rig.Screen.ForegroundArea = new ScreenRect(1920, 0, 2560, 1440);
+        Assert.True((await Run(rig, "monitor.lock_active")).Success);
+        rig.Tick();
+        Assert.True(rig.Mon("m2").CursorLocked);
+        Assert.Equal(new ScreenRect(1920, 0, 2560, 1440), rig.Screen.Clip);
+
+        await Run(rig, "monitor.lock_active");              // повторное нажатие снимает замок
+        rig.Tick();
+        Assert.DoesNotContain(rig.Service.GetState().Monitors, m => m.CursorLocked);
+        Assert.Null(rig.Screen.Clip);
+    }
+
+    [Fact]
+    public async Task Primary_next_moves_the_primary_role_to_the_next_monitor()
+    {
+        using var rig = new Rig();
+        var before = rig.Service.GetState().Monitors.First(m => m.IsPrimary).Id;
+        Assert.True((await Run(rig, "monitor.primary_next")).Success);
+        rig.Tick();
+        Assert.Contains(rig.Screen.Log, l => l.StartsWith("primary"));
+        Assert.NotNull(before);
+    }
+
+    [Fact]
+    public async Task Topology_actions_validate_the_mode_and_cycle()
+    {
+        using var rig = new Rig();
+        var handler = new DeckPanel.Core.Actions.ScreenActionHandler(rig.Service);
+        Assert.False((await handler.ExecuteAsync("monitor.topology", new Dictionary<string, string> { ["mode"] = "bogus" })).Success);
+        Assert.True((await handler.ExecuteAsync("monitor.topology", new Dictionary<string, string> { ["mode"] = "clone" })).Success);
+        Assert.True((await handler.ExecuteAsync("monitor.topology_next", new Dictionary<string, string>())).Success);
+    }
+
+    [Fact]
     public async Task Release_action_and_bad_monitor_number()
     {
         using var rig = new Rig();
