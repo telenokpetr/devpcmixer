@@ -130,6 +130,8 @@ internal static class Program
             () => new DeckPanel.Agent.Mic.MicEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Mic"), sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()),
             DeckPanel.Agent.Mic.MicEngine.ListInputs,
             sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()));
+        builder.Services.AddSingleton<DeckPanel.Core.Weather.IWeatherSource, DeckPanel.Agent.Weather.OpenMeteoSource>();
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Weather.WeatherService(config, state.SyncRoot, sp.GetRequiredService<DeckPanel.Core.Weather.IWeatherSource>()));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();
@@ -161,6 +163,7 @@ internal static class Program
         var micFx = app.Services.GetRequiredService<DeckPanel.Core.Mic.MicService>();
         actions.RegisterHandler(new MicActionHandler(micFx));
         micFx.Start();
+        app.Services.GetRequiredService<DeckPanel.Core.Weather.WeatherService>().Start();
         actions.RegisterHandler(new DeckPanel.Agent.Widget.WidgetActionHandler(widget));
         // Горячие клавиши запускают те же действия, что и кнопки пульта
         tools.ExecuteAction = (type, parameters) => actions.ExecuteActionAsync(type, parameters);

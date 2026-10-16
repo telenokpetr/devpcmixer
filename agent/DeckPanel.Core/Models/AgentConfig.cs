@@ -20,6 +20,7 @@ public sealed class AgentConfig
     public Tools.ToolsConfig Tools { get; set; } = new();
     public WidgetConfig Widget { get; set; } = new();
     public Mic.MicConfig Mic { get; set; } = new();
+    public Weather.WeatherConfig Weather { get; set; } = new();
 }
 
 /// <summary>Мини-микшер на рабочем столе ПК: показан ли он и где стоит.</summary>

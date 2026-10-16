@@ -53,6 +53,7 @@ public static class MessageTypes
     public const string SetAppMonitor = "set_app_monitor";
     public const string Tools = "tools";
     public const string Mic = "mic";
+    public const string WeatherType = "weather";
     public const string MicMetersType = "mic_meters";
     public const string MicConfigSet = "mic_config";
     public const string MicPresetSet = "mic_preset";
@@ -212,6 +213,14 @@ public sealed record MicMessage(DeckPanel.Core.Mic.MicConfig Config, DeckPanel.C
     public string Type => MessageTypes.Mic;
 
     public static MicMessage From(DeckPanel.Core.Mic.MicState s) => new(s.Config, s.Status, s.Meters, s.Inputs);
+}
+
+/// <summary>Погода: температура, описание, ветер.</summary>
+public sealed record WeatherMessage(string City, double Temperature, int Code, string Condition, double WindSpeed)
+{
+    public string Type => MessageTypes.WeatherType;
+
+    public static WeatherMessage From(DeckPanel.Core.Weather.WeatherInfo w) => new(w.City, w.Temperature, w.Code, w.Condition, w.WindSpeed);
 }
 
 /// <summary>Уровни микрофона для индикаторов (дБ). Рассылаются, пока обработка работает.</summary>

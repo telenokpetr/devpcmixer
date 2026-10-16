@@ -125,6 +125,8 @@
       $('err').textContent = '';
       online();
       send({ type: 'get_snapshot' });
+    } else if (msg.type === 'weather') {
+      weather = msg;
     } else if (msg.type === 'metrics') {
       metrics = msg.v || {};
     } else if (msg.type === 'mixer') {
@@ -235,7 +237,7 @@
 
   // ---- заставка в стиле «точечной матрицы»: тёмные плитки, белые точки, красный акцент ----
   var IDLE_SEC = parseInt((location.search.match(/saver=(\d+)/) || [])[1], 10) || 60;
-  var idleAt = Date.now(), saverOn = false, clockTimer = null, metrics = {};
+  var idleAt = Date.now(), saverOn = false, clockTimer = null, metrics = {}, weather = null;
   var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -360,7 +362,17 @@
     var lines = [DAYS[d.getDay()], d.getDate() + ' ' + MONTHS[d.getMonth()]];
     var yy = 24;
     for (var i = 0; i < lines.length; i++) { dotText(c, lines[i], 24, yy, pitch, '#fff'); yy += pitch * 9; }
-    dotText(c, (agentName || 'PC').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').substr(0, 11), 24, k.h - 24 - 21, 3, DIM);
+    if (weather) {
+      var temp = Math.round(weather.temperature);
+      var tline = (temp > 0 ? '+' : '') + temp + '°';
+      var tp = Math.max(4, pitch - 2);
+      var wy = k.h - 24 - tp * 7;
+      dotText(c, tline, 24, wy, tp, '#fff');
+      var cond = String(weather.condition || '');
+      var cp = 3;
+      while (textWidth(cond, cp) > k.w - 48 - textWidth(tline, tp) - 20 && cp > 2) cp--;
+      dotText(c, cond, 24 + textWidth(tline, tp) + 20, wy + tp * 7 - cp * 7, cp, DIM);
+    } else dotText(c, (agentName || 'PC').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').substr(0, 11), 24, k.h - 24 - 21, 3, DIM);
 
     // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
     k = ctxOf('analog'); c = k.c;
