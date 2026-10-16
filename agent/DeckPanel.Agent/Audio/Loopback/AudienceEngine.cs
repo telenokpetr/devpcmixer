@@ -1,4 +1,5 @@
 using DeckPanel.Core.Audio;
+using DeckPanel.Core.Mic;
 using Microsoft.Extensions.Logging;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -20,6 +21,7 @@ internal sealed class AudienceEngine : IAudienceEngine
     private sealed record ActiveCapture(ProcessLoopbackCapture Capture, int RootPid);
 
     private readonly ILogger _log;
+    private readonly MicTap? _micTap;
     private readonly AudienceMixer _mixer = new(ProcessLoopbackCapture.SampleRate);
     private readonly object _lock = new();
     private readonly Dictionary<string, ActiveCapture> _captures = new();
@@ -38,9 +40,10 @@ internal sealed class AudienceEngine : IAudienceEngine
 
     public event Action<AudienceStatus>? StatusChanged;
 
-    public AudienceEngine(ILogger log)
+    public AudienceEngine(ILogger log, MicTap? micTap = null)
     {
         _log = log;
+        _micTap = micTap;
         _worker = new Thread(Run) { IsBackground = true, Name = "DeckPanel.Audience" };
         _worker.Start();
     }
@@ -102,6 +105,7 @@ internal sealed class AudienceEngine : IAudienceEngine
         }
 
         if (!EnsureOutput(feed.DeviceId)) return;
+        AttachMic();
 
         // Какие приложения должны быть захвачены: с корнем дерева процессов
         var desired = new Dictionary<string, (AudienceSource Source, int Root)>();
@@ -258,8 +262,31 @@ internal sealed class AudienceEngine : IAudienceEngine
         try { output.Dispose(); } catch (Exception) { }
     }
 
+    /// <summary>Голос из обработки микрофона идёт в микс как ещё один источник; уровень применяет сам микрофон.</summary>
+    private void AttachMic()
+    {
+        if (_micTap is null) return;
+        if (_micTap.Level > 0f)
+        {
+            _micTap.Ring = _mixer.Ring(MicKey);
+            _mixer.SetLevel(MicKey, 1f);
+            _mixer.SetCompensation(MicKey, 1f);
+        }
+        else DetachMic();
+    }
+
+    private void DetachMic()
+    {
+        if (_micTap is null) return;
+        _micTap.Ring = null;
+        _mixer.Remove(MicKey);
+    }
+
+    private const string MicKey = "mic:processed";
+
     private void Shutdown()
     {
+        DetachMic();
         foreach (var key in _captures.Keys.ToList()) StopCapture(key);
         _retryAfter.Clear();
         StopOutput();

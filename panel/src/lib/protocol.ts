@@ -204,6 +204,8 @@ export interface MicConfig {
   eq: { enabled: boolean; lowDb: number; midDb: number; midHz: number; midQ: number; highDb: number }
   compressor: { enabled: boolean; thresholdDb: number; ratio: number; attackMs: number; releaseMs: number; kneeDb: number; makeupDb: number }
   limiter: { enabled: boolean; ceilingDb: number }
+  toAudience: boolean
+  audienceLevel: number
   preset: string
 }
 export interface MicMeters { inputDb: number; outputDb: number; reductionDb: number; gateOpen: boolean }

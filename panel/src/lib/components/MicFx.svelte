@@ -82,6 +82,11 @@
     </article>
 
     <article class="card">
+      <label class="check big"><input type="checkbox" checked={cfg.toAudience} onchange={e => change(c => { c.toAudience = (e.target as HTMLInputElement).checked })} /> <b>Голос в микс Audience</b> <span class="muted">зрители на стриме услышат вас вместе с игрой</span></label>
+      {@render slider('Громкость', Math.round(cfg.audienceLevel * 100), 0, 150, 5, '%', v => change(c => { c.audienceLevel = v / 100 }), !cfg.toAudience)}
+    </article>
+
+    <article class="card">
       <h3>Наборы настроек</h3>
       <div class="presets">
         {#each PRESETS as p}

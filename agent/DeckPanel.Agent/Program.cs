@@ -115,7 +115,7 @@ internal static class Program
         builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
         builder.Services.AddSingleton(sp => new MixerService(
             config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend(),
-            audienceFactory: () => new AudienceEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Audience"))));
+            audienceFactory: () => new AudienceEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Audience"), sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>())));
         builder.Services.AddSingleton(_ => new MonitorsService(
             config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend(),
             screenBackendFactory: () => new WindowsScreenBackend()));
@@ -124,10 +124,12 @@ internal static class Program
             () => new DeckPanel.Agent.Tools.WindowsScriptRunner(),
             () => new DeckPanel.Agent.Tools.WindowsMouseClicker(),
             () => new DeckPanel.Agent.Tools.WindowsHotkeyBackend()));
+        builder.Services.AddSingleton<DeckPanel.Core.Mic.MicTap>();
         builder.Services.AddSingleton(sp => new DeckPanel.Core.Mic.MicService(
             config, state.SyncRoot, state.Persist,
-            () => new DeckPanel.Agent.Mic.MicEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Mic")),
-            DeckPanel.Agent.Mic.MicEngine.ListInputs));
+            () => new DeckPanel.Agent.Mic.MicEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Mic"), sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()),
+            DeckPanel.Agent.Mic.MicEngine.ListInputs,
+            sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()));
         builder.Services.AddSingleton<ActionsService>();
         builder.Services.AddSingleton<BuiltinActionHandler>();
         builder.Services.AddSingleton<WindowsMediaActionHandler>();

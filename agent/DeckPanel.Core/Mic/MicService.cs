@@ -13,6 +13,7 @@ public sealed class MicService : IDisposable
     private readonly Action _persist;
     private readonly Func<IMicEngine>? _factory;
     private readonly Func<IReadOnlyList<MicInput>>? _inputs;
+    private readonly MicTap? _tap;
     private IMicEngine? _engine;
     private bool _engineFailed;
     private MicStatus _status = MicStatus.Off;
@@ -23,9 +24,10 @@ public sealed class MicService : IDisposable
     public event Action<MicState>? StateChanged;
     public event Action<MicMeters>? MetersChanged;
 
-    public MicService(AgentConfig agent, object sync, Action persist, Func<IMicEngine>? engineFactory = null, Func<IReadOnlyList<MicInput>>? inputs = null)
+    public MicService(AgentConfig agent, object sync, Action persist, Func<IMicEngine>? engineFactory = null, Func<IReadOnlyList<MicInput>>? inputs = null, MicTap? tap = null)
     {
         _inputs = inputs;
+        _tap = tap;
         _agent = agent;
         _sync = sync;
         _persist = persist;
@@ -92,6 +94,7 @@ public sealed class MicService : IDisposable
     {
         MicConfig cfg;
         lock (_sync) cfg = _agent.Mic.Clone();
+        if (_tap is not null) _tap.Level = cfg.Enabled && cfg.ToAudience ? (float)cfg.AudienceLevel : 0f;
 
         if (cfg.Enabled && _engine is null && !_engineFailed && _factory is not null)
         {

@@ -15,6 +15,7 @@ internal sealed class MicEngine : IMicEngine
     private const int Rate = MicChain.SampleRate;
 
     private readonly ILogger _log;
+    private readonly MicTap? _tap;
     private readonly MicChain _chain = new();
     private readonly object _lock = new();
     private readonly SemaphoreSlim _wake = new(0);
@@ -52,9 +53,10 @@ internal sealed class MicEngine : IMicEngine
         return list;
     }
 
-    public MicEngine(ILogger log)
+    public MicEngine(ILogger log, MicTap? tap = null)
     {
         _log = log;
+        _tap = tap;
         _worker = new Thread(Run) { IsBackground = true, Name = "DeckPanel.Mic" };
         _worker.Start();
     }
@@ -240,6 +242,7 @@ internal sealed class MicEngine : IMicEngine
 
         var samples = format.SampleRate == Rate ? mono : Resample(mono, format.SampleRate);
         _chain.Process(samples, 0, samples.Length);
+        _tap?.Write(samples, samples.Length);
 
         // в стерео: один канал в оба; лишнюю накопившуюся задержку (разные часы устройств) сбрасываем
         if (buffer.BufferedDuration > TimeSpan.FromMilliseconds(160)) buffer.ClearBuffer();

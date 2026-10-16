@@ -57,6 +57,9 @@ public sealed class MicConfig
     public EqConfig Eq { get; set; } = new();
     public CompressorConfig Compressor { get; set; } = new();
     public LimiterConfig Limiter { get; set; } = new();
+    /// <summary>Добавлять обработанный голос в микс Audience (для зрителей на стриме).</summary>
+    public bool ToAudience { get; set; }
+    public double AudienceLevel { get; set; } = 1.0;
     public string Preset { get; set; } = "";
 
     // NaN и бесконечность допускаем при копировании: настройки приходят из сети, и очищает их потом Clamp
@@ -88,6 +91,7 @@ public sealed class MicConfig
         Compressor.KneeDb = Math.Clamp(Safe(Compressor.KneeDb, 6), 0, 24);
         Compressor.MakeupDb = Math.Clamp(Safe(Compressor.MakeupDb), 0, 24);
         Limiter.CeilingDb = Math.Clamp(Safe(Limiter.CeilingDb, -1), -12, 0);
+        AudienceLevel = Math.Clamp(Safe(AudienceLevel, 1), 0, 1.5);
     }
 
     private static double Safe(double v, double fallback = 0) => double.IsFinite(v) ? v : fallback;
