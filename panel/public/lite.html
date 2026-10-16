@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="DeckPanel">
+<title>DeckPanel</title>
+<!-- Упрощённая панель для старых устройств (iPad 2 с iOS 9 и подобных): чистый ES5 без фреймворков и современных API -->
+<style>
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #07090C; color: #E8EAF0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-user-select: none; }
+  body { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  header { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 10px 16px; background: #0D1117; border-bottom: 1px solid #1d2430; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 500; -webkit-flex: 1; flex: 1; }
+  #status { font-size: 13px; color: #8b93a3; margin-right: 12px; }
+  #status.ok { color: #46d37c; }
+  button { font: inherit; color: inherit; background: #161c26; border: 1px solid #263042; border-radius: 12px; padding: 10px 14px; min-height: 44px; }
+  button.on { background: #7C47F6; border-color: #7C47F6; color: #fff; }
+  button.danger.on { background: #d6453d; border-color: #d6453d; }
+  #modes { display: -webkit-flex; display: flex; padding: 10px 16px; }
+  #modes button { margin-right: 8px; }
+  #strips { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; padding: 8px 12px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .strip { -webkit-flex: 1 0 96px; flex: 1 0 96px; max-width: 160px; margin: 0 6px; background: #0D1117; border: 1px solid #1d2430; border-radius: 14px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; padding: 12px 8px; }
+  .strip.off { opacity: .4; }
+  .strip .name { font-size: 15px; font-weight: 500; text-align: center; }
+  .strip .val { font-size: 22px; margin: 6px 0; }
+  .track { -webkit-flex: 1; flex: 1; width: 100%; position: relative; min-height: 180px; margin: 6px 0 12px; }
+  .rail { position: absolute; left: 50%; top: 0; bottom: 0; width: 10px; margin-left: -5px; background: #1b2230; border-radius: 5px; }
+  .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #7C47F6; border-radius: 5px; }
+  .knob { position: absolute; left: 50%; width: 48px; height: 28px; margin: 0 0 -14px -24px; background: #E8EAF0; border-radius: 8px; }
+  .strip button { width: 100%; }
+  #pair { padding: 32px 24px; text-align: center; }
+  #pair input { font-size: 28px; width: 220px; text-align: center; padding: 10px; border-radius: 12px; border: 1px solid #263042; background: #0D1117; color: #fff; letter-spacing: 6px; }
+  #pair p { color: #8b93a3; }
+  #err { color: #ff7b72; min-height: 20px; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">DeckPanel</h1>
+  <span id="status">Подключение…</span>
+  <button id="muteAll" class="danger hide">Mute all</button>
+</header>
+
+<div id="pair" class="hide">
+  <p>Введите PIN из окна 📱 на компьютере (меню трея → «Подключить устройство»)</p>
+  <input id="pin" type="tel" maxlength="8" autocomplete="off">
+  <p><button id="pairBtn">Подключить</button></p>
+  <div id="err"></div>
+</div>
+
+<div id="modes" class="hide">
+  <button id="mCreator">Creator</button>
+  <button id="mAudience">Audience</button>
+</div>
+<div id="strips" class="hide"></div>
+
+<script>
+(function () {
+  'use strict';
+  var host = location.host;
+  var NAMES = { game: 'Game', chat: 'Chat', music: 'Music', browser: 'Browser', system: 'System', mic: 'Mic', aux: 'Aux', line: 'Line' };
+  var ws = null, reconnect = null, ping = null;
+  var mixer = null, token = null, dragging = null, sendTimers = {};
+
+  function $(id) { return document.getElementById(id); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function show(id, on) { var el = $(id); el.className = el.className.replace(/\bhide\b/g, '').replace(/\s+$/, '') + (on ? '' : ' hide'); }
+  function setStatus(text, ok) { var s = $('status'); s.textContent = text; s.className = ok ? 'ok' : ''; }
+
+  function clientName() {
+    var n = lsGet('dp.name');
+    if (!n) { n = 'iPad lite ' + Math.floor(Math.random() * 900 + 100); lsSet('dp.name', n); }
+    return n;
+  }
+
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+  function connect() {
+    clearTimeout(reconnect);
+    setStatus('Подключение…', false);
+    try { ws = new WebSocket('ws://' + host + '/ws'); } catch (e) { setStatus('WebSocket недоступен', false); return; }
+    ws.onopen = function () {
+      token = lsGet('dp.token.' + host);
+      send({ type: 'hello', clientName: clientName(), token: token || undefined });
+    };
+    ws.onmessage = function (ev) {
+      var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      handle(msg);
+    };
+    ws.onclose = function () {
+      clearInterval(ping);
+      setStatus('Нет связи, повтор…', false);
+      reconnect = setTimeout(connect, 2000);
+    };
+  }
+
+  function online() {
+    setStatus('Подключено', true);
+    show('pair', false); show('modes', true); show('strips', true); show('muteAll', true);
+    clearInterval(ping);
+    ping = setInterval(function () { send({ type: 'ping' }); }, 10000);
+  }
+
+  function handle(msg) {
+    if (msg.type === 'welcome') {
+      $('title').textContent = msg.agent && msg.agent.name ? msg.agent.name : 'DeckPanel';
+      if (msg.paired) online();
+      else { setStatus('Нужен PIN', false); show('pair', true); show('modes', false); show('strips', false); show('muteAll', false); }
+    } else if (msg.type === 'paired') {
+      lsSet('dp.token.' + host, msg.token);
+      $('err').textContent = '';
+      online();
+      send({ type: 'get_snapshot' });
+    } else if (msg.type === 'mixer') {
+      mixer = msg;
+      render();
+    } else if (msg.type === 'error' && msg.code && msg.code.indexOf('pin_') === 0) {
+      $('err').textContent = msg.message || 'PIN не подошёл';
+    }
+  }
+
+  function label(id) { return NAMES[id] || (id.charAt(0).toUpperCase() + id.slice(1)); }
+
+  function render() {
+    if (!mixer) return;
+    var aud = mixer.activeMix === 'audience';
+    $('mCreator').className = aud ? '' : 'on';
+    $('mAudience').className = aud ? 'on' : '';
+    $('muteAll').className = 'danger' + (mixer.muteAll ? ' on' : '');
+    var box = $('strips');
+    var chans = mixer.channels || [];
+    // перестраиваем полосы только при смене набора каналов, иначе при каждом обновлении палец срывало бы с ползунка
+    var sig = chans.map(function (c) { return c.id; }).join(',');
+    if (box.getAttribute('data-sig') !== sig) {
+      box.setAttribute('data-sig', sig);
+      box.innerHTML = '';
+      chans.forEach(function (c) { box.appendChild(buildStrip(c.id)); });
+    }
+    chans.forEach(function (c) {
+      var el = document.getElementById('s-' + c.id);
+      if (!el) return;
+      var value = aud ? c.audience : c.creator;
+      var muted = aud ? c.audienceMuted : c.creatorMuted;
+      el.className = 'strip' + (c.available === false ? ' off' : '');
+      if (dragging !== c.id) paint(el, value);
+      var mb = el.getElementsByTagName('button')[0];
+      mb.className = muted ? 'on danger' : '';
+      mb.textContent = muted ? 'Выкл' : 'Mute';
+    });
+  }
+
+  function paint(el, value) {
+    var pct = Math.max(0, Math.min(100, value));
+    el.querySelector('.fill').style.height = pct + '%';
+    el.querySelector('.knob').style.bottom = pct + '%';
+    el.querySelector('.val').textContent = Math.round(pct);
+  }
+
+  function buildStrip(id) {
+    var el = document.createElement('div');
+    el.id = 's-' + id;
+    el.className = 'strip';
+    el.innerHTML = '<div class="name"></div><div class="val">0</div><div class="track"><div class="rail"><div class="fill"></div></div><div class="knob"></div></div><button>Mute</button>';
+    el.querySelector('.name').textContent = label(id);
+    var track = el.querySelector('.track');
+    function fromTouch(clientY) {
+      var r = track.getBoundingClientRect();
+      var v = 100 - ((clientY - r.top) / r.height) * 100;
+      v = Math.max(0, Math.min(100, Math.round(v)));
+      paint(el, v);
+      setVolume(id, v);
+    }
+    track.addEventListener('touchstart', function (e) { e.preventDefault(); dragging = id; fromTouch(e.touches[0].clientY); }, false);
+    track.addEventListener('touchmove', function (e) { e.preventDefault(); fromTouch(e.touches[0].clientY); }, false);
+    track.addEventListener('touchend', function () { dragging = null; }, false);
+    track.addEventListener('touchcancel', function () { dragging = null; }, false);
+    el.getElementsByTagName('button')[0].addEventListener('click', function () {
+      var aud = mixer && mixer.activeMix === 'audience';
+      var c = findChannel(id);
+      if (!c) return;
+      var muted = !(aud ? c.audienceMuted : c.creatorMuted);
+      if (aud) c.audienceMuted = muted; else c.creatorMuted = muted;
+      send({ type: 'set_mute', channel: id, mix: aud ? 'audience' : 'creator', muted: muted });
+      render();
+    }, false);
+    return el;
+  }
+
+  function findChannel(id) {
+    var list = mixer ? mixer.channels : [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  // не чаще раза в 70 мс на канал, последнее значение уходит обязательно
+  function setVolume(id, v) {
+    var aud = mixer && mixer.activeMix === 'audience';
+    var c = findChannel(id);
+    if (c) { if (aud) c.audience = v; else c.creator = v; }
+    var slot = sendTimers[id];
+    if (slot) { slot.pending = v; return; }
+    var mix = aud ? 'audience' : 'creator';
+    send({ type: 'set_volume', channel: id, mix: mix, value: v });
+    slot = sendTimers[id] = { pending: null };
+    slot.timer = setInterval(function () {
+      if (slot.pending === null) { clearInterval(slot.timer); delete sendTimers[id]; return; }
+      var next = slot.pending; slot.pending = null;
+      send({ type: 'set_volume', channel: id, mix: mix, value: next });
+    }, 70);
+  }
+
+  $('mCreator').addEventListener('click', function () { send({ type: 'set_mix', mix: 'creator' }); }, false);
+  $('mAudience').addEventListener('click', function () { send({ type: 'set_mix', mix: 'audience' }); }, false);
+  $('muteAll').addEventListener('click', function () { send({ type: 'set_mute_all', muted: !(mixer && mixer.muteAll) }); }, false);
+  $('pairBtn').addEventListener('click', function () {
+    $('err').textContent = '';
+    send({ type: 'pair', pin: $('pin').value.replace(/\s+/g, ''), clientName: clientName() });
+  }, false);
+
+  connect();
+})();
+</script>
+</body>
+</html>
