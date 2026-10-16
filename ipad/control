@@ -1,0 +1,9 @@
+Package: app.deckpanel.pad
+Name: DeckPanel
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Пульт DeckPanel для старых iPad: микшер, заставка с часами, погодой и показателями ПК
+Maintainer: DeckPanel
+Author: DeckPanel
+Section: Utilities
+Depends: firmware (>= 9.0)
