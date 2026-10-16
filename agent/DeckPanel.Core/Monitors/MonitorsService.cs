@@ -47,6 +47,8 @@ public sealed class MonitorsService : IDisposable
     private readonly Dictionary<string, int> _dim = new();
     private readonly Dictionary<string, string> _dimDevice = new();
     private readonly Dictionary<string, ScreenRect> _dimApplied = new();
+    private bool _suppressPending;                    // замок снят вручную: автозамок не ставится, пока то же приложение остаётся на переднем плане
+    private string? _suppressApp;
     private bool _autoLocked;                         // замок поставлен автоматически из-за активного приложения
     private long _lastForegroundCheck = long.MinValue / 2;
     public static readonly TimeSpan ForegroundCheckInterval = TimeSpan.FromMilliseconds(300);
@@ -223,6 +225,8 @@ public sealed class MonitorsService : IDisposable
             if (monitorId is null)
             {
                 _lockedId = null;
+                _autoLocked = false;
+                _suppressPending = _cfg.AppMouseLock.Count > 0;
                 _screenCommands.Enqueue(screen => screen.ClipCursor(null));
             }
             else
@@ -288,6 +292,8 @@ public sealed class MonitorsService : IDisposable
             _dimDevice.Clear();
             _dimApplied.Clear();
             _lockedId = null;
+            _autoLocked = false;
+            _suppressPending = _cfg.AppMouseLock.Count > 0;
             _screenCommands.Enqueue(screen => { screen.ClipCursor(null); screen.ClearDim(); });
         }
         Raise();
@@ -670,7 +676,16 @@ public sealed class MonitorsService : IDisposable
         try { foreground = screen.GetForegroundProcess(); where = screen.GetForegroundWindowArea(); }
         catch (Exception) { /* окно переднего плана недоступно (рабочий стол заблокирован): считаем, что активного приложения нет */ }
 
-        var active = foreground is not null && apps.Contains(foreground);
+        // ручное снятие замка сильнее автозамка: до смены приложения на переднем плане замок не возвращается
+        bool suppressed;
+        lock (_sync)
+        {
+            if (_suppressPending) { _suppressApp = foreground; _suppressPending = false; }
+            if (_suppressApp is not null && _suppressApp != foreground) _suppressApp = null;
+            suppressed = _suppressApp is not null;
+        }
+
+        var active = !suppressed && foreground is not null && apps.Contains(foreground);
         if (active)
         {
             ScreenRect? target = null;

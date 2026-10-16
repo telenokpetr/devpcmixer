@@ -415,6 +415,28 @@ public class MonitorScreenToolsTests
     }
 
     [Fact]
+    public void Manual_unlock_beats_the_automatic_lock_until_another_app_comes_to_front()
+    {
+        using var rig = new Rig();
+        rig.Service.SetAppMouseLock("game", true);
+        rig.Screen.Foreground = "game";
+        rig.Screen.ForegroundArea = new ScreenRect(0, 0, 1920, 1080);
+        rig.Tick();
+        Assert.NotNull(rig.Screen.Clip);
+
+        rig.Service.LockCursor(null);
+        rig.Tick();
+        rig.Tick();
+        Assert.Null(rig.Screen.Clip);                       // приложение всё ещё впереди, но замок не вернулся
+
+        rig.Screen.Foreground = "browser";
+        rig.Tick();
+        rig.Screen.Foreground = "game";
+        rig.Tick();
+        Assert.NotNull(rig.Screen.Clip);                    // новое переключение на приложение снова запирает мышь
+    }
+
+    [Fact]
     public void Turning_the_option_off_stops_the_automatic_lock_and_the_list_is_in_the_state()
     {
         using var rig = new Rig();
