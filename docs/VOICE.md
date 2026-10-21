@@ -74,7 +74,7 @@
 ### Прошивка и настройка
 
 1. Прошейте окружение `esp32mic` (классический ESP32) или `esp32s3mic` (S3): `pio run -e esp32mic -t upload --upload-port COM10` в папке `hardware`.
-2. В `config.json` агента включите мост консоли и микрофон:
+2. Быстрый способ: закройте агент (трей → «Выход») и запустите `scripts\Enable-EspMic.ps1 -Port COM10` — скрипт сам сделает резервную копию `config.json` и впишет настройки ниже. Вручную в `config.json` агента:
    ```json
    "hardware": {
      "enabled": true, "portName": "auto",
