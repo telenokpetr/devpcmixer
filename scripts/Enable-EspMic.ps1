@@ -6,10 +6,15 @@ param(
     [int]$Baud = 921600,
     [double]$GainDb = 6,
     [string]$OutputDevice = 'CABLE In',      # часть названия виртуального кабеля
-    [string]$ConfigPath = "$env:APPDATA\DeckPanel\config.json"
+    [string]$ConfigPath = "$env:APPDATA\DeckPanel\config.json",
+    [switch]$StopAgent
 )
 $ErrorActionPreference = 'Stop'
 
+if ($StopAgent) {
+    Get-Process DeckPanel.Agent -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
 if (Get-Process DeckPanel.Agent -ErrorAction SilentlyContinue) {
     throw 'Агент DeckPanel запущен. Закройте его (трей -> Выход) и повторите.'
 }
