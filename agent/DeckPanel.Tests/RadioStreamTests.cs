@@ -66,4 +66,28 @@ public class RadioStreamTests
         await relay.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.NotEqual(502, ctx.Response.StatusCode);
     }
+
+    [Fact]
+    public async Task RelaysChosenStationAndAcceptsAac()
+    {
+        using var client = new HttpClient(new Handler((request, _) =>
+        {
+            Assert.Equal(RadioStream.Stations["record"], request.RequestUri!.AbsoluteUri);
+            var content = new ByteArrayContent(new byte[] { 0xff, 0xf1, 1, 2 });
+            content.Headers.ContentType = new("audio/aac");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }));
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+        await RadioStream.Relay(ctx, client, RadioStream.Stations["record"]);
+        Assert.Equal("audio/aac", ctx.Response.ContentType);
+    }
+
+    [Fact]
+    public void StationListIsFixedAndSecure()
+    {
+        Assert.Equal(11, RadioStream.Stations.Count);
+        Assert.All(RadioStream.Stations.Values, url => Assert.StartsWith("http", url));
+        Assert.False(RadioStream.Stations.ContainsKey("http://example.org"));
+    }
 }

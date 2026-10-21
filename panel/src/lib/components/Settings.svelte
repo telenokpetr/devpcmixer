@@ -31,6 +31,7 @@
   let synced = $state(false)
   $effect(() => { if (client.settings && !synced) { weatherDraft = { ...client.settings.weather }; name=client.settings.agentName; autoStart=client.settings.autoStart; synced=true } })
   let schedule = $state({ ...deviceRadio.state.schedule })
+  const radioStations: [string, string][] = window.DeckPanelRadio?.stations ?? [['sputnik', 'Sputnik']]
   let radioError = $state(''), submitted = $state(false)
   const updated = $derived(client.weather?.updatedAt ? new Date(client.weather.updatedAt).toLocaleTimeString() : 'Нет данных')
   onMount(() => { client.requestSettings() })
@@ -77,6 +78,7 @@
         <article class="settings-card"><h3>Почасовая озвучка</h3><ClockVoice /><p>Местное время каждый час ровно с 08:00 до 22:00. Английский и испанский чередуются по чётности часа и меняются местами каждый день.</p><p>В 08:00 и 20:00 после времени — прогноз погоды. Скорость речи уменьшена.</p><p>После открытия страницы разрешите звук нажатием кнопки. Расписание действует, пока страница открыта.</p>{#if spokenClock.state.error}<p class="error" role="status">{spokenClock.state.error}</p>{/if}</article>
       {:else if ui.settingsSection==='radio'}
         <form class="settings-card" onsubmit={e=>{e.preventDefault();saveRadio()}}><h3>Радио Sputnik</h3><button type="button" onclick={()=>deviceRadio.toggle()} aria-pressed={deviceRadio.state.wanted}>{deviceRadio.state.wanted?'Остановить радио':'Включить радио'}</button><p role="status">{deviceRadio.state.error || (deviceRadio.state.playing?'В эфире':deviceRadio.state.waiting?'Подключение к эфиру…':'Звук на этом устройстве')}</p>
+          <label>Станция<select bind:value={schedule.station}>{#each radioStations as st}<option value={st[0]}>{st[1]}</option>{/each}</select></label>
           <label class="check"><input type="checkbox" bind:checked={schedule.enabled} /> Включать ежедневно</label>
           <label>Время включения<input type="time" bind:value={schedule.start} required /></label>
           <p>Радио играет один час с этого времени и потом выключается.</p>

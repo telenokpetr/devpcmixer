@@ -224,7 +224,7 @@
   .ls-card h3 { font-size:16px; margin:0 0 8px; }
   .ls-card label { display:block; padding:10px 0; }
   .ls-card input[type='checkbox'] { width:20px; height:20px; vertical-align:middle; margin-right:8px; }
-  .ls-card input[type='text'], .ls-card input[type='number'], .ls-card input[type='url'], .ls-card select { display:block; width:100%; box-sizing:border-box; margin-top:8px; min-height:44px; background:#181a1f; border:1px solid #3a3f48; border-radius:7px; color:#f4f3f5; padding:8px; }
+  .ls-card input[type='text'], .ls-card input[type='number'], .ls-card input[type='url'], .ls-card input[type='time'], .ls-card select { display:block; width:100%; box-sizing:border-box; margin-top:8px; min-height:44px; background:#181a1f; border:1px solid #3a3f48; border-radius:7px; color:#f4f3f5; padding:8px; }
   .ls-card button { margin:6px 8px 6px 0; min-height:44px; padding:8px 14px; }
   .ls-note, .ls-card p { font-size:13px; line-height:1.6; color:#a3a9b6; }
   .ls-range { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-top:8px; }
@@ -317,7 +317,13 @@
       </div>
       <div data-sec="voice"><div class="ls-card"><h3>Почасовая озвучка</h3><button id="voiceBtn" data-clock-voice="toggle" aria-pressed="false">Включить голос</button> <button id="voicePreviewBtn" data-clock-voice="preview" aria-label="Пример озвучки часов">▶</button><p data-clock-voice-status="1" class="hide" role="status"></p><p class="ls-note">Местное время каждый час с 08:00 до 22:00. Английский и испанский чередуются. В 08:00 и 20:00 — погода.</p></div></div>
       <div data-sec="weather"></div>
-      <div data-sec="radio"><div class="ls-card"><h3>Радио</h3><button id="liteRadioSchedule" type="button">Расписание радио</button><p class="ls-note">Кнопка радио — рядом с часами.</p></div></div>
+      <div data-sec="radio"><div class="ls-card"><h3>Радио</h3>
+        <button id="lsRadioToggle" type="button">Включить радио</button><p id="lsRadioStatus" class="ls-note" role="status"></p>
+        <label for="lsRadioStation">Станция<select id="lsRadioStation"></select></label>
+        <label><input id="lsRadioAuto" type="checkbox">Включать ежедневно</label>
+        <label for="lsRadioStart">Время включения<input id="lsRadioStart" type="time" value="08:00"></label>
+        <p class="ls-note">Радио играет один час с этого времени и выключается. Местное время этого устройства; страницу держите открытой.</p>
+        <p id="lsRadioError" class="ls-note" role="status"></p><button id="lsRadioSave" type="button">Сохранить и разрешить звук</button></div></div>
       <div data-sec="keys"></div>
       <div data-sec="design"><div class="ls-card"><h3>Тема и часы</h3>
         <label for="liteTheme">Тема<select id="liteTheme"></select></label>
@@ -508,8 +514,27 @@
   $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
   $('liteAnimatedBg').addEventListener('change', function () { writeDesign({ animatedBg: this.checked }); applyLiteTheme(); if (typeof syncBackdrop === 'function') syncBackdrop(); }, false);
   $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
-  $('liteRadioSchedule').addEventListener('click', function () { closeLiteSettings(); var b = $('radioSettings'); if (b && b.click) b.setAttribute('data-open-schedule', '1'), b.click(); }, false);
+  // Радио в настройках: станция и время включения (играет час); звук разрешается касанием кнопки
+  (function () {
+    var stations = window.DeckPanelRadio && DeckPanelRadio.stations || [], sel = $('lsRadioStation'), k, o;
+    for (k = 0; k < stations.length; k++) { o = document.createElement('option'); o.value = stations[k][0]; o.textContent = stations[k][1]; sel.appendChild(o); }
+  })();
+  function fillRadioForm() {
+    if (!radioState) return;
+    $('lsRadioAuto').checked = radioState.schedule.enabled; $('lsRadioStart').value = radioState.schedule.start;
+    if (radioState.schedule.station) $('lsRadioStation').value = radioState.schedule.station;
+  }
+  function paintRadioSettings(state) {
+    var active = state.wanted && state.ready && !state.error;
+    setText($('lsRadioToggle'), active ? 'Остановить радио' : 'Включить радио');
+    setText($('lsRadioStatus'), state.error || (state.playing ? 'В эфире' : state.waiting ? 'Подключение к эфиру…' : state.schedule.enabled ? 'Ежедневно с ' + state.schedule.start + ' на час' + (state.ready ? '' : ' · коснитесь «Сохранить», чтобы разрешить звук') : 'Звук на этом устройстве'));
+  }
 
+  bindVoice($('lsRadioToggle'), function () { radioAction('toggle'); });
+  bindVoice($('lsRadioSave'), function () {
+    var value = { enabled: $('lsRadioAuto').checked, start: $('lsRadioStart').value, station: $('lsRadioStation').value };
+    setText($('lsRadioError'), radioAction('configure', value) ? 'Сохранено' : 'Укажите время включения в формате ЧЧ:ММ.');
+  });
   var settingsFocus = null;
   if (window.DPLiteSettings) DPLiteSettings.init({ send: function (o) { send(o); }, getMixer: function () { return mixer; }, getSnapshot: function () { return snapshot; } });
   $('liteSettingsBtn').addEventListener('click', function () {
@@ -520,7 +545,7 @@
     var preferences = saverPreferences.get();
     $('liteAutoSaver').checked = preferences.automatic; $('liteSaverDelay').value = String(preferences.delaySeconds);
     $('liteAnimatedBg').checked = design.animatedBg !== false;
-    settingsFocus = document.activeElement; show('liteSettings', true); if (window.DPLiteSettings) DPLiteSettings.open('general'); $('liteSettingsClose').focus();
+    settingsFocus = document.activeElement; show('liteSettings', true); fillRadioForm(); if (window.DPLiteSettings) DPLiteSettings.open('general'); $('liteSettingsClose').focus();
   }, false);
   function closeLiteSettings() { show('liteSettings', false); if (settingsFocus && settingsFocus.focus) settingsFocus.focus(); }
   $('liteSettingsClose').addEventListener('click', closeLiteSettings, false);
@@ -541,6 +566,7 @@
   $('liteAutoSaver').addEventListener('change', saveLiteSettings, false); $('liteSaverDelay').addEventListener('change', saveLiteSettings, false);
   function paintRadio(state) {
     radioState = state;
+    paintRadioSettings(state);
     if (!$('radioToggle')) return;
     var active = state.wanted && state.ready && !state.error;
     setClass($('radioToggle'), active ? 'on' : '');
@@ -553,7 +579,7 @@
   }
   function buildRadio(tile) {
     var controls = document.createElement('div'); controls.className = 'clock-radio'; controls.setAttribute('data-saver-control', 'radio');
-    controls.innerHTML = '<div class="radio-row"><button id="radioToggle" type="button" aria-label="Включить радио Sputnik" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l13-5"/><rect x="3" y="8" width="18" height="13" rx="2"/><circle cx="8" cy="14.5" r="2.5"/><path d="M14 12h4m-4 4h4m-4 2h4"/></svg></button><button id="radioSettings" type="button" aria-label="Расписание радио" title="Расписание радио" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.4 2 .9L19 5.6l2 3.5-1.8 1.7v2.4L21 15l-2 3.4-2.4-.7-2 .9L14 21h-4l-.6-2.4-2-.9-2.4.7L3 15l1.8-1.8v-2.4L3 9.1l2-3.5 2.4.7 2-.9L10 3z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span id="radioStatus" role="status">Звук на этом устройстве</span><div id="radioSchedule" class="hide" data-saver-control="radio" role="group" aria-label="Расписание радио Sputnik"><button id="radioScheduleClose" type="button" aria-label="Закрыть расписание радио">×</button><label><input id="radioAuto" type="checkbox">Включать ежедневно</label><label>Время включения<input id="radioStart" type="time" value="08:00" aria-label="Время включения радио"></label><p>Радио играет один час с этого времени и выключается.</p><p>Местное время этого устройства. Оставь панель открытой. После перезапуска разреши звук снова.</p><p id="radioScheduleError" role="status"></p><button id="radioSave" type="button">Сохранить и разрешить звук</button></div>';
+    controls.innerHTML = '<div class="radio-row"><button id="radioToggle" type="button" aria-label="Включить радио Sputnik" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l13-5"/><rect x="3" y="8" width="18" height="13" rx="2"/><circle cx="8" cy="14.5" r="2.5"/><path d="M14 12h4m-4 4h4m-4 2h4"/></svg></button><button id="radioSettings" type="button" aria-label="Расписание радио" title="Расписание радио" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.4 2 .9L19 5.6l2 3.5-1.8 1.7v2.4L21 15l-2 3.4-2.4-.7-2 .9L14 21h-4l-.6-2.4-2-.9-2.4.7L3 15l1.8-1.8v-2.4L3 9.1l2-3.5 2.4.7 2-.9L10 3z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span id="radioStatus" role="status">Звук на этом устройстве</span><div id="radioSchedule" class="hide" data-saver-control="radio" role="group" aria-label="Расписание радио Sputnik"><button id="radioScheduleClose" type="button" aria-label="Закрыть расписание радио">×</button><label>Станция<select id="radioStation"></select></label><label><input id="radioAuto" type="checkbox">Включать ежедневно</label><label>Время включения<input id="radioStart" type="time" value="08:00" aria-label="Время включения радио"></label><p>Радио играет один час с этого времени и выключается.</p><p>Местное время этого устройства. Оставь панель открытой. После перезапуска разреши звук снова.</p><p id="radioScheduleError" role="status"></p><button id="radioSave" type="button">Сохранить и разрешить звук</button></div>';
     tile.appendChild(controls);
     tile.appendChild($('radioSchedule'));
     bindVoice($('radioScheduleClose'), function () { show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false'); });
@@ -570,13 +596,13 @@
       if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'radio' }, location.origin); return; }
       var opening = $('radioSchedule').className.indexOf('hide') >= 0;
       if (opening && radioState) {
-        $('radioAuto').checked = radioState.schedule.enabled; $('radioStart').value = radioState.schedule.start;
+        (function () { var st = window.DeckPanelRadio && DeckPanelRadio.stations || [], sl = $('radioStation'), q; if (!sl.options.length) for (q = 0; q < st.length; q++) { var op = document.createElement('option'); op.value = st[q][0]; op.textContent = st[q][1]; sl.appendChild(op); } if (radioState.schedule.station) sl.value = radioState.schedule.station; })(); $('radioAuto').checked = radioState.schedule.enabled; $('radioStart').value = radioState.schedule.start;
         setText($('radioScheduleError'), '');
       }
       show('radioSchedule', opening); setAttr($('radioSettings'), 'aria-expanded', opening ? 'true' : 'false');
     });
     bindVoice($('radioSave'), function () {
-      var value = { enabled: $('radioAuto').checked, start: $('radioStart').value };
+      var value = { enabled: $('radioAuto').checked, start: $('radioStart').value, station: $('radioStation').value };
       if (!radioAction('configure', value)) { setText($('radioScheduleError'), 'Укажи время включения в формате ЧЧ:ММ.'); return; }
       show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false');
     });

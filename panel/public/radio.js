@@ -6,11 +6,15 @@
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value || '')) return null;
     return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   }
+  // Станции фиксированы и совпадают с белым списком агента (RadioStream.cs); адрес берётся по идентификатору
+  var STATIONS = [['sputnik', 'Sputnik'], ['record', 'Радио Рекорд'], ['russian', 'Русское радио'], ['europa', 'Европа Плюс'], ['retro', 'Ретро FM'],
+    ['dfm', 'DFM'], ['maximum', 'Maximum'], ['hitfm', 'Хит FM'], ['dorozhnoe', 'Дорожное радио'], ['chanson', 'Шансон'], ['nashe', 'НАШЕ Радио']];
+  function knownStation(id) { for (var i = 0; i < STATIONS.length; i++) if (STATIONS[i][0] === id) return true; return false; }
   var DURATION = 60; // радио играет ровно час с времени включения
-  function validate(value) { return !!value && typeof value.enabled === 'boolean' && minutes(value.start) !== null; }
+  function validate(value) { return !!value && typeof value.enabled === 'boolean' && minutes(value.start) !== null && (value.station === undefined || knownStation(value.station)); }
   function normalize(value) {
     var end = (minutes(value.start) + DURATION) % 1440, pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    return { enabled: value.enabled, start: value.start, stopEnabled: true, stop: pad(Math.floor(end / 60)) + ':' + pad(end % 60) };
+    return { enabled: value.enabled, start: value.start, station: knownStation(value.station) ? value.station : 'sputnik', stopEnabled: true, stop: pad(Math.floor(end / 60)) + ':' + pad(end % 60) };
   }
   function phase(date, config) {
     var m = date.getHours() * 60 + date.getMinutes(), start = minutes(config.start), stop = minutes(config.stop);
@@ -22,7 +26,7 @@
   function create(options) {
     options = options || {};
     var storage; try { storage = options.storage || global.localStorage; } catch (e) {}
-    var config = normalize({ enabled: true, start: '08:00' });
+    var config = normalize({ enabled: true, start: '08:00', station: 'sputnik' });
     try { var saved = JSON.parse(storage.getItem(KEY)); if (validate(saved)) config = normalize(saved); } catch (e) {}
     var audio = options.audio || global.document.createElement('audio');
     var legacySafari = /iP(?:ad|hone|od).*OS [5-9]_/.test((global.navigator && global.navigator.userAgent) || '');
@@ -30,7 +34,7 @@
     // alternative stalls there. HTTP avoids its unsupported TLS chains.
     // HTTPS pages retain the same-origin relay to avoid mixed content.
     var directUrl = 'http://icecast-rian.cdnvideo.ru/voicerus';
-    var streamUrl = options.url || (legacySafari && global.location && global.location.protocol === 'http:' ? directUrl : '/api/radio/sputnik');
+    function streamUrl() { return options.url || (config.station === 'sputnik' && legacySafari && global.location && global.location.protocol === 'http:' ? directUrl : '/api/radio/' + config.station); }
     audio.preload = 'none'; audio.setAttribute('playsinline', '');
     // Keep one connected media element for old standalone WebKit. Reuse it for
     // both the unlock sound and the live stream rather than replacing players.
@@ -40,7 +44,7 @@
     var listeners = [], previous = phase(now(), config).key;
     function now() { return options.now ? options.now() : new Date(); }
     function state() { return { ready: ready, wanted: wanted, playing: playing, waiting: waiting, speaking: speaking, error: error,
-      schedule: { enabled: config.enabled, start: config.start, stopEnabled: config.stopEnabled, stop: config.stop } }; }
+      schedule: { enabled: config.enabled, start: config.start, station: config.station, stopEnabled: config.stopEnabled, stop: config.stop } }; }
     function notify() { var value = state(), key = JSON.stringify(value); if (key !== lastState) { lastState = key; if (options.onChange) options.onChange(value); } }
     function clearTimers() { global.clearTimeout(retry); global.clearTimeout(watchdog); retry = watchdog = null; }
     function release() {
@@ -77,7 +81,7 @@
       if (destroyed) return;
       if (!wanted || speaking) { release(); notify(); return; }
       if (!ready) { error = 'Нажми ▶, чтобы разрешить звук'; notify(); return; }
-      if (!source) play(streamUrl, false);
+      if (!source) play(streamUrl(), false);
     }
     function activate() {
       ready = true; retries = 0; error = '';
@@ -126,12 +130,14 @@
       },
       configure: function (value) {
         if (!validate(value)) return false;
+        var changed = value.station !== undefined && value.station !== config.station;
         config = normalize(value);
         try { storage.setItem(KEY, JSON.stringify(config)); } catch (e) {}
         previous = phase(now(), config).key;
         // Enabling an alarm does not start yesterday's broadcast. Prime the same
         // media element silently now, then start at the next local boundary.
         if (config.enabled && !ready) activate();
+        if (changed && wanted && ready) { release(); apply(); }
         notify(); return true;
       },
       setSpeaking: function (value) {
@@ -147,5 +153,5 @@
       }
     };
   }
-  global.DeckPanelRadio = { create: create, validate: validate, phase: phase };
+  global.DeckPanelRadio = { create: create, validate: validate, phase: phase, stations: STATIONS };
 })(window);
