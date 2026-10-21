@@ -86,6 +86,7 @@
   bool micStreaming = false;
   int16_t micFrame[MIC_FRAME];
   int micFrameFill = 0;
+  float dcPrevX = 0, dcPrevY = 0;   // блокировка постоянной составляющей: у INMP441 она заметна (около -3% шкалы)
 
   void micInit() {
     i2s_config_t cfg = {};
@@ -140,7 +141,11 @@
       int count = got / sizeof(int32_t);
       for (int i = 0; i + 1 < count; i += 2) {   // слоты чередуются: левый, правый
         // INMP441 отдаёт 24 бита в старших разрядах 32-битного слова; >>14 даёт 16 бит с запасом усиления
-        int32_t v = chunk[i] >> 14;
+        float x = (float)(chunk[i] >> 14);
+        float y = x - dcPrevX + 0.995f * dcPrevY;      // фильтр высоких частот около 13 Гц убирает смещение
+        dcPrevX = x;
+        dcPrevY = y;
+        int32_t v = (int32_t)y;
         if (v > 32767) v = 32767;
         if (v < -32768) v = -32768;
         micFrame[micFrameFill++] = (int16_t)v;
