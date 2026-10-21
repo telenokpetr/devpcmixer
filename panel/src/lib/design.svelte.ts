@@ -78,13 +78,15 @@ export interface Design {
   showDevices: boolean
   /** Блок «Показатели ПК» на главном экране (по умолчанию скрыт) */
   showMetrics: boolean
+  /** Анимированный фон тем (шестерни, звёзды, частицы); выключайте на слабых устройствах */
+  animatedBg: boolean
   layout: Layout
 }
 
 const KEY = 'deckpanel.design'
 const KEY_PER_PROFILE = 'deckpanel.design.perProfile'
 const profileKey = (id: string) => `deckpanel.design.p.${id}`
-const DEFAULT: Design = { scheme: 'studio', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, showMetrics: false, layout: DEFAULT_LAYOUT }
+const DEFAULT: Design = { scheme: 'studio', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, showMetrics: false, animatedBg: true, layout: DEFAULT_LAYOUT }
 
 function load(key = KEY): Design {
   try {
