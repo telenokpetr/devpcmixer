@@ -23,6 +23,7 @@ public sealed class SerialHardwareBridge : BackgroundService
     private readonly ActionsService _actions;
     private readonly MetricsService _metrics;
     private readonly ILogger<SerialHardwareBridge> _log;
+    private bool _portWarned;
 
     private SerialPort? _port;
     private DeckPanel.Core.Hardware.IHardwareMicSink? _micSink;
@@ -178,12 +179,15 @@ public sealed class SerialHardwareBridge : BackgroundService
             sp.Open();
             _port = sp;
             sp = null; // порт передан мосту, закрывать здесь нельзя
+            _portWarned = false;
             _log.LogInformation("Успешно открыт COM-порт {Port} для DeckPanel", portName);
             OnConnected();
         }
         catch (Exception ex)
         {
-            _log.LogDebug("Не удалось открыть COM-порт {Port}: {Message}", portName, ex.Message);
+            // Одно предупреждение на обрыв: иначе в журнале не видно, что плата не подключена
+            if (!_portWarned) { _portWarned = true; _log.LogWarning("Консоль не найдена: COM-порт {Port} недоступен ({Message}). Проверьте USB-кабель; агент будет пробовать каждые 3 с.", portName, ex.Message); }
+            else _log.LogDebug("Не удалось открыть COM-порт {Port}: {Message}", portName, ex.Message);
         }
         finally
         {

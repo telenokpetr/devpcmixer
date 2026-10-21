@@ -72,7 +72,7 @@ internal static class RadioStream
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
-            if (ctx.Response.HasStarted) ctx.Abort();
+            if (ctx.Response.HasStarted) { try { ctx.Abort(); } catch (ObjectDisposedException) { /* соединение уже закрыто */ } }
             else if (!ctx.RequestAborted.IsCancellationRequested) ctx.Response.StatusCode = 502;
         }
     }
