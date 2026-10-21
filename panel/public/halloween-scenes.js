@@ -24,8 +24,29 @@
     { t: 'ЧЁРНЫЙ КОТ', s: moon(0, -30, 105) + ground() +
       '<path d="M-60 175 C-65 90 -40 30 -5 20 C-10 -5 -5 -25 0 -35 L-14 -62 L8 -50 L28 -50 L50 -62 L40 -35 C46 -12 40 8 28 22 C60 40 75 110 70 175Z" fill="#05090a"/><path d="M60 175 C100 150 125 120 110 80 C105 65 90 70 98 85 C108 110 90 140 55 160Z" fill="#05090a"/><ellipse cx="2" cy="-22" rx="5" ry="9" fill="' + EYE + '"/><ellipse cx="30" cy="-22" rx="5" ry="9" fill="' + EYE + '"/>' },
     { t: 'КОТЁЛ ВЕДЬМЫ', s: '<path d="M-110 120 C-120 60 -90 30 -70 30 H70 C90 30 120 60 110 120 C100 165 -100 165 -110 120Z" fill="#05090a"/><ellipse cx="0" cy="30" rx="72" ry="14" fill="#3fbf5f"/><circle cx="-30" cy="0" r="14" fill="#7be08f" opacity=".85"/><circle cx="20" cy="-30" r="20" fill="#7be08f" opacity=".7"/><circle cx="45" cy="-5" r="9" fill="#7be08f" opacity=".85"/><circle cx="-10" cy="-60" r="9" fill="#7be08f" opacity=".6"/>' +
-      '<path d="M-60 175 q20 -40 0 -55 q40 10 30 55Z M0 180 q20 -50 -5 -65 q50 15 35 65Z M55 175 q15 -35 0 -48 q35 8 25 48Z" fill="#ff7a1a"/>' + ground() }
+      '<path d="M-60 175 q20 -40 0 -55 q40 10 30 55Z M0 180 q20 -50 -5 -65 q50 15 35 65Z M55 175 q15 -35 0 -48 q35 8 25 48Z" fill="#ff7a1a"/>' + ground() },
+    // старые фильмы (общественное достояние): оригинальные рисунки по мотивам
+    { t: 'НОСФЕРАТУ · 1922', s: moon(-150, -130, 34) +
+      '<path d="M-200 200 V-40 a200 220 0 0 1 400 0 V200Z" fill="#05090a"/><path d="M-60 175 L-85 40 Q-90 -10 -40 -40 L-40 -70 L40 -70 L40 -40 Q90 -10 85 40 L60 175Z" fill="#0b0f10"/>' +
+      '<ellipse cx="0" cy="-35" rx="34" ry="52" fill="#d8d8c0"/><path d="M-34 -45 L-62 -90 L-30 -75Z M34 -45 L62 -90 L30 -75Z" fill="#d8d8c0"/>' +
+      '<ellipse cx="-13" cy="-48" rx="7" ry="9" fill="#07100f"/><ellipse cx="13" cy="-48" rx="7" ry="9" fill="#07100f"/><path d="M-5 -30 L0 -12 L5 -30Z" fill="#c9c9b0"/><path d="M-8 -6 l3 12 l3 -12ZM5 -6 l3 12 l3 -12Z" fill="#fff"/>' +
+      '<path d="M-120 130 l-30 -20 M-120 130 l-34 -4 M-120 130 l-28 14 M120 130 l30 -20 M120 130 l34 -4 M120 130 l28 14" stroke="#d8d8c0" stroke-width="5" stroke-linecap="round"/>' + ground() },
+    { t: 'КАБИНЕТ ДОКТОРА КАЛИГАРИ · 1920', s: moon(130, -140, 30) +
+      '<path d="M-250 190 L-210 -80 L-130 -30 L-120 190Z" fill="#05090a"/><path d="M-90 190 L-60 -130 L20 -60 L40 190Z" fill="#0b1416"/><path d="M70 190 L110 -40 L200 -90 L230 190Z" fill="#05090a"/>' +
+      '<path d="M-190 20 l22 8 l-4 28 l-22 -6Z M-45 -60 l24 10 l-4 30 l-24 -8Z M135 20 l24 -10 l4 28 l-24 8Z" fill="' + EYE + '"/>' +
+      '<path d="M-6 190 V-10 M-6 -10 L-24 -62 L18 -52 Z" stroke="#e8e3d0" stroke-width="3" fill="#e8e3d0" opacity=".0"/><path d="M-12 190 L-8 80 L-14 10 L12 10 L8 80 L16 190Z" fill="#e8e3d0"/><circle cx="0" cy="-5" r="14" fill="#e8e3d0"/><path d="M-22 -14 H22 L10 -52 H-10Z" fill="#05090a"/><path d="M12 30 L70 20 M-12 30 L-70 20" stroke="#e8e3d0" stroke-width="6" stroke-linecap="round"/>' },
+    { t: 'ПРИЗРАК ОПЕРЫ · 1925', s: '<path d="M-130 200 V40 C-130 -40 -70 -100 0 -100 C70 -100 130 -40 130 40 V200Z" fill="#05090a"/>' +
+      '<ellipse cx="0" cy="-10" rx="62" ry="78" fill="#efeadb"/><path d="M-62 -30 C-62 -70 -20 -88 0 -88 C20 -88 62 -70 62 -30Z" fill="#05090a"/><path d="M-70 -40 H70 L52 -110 H-52Z" fill="#05090a"/><path d="M-70 -40 H70" stroke="#c43b3b" stroke-width="6"/>' +
+      '<ellipse cx="22" cy="-8" rx="13" ry="15" fill="#07100f"/><ellipse cx="-24" cy="-8" rx="10" ry="10" fill="#07100f"/><path d="M-30 50 Q0 70 30 50" stroke="#05090a" stroke-width="4" fill="none"/>' +
+      '<path d="M-150 100 L-60 80 L-60 130 L-150 170Z" fill="#1b0c0c"/><circle cx="110" cy="130" r="14" fill="#c43b3b"/><path d="M110 144 V190" stroke="#3d5a1a" stroke-width="5"/>' },
+    { t: 'НОЧЬ ЖИВЫХ МЕРТВЕЦОВ · 1968', s: moon(-120, -120, 44) +
+      '<path d="M-250 120 V50 L-190 10 L-130 50 V120Z" fill="#05090a"/><path d="M-200 60h14v18h-14Z" fill="' + EYE + '"/><path d="M180 20 V130 M180 70 l-45 -35 M180 90 l40 -30 M180 50 l20 -35" stroke="#05090a" stroke-width="8" fill="none"/>' + ground() +
+      '<path d="M-30 190 L-24 60 L-20 20 L20 20 L26 60 L34 190Z" fill="#05090a"/><circle cx="0" cy="2" r="18" fill="#05090a"/><path d="M-20 30 L-85 5 L-100 -15 M20 30 L85 5 L100 -15" stroke="#05090a" stroke-width="11" stroke-linecap="round" fill="none"/>' }
   ];
+  // афиши фильмов чередуются с хэллоуинскими
+  var ORDER = [0, 8, 1, 9, 2, 3, 10, 4, 5, 11, 6, 7], ALL = SCENES;
+  SCENES = [];
+  for (var oi = 0; oi < ORDER.length; oi++) SCENES.push(ALL[ORDER[oi]]);
 
   window.DeckPanelHalloween = {
     count: SCENES.length,
