@@ -46,7 +46,7 @@
       {#if id === 'halloween'}
         <clipPath id="hall-clip"><circle r="268" /></clipPath>
         <g aria-hidden="true" clip-path="url(#hall-clip)">{@html poster}</g>
-        <text y="138" text-anchor="middle" font-size="17" letter-spacing="3" fill="#ffb347" opacity=".9" font-family="var(--font-heading, serif)">{posterTitle}</text>
+        <text y="138" text-anchor="middle" font-size="15" letter-spacing="1.5" fill="#ffb347" opacity=".9" font-family="var(--font-heading, serif)">{posterTitle}</text>
       {/if}
       {#each skin.sd as s}<path d={s.d} stroke={s.s} stroke-width={s.w} opacity={s.o} fill={s.f} />{/each}
       {#each geo.defs as g, i}
