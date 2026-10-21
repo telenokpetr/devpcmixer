@@ -59,6 +59,30 @@
 Время можно говорить цифрами и словами. Если время уже прошло, Ирина скажет об этом. Для отложенных команд DeckPanel нужен токен из раздела 1
 (`pair.py`). Проверка разбора фраз: `python -m unittest tests.test_planner` в папке `voice/irene`.
 
+### Google Календарь
+
+Плагин `voice/irene/plugin_zcalendar.py` (вместе с `zgcal.py`, оба в `Irene-Voice-Assistant\plugins`) читает и пополняет Google Календарь и предупреждает перед событием.
+Стороннее ПО не нужно: вход по OAuth написан на стандартной библиотеке Python.
+
+**Подключение (один раз, 5 минут):**
+1. Откройте [Google Cloud Console](https://console.cloud.google.com/) и создайте проект (например, «DeckPanel»).
+2. Включите API: [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) → «Включить».
+3. [Экран согласия OAuth](https://console.cloud.google.com/apis/credentials/consent): тип «Внешний», название любое, ваш e-mail; в «Тестовых пользователях» добавьте свой адрес Google
+   (пока приложение в тестовом режиме, токен живёт 7 дней, потом вход повторяется; чтобы не повторять, нажмите «Опубликовать приложение»).
+4. [Учётные данные](https://console.cloud.google.com/apis/credentials) → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип **«Приложение для ПК»**.
+   Скачайте JSON и сохраните как `Irene-Voice-Assistant\google_client_secret.json` (рядом с `planner.json`).
+5. В папке `plugins` выполните `python zgcal.py setup` (Python Ирины: `installer_files\env\python.exe`). Откроется браузер: войдите, разрешите доступ к событиям
+   календаря. Токен сохранится в `google_token.json`, дальше вход не нужен. Ключи и токен никуда не отправляются, кроме Google.
+
+| Говорите | Что происходит |
+|---|---|
+| «что у меня сегодня», «что у меня завтра», «что на неделе» | Список событий |
+| «когда следующая встреча» | Ближайшее событие |
+| «запиши в календарь завтра в десять встреча с Петей» | Создаёт событие на час (длительность `eventMinutes`) |
+
+За `remindMinutes` (по умолчанию 10) минут до начала события помощник сам скажет «Через 10 минут: …». Доступ запрашивается только к событиям календаря
+(`calendar.events`). Проверка без Google: `python -m unittest tests.test_gcal` в папке `voice/irene`.
+
 ## 3. Голос Ирины
 
 В настройках `options/core.json` голос выбирается `ttsEngineId`: `pyttsx` (системный голос Windows, сейчас Microsoft Irina), `silero_v4`
