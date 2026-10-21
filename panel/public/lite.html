@@ -300,7 +300,8 @@
 <script src="/idle-clock.js?v=2"></script>
 <script src="/saver-settings.js?v=1"></script>
 <script src="/speaking-clock.js?v=3"></script>
-<script src="/radio.js?v=4"></script>
+    <script src="/radio.js?v=4"></script>
+<script src="/halloween-scenes.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -997,12 +998,21 @@
     land: { w: 1200, h: 760, analog: [0, 0, 800, 760], weather: [820, 0, 380, 390], audio: [820, 410, 380, 350] },
     port: { w: 640, h: 1500, analog: [0, 0, 640, 1000], weather: [0, 1020, 640, 230], audio: [0, 1270, 640, 230] }
   };
-  var faceSteam = true, faceNumerals = 'roman';
+  var faceSteam = true, faceNumerals = 'roman', faceHall = false, hallImg = null, hallHour = -1, hallTitle = '';
   function readFaceStyle() {
     var o = {};
     try { o = JSON.parse(lsGet('deckpanel.design') || '{}') || {}; } catch (e) { o = {}; }
     faceSteam = o.saverStyle !== 'classic';
-    faceNumerals = o.numerals === 'arabic' ? 'arabic' : 'roman';
+    faceHall = faceSteam && o.scheme === 'halloween' && !!window.DeckPanelHalloween;
+    faceNumerals = o.numerals === 'roman' ? 'roman' : o.numerals === 'arabic' || faceHall ? 'arabic' : 'roman';
+  }
+  // «афиша» часа: SVG из halloween-scenes.js рисуется на циферблате как картинка
+  function loadHall(hour) {
+    if (!faceHall || hour === hallHour) return;
+    hallHour = hour; hallTitle = window.DeckPanelHalloween.title(hour);
+    var img = new Image();
+    img.onload = function () { hallImg = img; drawClockFace(); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-270 -270 540 540" width="540" height="540">' + window.DeckPanelHalloween.svg(hour) + '</svg>');
   }
   var ROMAN = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
   function gearPath(c, x, y, rIn, rOut, teeth, rot) {
@@ -1021,22 +1031,32 @@
     c.strokeStyle = '#2b1a08'; c.lineWidth = R * .012; c.beginPath(); c.arc(cx, cy, R * .985, 0, 6.2832); c.stroke();
     c.strokeStyle = 'rgba(255,235,170,.55)'; c.lineWidth = R * .01; c.beginPath(); c.arc(cx, cy, R * .93, 0, 6.2832); c.stroke();
     var d = c.createRadialGradient(cx, cy, R * .1, cx, cy, R * .88);
-    d.addColorStop(0, '#f6e7b8'); d.addColorStop(.75, '#e2c887'); d.addColorStop(1, '#b8924d');
+    if (faceHall) { d.addColorStop(0, '#1b2b30'); d.addColorStop(1, '#0d1517'); } else { d.addColorStop(0, '#f6e7b8'); d.addColorStop(.75, '#e2c887'); d.addColorStop(1, '#b8924d'); }
     c.fillStyle = d; c.beginPath(); c.arc(cx, cy, R * .88, 0, 6.2832); c.fill();
-    c.strokeStyle = '#3a2410'; c.lineWidth = R * .014; c.beginPath(); c.arc(cx, cy, R * .88, 0, 6.2832); c.stroke();
+    if (faceHall && hallImg) {
+      c.save(); c.beginPath(); c.arc(cx, cy, R * .87, 0, 6.2832); c.clip();
+      c.drawImage(hallImg, cx - R * .88, cy - R * .88, R * 1.76, R * 1.76); c.restore();
+    }
+    var ink = faceHall ? '#e8e3d0' : '#3a2410';
+    c.strokeStyle = ink; c.lineWidth = R * .014; c.beginPath(); c.arc(cx, cy, R * .88, 0, 6.2832); c.stroke();
     // шестерни за стрелками
-    c.fillStyle = 'rgba(94,62,20,.16)';
+    c.fillStyle = faceHall ? 'rgba(240,138,36,.12)' : 'rgba(94,62,20,.16)';
     gearPath(c, cx - R * .36, cy + R * .3, R * .22, R * .28, 14, .2); c.fill();
     gearPath(c, cx + R * .3, cy + R * .34, R * .15, R * .2, 10, .5); c.fill();
     gearPath(c, cx + R * .12, cy - R * .38, R * .12, R * .16, 9, 0); c.fill();
     for (var m = 0; m < 60; m++) {
       var a = m / 60 * 6.2832 - 1.5708, big = m % 5 === 0;
-      c.strokeStyle = '#3a2410'; c.lineWidth = big ? R * .02 : R * .007; c.lineCap = 'round';
+      c.strokeStyle = ink; c.lineWidth = big ? R * .02 : R * .007; c.lineCap = 'round';
       c.beginPath(); c.moveTo(cx + Math.cos(a) * R * (big ? .79 : .83), cy + Math.sin(a) * R * (big ? .79 : .83));
       c.lineTo(cx + Math.cos(a) * R * .86, cy + Math.sin(a) * R * .86); c.stroke();
     }
+    if (faceHall && hallTitle) {
+      c.fillStyle = '#ffb347'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold ' + Math.round(R * .06) + 'px Georgia, "Times New Roman", serif';
+      c.fillText(hallTitle, cx, cy + R * .5);
+    }
     if (faceNumerals) {
-      c.fillStyle = '#3a2410'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = 'bold ' + Math.round(R * (faceNumerals === 'roman' ? .13 : .17)) + 'px Georgia, "Times New Roman", serif';
       for (var n = 0; n < 12; n++) {
         var na = n / 12 * 6.2832 - 1.5708;
@@ -1059,8 +1079,8 @@
     var ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * 6.2832 - 1.5708;
     var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * 6.2832 - 1.5708;
     var sa = d.getSeconds() / 60 * 6.2832 - 1.5708;
-    hand(ha, R * .5, R * .045, '#3a2410');
-    hand(ma, R * .76, R * .03, '#4d3315');
+    hand(ha, R * .5, R * .045, faceHall ? '#e8e3d0' : '#3a2410');
+    hand(ma, R * .76, R * .03, faceHall ? '#f08a24' : '#4d3315');
     c.strokeStyle = '#a3321e'; c.lineWidth = R * .012; c.lineCap = 'round';
     c.beginPath(); c.moveTo(cx - Math.cos(sa) * R * .16, cy - Math.sin(sa) * R * .16); c.lineTo(cx + Math.cos(sa) * R * .8, cy + Math.sin(sa) * R * .8); c.stroke();
     c.fillStyle = '#c8962f'; c.strokeStyle = '#1e1105'; c.lineWidth = R * .01;
@@ -1133,7 +1153,7 @@
   }
 
   function layoutTiles() {
-    readFaceStyle();
+    readFaceStyle(); loadHall(new Date().getHours());
     var L = LAYOUTS[window.innerWidth >= window.innerHeight ? 'land' : 'port'];
     var box = $('sbox');
     var scale = Math.min((window.innerWidth - 24) / L.w, (window.innerHeight - 24) / L.h);
@@ -1208,7 +1228,7 @@
     // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
     k = ctxOf('analog'); c = k.c;
     var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
-    if (faceSteam) { drawSteamHands(c, cx, cy, R, d); drawWeather(d); return; }
+    if (faceSteam) { loadHall(d.getHours()); drawSteamHands(c, cx, cy, R, d); drawWeather(d); return; }
     var seconds = ('0' + d.getSeconds()).slice(-2), secondsPitch = Math.max(5, Math.round(R * .026));
     var windowX = cx + R * .18, windowY = cy - R * .17, windowW = R * .40, windowH = R * .34;
     c.save();
