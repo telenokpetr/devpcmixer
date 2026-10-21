@@ -360,5 +360,17 @@
     };
   }
 
-  global.DPClocks = { create: create, themes: ['brass', 'night', 'mono', 'halloween', 'blueprint', 'gs-rainbow', 'gs-violet', 'gs-red', 'gs-green'] };
+  // цвета для блоков заставки (погода, показатели, факты): текст, приглушённый, линия, акцент, предупреждение
+  function colors(theme) {
+    if (GS[theme]) {
+      var G = GS[theme], green = theme === 'gs-green';
+      return { text: green ? '#f1f5f2' : '#e6e7e9', muted: green ? '#c9d6ce' : '#9aa0a8', line: 'rgba(255,255,255,0.22)', accent: G.acc, warn: green ? '#ff8a80' : '#ff5a52' };
+    }
+    if (!RAMPS[theme]) return null;
+    var P = palette(theme);
+    if (theme === 'blueprint') return { text: '#2b4259', muted: '#46698c', line: 'rgba(89,128,166,0.4)', accent: '#5980a6', warn: '#c0443c' };
+    return { text: P.a8, muted: P.a7, line: 'rgba(255,255,255,0.16)', accent: P.a6, warn: '#e5644b' };
+  }
+
+  global.DPClocks = { create: create, colors: colors, themes: ['brass', 'night', 'mono', 'halloween', 'blueprint', 'gs-rainbow', 'gs-violet', 'gs-red', 'gs-green'] };
 })(window);

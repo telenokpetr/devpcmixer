@@ -18,8 +18,8 @@
       if (event.data?.type === 'deckpanel:saver-ready') ready = true
       if (event.data?.type === 'deckpanel:internet-check' && client.status==='online') client.checkInternet()
       if (event.data?.type === 'deckpanel:saver-unlock') ui.saverActive = false
-      if (event.data?.type === 'deckpanel:settings-open' && ['radio', 'audio'].includes(event.data.section)) {
-        ui.saverActive = false; ui.openSettings(event.data.section)
+      if (event.data?.type === 'deckpanel:settings-open' && ['radio', 'audio', 'general'].includes(event.data.section)) {
+        ui.saverActive = false; ui.openSettings(event.data.section === 'general' ? 'clock' : event.data.section)
       }
       if (event.data?.type === 'deckpanel:saver-dismiss' && !saverPreferences.value.locked) ui.saverActive = false
       if (event.data?.type === 'deckpanel:voice-toggle') spokenClock.toggle()

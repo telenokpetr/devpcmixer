@@ -191,8 +191,9 @@
   body[data-controls='sliders'] #s-aux { border-top-color: #55a9f4; } body[data-controls='sliders'] #s-aux .fill { background: #55a9f4; }
   body[data-controls='sliders'] #s-mic { border-top-color: #f47d77; } body[data-controls='sliders'] #s-mic .fill { background: #f47d77; }
   @media (max-width: 800px) { #liteAnalog { margin: 10px auto; } #strips { -webkit-flex-shrink: 0; flex-shrink: 0; min-height: 360px; } body { height: auto; min-height: 100%; } }
-  body[data-controls], #saver, #saver .tile, .strip, header { background-image: url('textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
-  body[data-legacy-home='1'], body[data-legacy-home='1'] #saver, body[data-legacy-home='1'] #saver .tile, body[data-legacy-home='1'] .strip, body[data-legacy-home='1'] header { background-image: url('textures/gears-pattern.png'); }
+  body[data-controls], .strip, header { background-image: url('textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
+  body[data-legacy-home='1'], body[data-legacy-home='1'] .strip, body[data-legacy-home='1'] header { background-image: url('textures/gears-pattern.png'); }
+  #saver, #saver .tile { background-image: none !important; }
   #consoleBody { display: -webkit-flex; display: flex; -webkit-flex: 1; flex: 1; min-height: 0; margin: 0 24px 20px; }
   #consoleBody #strips { margin: 0; min-width: 0; }
   #utilityColumn { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 0 0 240px; flex: 0 0 240px; min-height: 0; margin-left: 14px; }
@@ -245,7 +246,7 @@
   <span id="status">Подключение…</span>
   <button id="saverBtn" style="margin-right:8px" aria-label="Заставка">☾</button>
   <button id="themeBtn" style="margin-right:8px" aria-label="Переключить тему">Ползунки</button>
-  <button id="liteSettingsBtn" style="margin-right:8px" aria-label="Настройки панели">⚙</button>
+  <button id="liteSettingsBtn" style="margin-right:8px" aria-label="Настройки" title="Настройки: звук, микрофон, мониторы, погода, радио, оформление"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button id="muteAll" class="danger hide" aria-label="Выключить весь звук" title="Выключить весь звук"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button>
 </header>
 
@@ -289,6 +290,8 @@
 <div id="saver" class="hide"><div id="sbox"></div><span id="saverHealth">Lite 19</span></div>
 <div id="liteSettings" class="lite-settings hide" role="dialog" aria-modal="true" aria-label="Настройки Lite">
   <div class="lite-settings-card"><button id="liteSettingsClose" aria-label="Закрыть настройки">✕</button><h2>Настройки Lite</h2><p>Сохраняются на этом устройстве.</p>
+    <button id="liteFullSettings" type="button">Все настройки: звук, микрофон, мониторы, погода, радио, клавиши, оформление, профили</button>
+    <p id="liteFullSettingsNote" class="hide">На этом устройстве (iOS 9 и старые браузеры) полная панель не запускается. Откройте её с ПК или телефона по тому же адресу, затем ⚙ → «Настройки».</p>
     <h3>Тема и часы</h3>
     <label for="liteTheme">Тема<select id="liteTheme"></select></label>
     <label for="liteClockStyle">Вид часов на заставке<select id="liteClockStyle"><option value="theme">Из темы: скелетон или G-Shock</option><option value="steampunk">Steampunk: латунь, римские цифры</option><option value="classic">Классика: точки и стрелки</option></select></label>
@@ -306,6 +309,8 @@
 <script src="/saver-settings.js?v=1"></script>
 <script src="/clocks.js?v=1"></script>
 <script src="/backdrop.js?v=1"></script>
+<script src="/facts.js?v=1"></script>
+<script src="/saver-panels.js?v=1"></script>
 <script src="/speaking-clock.js?v=3"></script>
     <script src="/radio.js?v=4"></script>
 <script src="/halloween-scenes.js?v=1"></script>
@@ -456,7 +461,9 @@
     var saverEl = $('saver');
     if (saverEl && th) {
       saverEl.style.backgroundColor = th[2];
-      var tl = saverEl.querySelectorAll('.tile'); for (i = 0; i < tl.length; i++) tl[i].style.backgroundColor = th[3];
+      var animated = window.DPBackdrop && readDesign().animatedBg !== false, rgb = [parseInt(th[3].substr(1, 2), 16), parseInt(th[3].substr(3, 2), 16), parseInt(th[3].substr(5, 2), 16)];
+      var tileColor = animated && DPBackdrop.themes.indexOf(scheme) >= 0 ? 'rgba(' + rgb.join(',') + ',0.72)' : th[3];
+      var tl = saverEl.querySelectorAll('.tile'); for (i = 0; i < tl.length; i++) tl[i].style.backgroundColor = tileColor;
     }
     document.documentElement.setAttribute('data-theme', scheme);
   }
@@ -474,10 +481,19 @@
   }, false);
   $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
   $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
+  // «Все настройки»: полная панель (раздел «Настройки»). Старые браузеры её не запускают, поэтому показываем подсказку
+  $('liteFullSettings').addEventListener('click', function () {
+    var modern = typeof window.Proxy !== 'undefined' && typeof window.fetch !== 'undefined';
+    if (!modern) { show('liteFullSettingsNote', true); return; }
+    if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'general' }, location.origin); return; }
+    location.href = '/?view=settings';
+  }, false);
   $('liteRadioSchedule').addEventListener('click', function () { closeLiteSettings(); var b = $('radioSettings'); if (b && b.click) b.setAttribute('data-open-schedule', '1'), b.click(); }, false);
 
   var settingsFocus = null;
   $('liteSettingsBtn').addEventListener('click', function () {
+    // современные браузеры: сразу полная панель настроек; старые (iOS 9) показывают упрощённое окно ниже
+    if (typeof window.Proxy !== 'undefined' && typeof window.fetch !== 'undefined' && !embeddedSaver && !/[?&]liteSettings=1/.test(location.search)) { location.href = '/?view=settings'; return; }
     var design = readDesign();
     $('liteTheme').value = design.scheme || 'studio';
     $('liteClockStyle').value = design.saverStyle === 'theme' || design.saverStyle === 'classic' ? design.saverStyle : (design.saverStyle ? 'steampunk' : 'steampunk');
@@ -1087,7 +1103,23 @@
     if (!ok || readDesign().animatedBg === false) { if (themeBackdrop) { themeBackdrop.destroy(); themeBackdrop = null; } return; }
     if (!themeBackdrop) themeBackdrop = DPBackdrop.create(host, scheme); else themeBackdrop.setTheme(scheme);
   }
-  function refreshFace() { readFaceStyle(); syncThemeClock(); applyLiteTheme(); syncBackdrop(); drawClockFace(); drawClock(); }
+  var themePanels = null;
+  function syncThemePanels() {
+    var tile = tiles.weather;
+    if (!faceTheme || !tile || !window.DPPanels) {
+      if (themePanels) { themePanels.destroy(); themePanels = null; }
+      if (tile && tile.cv) tile.cv.style.visibility = '';
+      return;
+    }
+    tile.cv.style.visibility = 'hidden';                 // холст со старой погодой скрыт: рисуют блоки в стиле темы
+    if (!themePanels) themePanels = DPPanels.create(tile.el, faceThemeId); else themePanels.setTheme(faceThemeId);
+  }
+  function updateThemePanels() {
+    if (!themePanels) return;
+    themePanels.update({ weather: weather, metrics: metrics, online: wsOpen(), now: new Date() });
+  }
+  function wsOpen() { try { return !!(ws && ws.readyState === 1); } catch (e) { return true; } }
+  function refreshFace() { readFaceStyle(); syncThemeClock(); syncThemePanels(); applyLiteTheme(); syncBackdrop(); drawClockFace(); drawClock(); }
   function readFaceStyle() {
     var o = {};
     try { o = JSON.parse(lsGet('deckpanel.design') || '{}') || {}; } catch (e) { o = {}; }
@@ -1245,7 +1277,7 @@
   }
 
   function layoutTiles() {
-    readFaceStyle(); loadHall(new Date().getHours());
+    readFaceStyle(); applyLiteTheme(); loadHall(new Date().getHours());
     var L = LAYOUTS[window.innerWidth >= window.innerHeight ? 'land' : 'port'];
     var box = $('sbox');
     var scale = Math.min((window.innerWidth - 24) / L.w, (window.innerHeight - 24) / L.h);
@@ -1291,7 +1323,7 @@
     var tile = tiles.analog, c = tile.cv.getContext('2d'), k = {w:tile.w, h:tile.h};
     c.setTransform(tile.cv.width / tile.w, 0, 0, tile.cv.height / tile.h, 0, 0); c.clearRect(0,0,tile.w,tile.h);
     var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
-    syncThemeClock();
+    syncThemeClock(); syncThemePanels();
     if (faceTheme) return;                      // циферблат рисует модуль часов, холст остаётся прозрачным
     if (faceSteam) { drawSteamFace(c, cx, cy, R); return; }
     c.fillStyle = '#25262b'; c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fill();
@@ -1322,7 +1354,7 @@
     // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
     k = ctxOf('analog'); c = k.c;
     var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
-    if (faceTheme) { drawWeather(d); return; }   // стрелки и шестерни рисует модуль часов
+    if (faceTheme) { updateThemePanels(); return; }   // стрелки и шестерни рисует модуль часов, погоду и показатели рисуют блоки темы
     if (faceSteam) { loadHall(d.getHours()); drawSteamHands(c, cx, cy, R, d); drawWeather(d); return; }
     var seconds = ('0' + d.getSeconds()).slice(-2), secondsPitch = Math.max(5, Math.round(R * .026));
     var windowX = cx + R * .18, windowY = cy - R * .17, windowW = R * .40, windowH = R * .34;
