@@ -289,16 +289,23 @@
 <div id="saver" class="hide"><div id="sbox"></div><span id="saverHealth">Lite 19</span></div>
 <div id="liteSettings" class="lite-settings hide" role="dialog" aria-modal="true" aria-label="Настройки Lite">
   <div class="lite-settings-card"><button id="liteSettingsClose" aria-label="Закрыть настройки">✕</button><h2>Настройки Lite</h2><p>Сохраняются на этом устройстве.</p>
+    <h3>Тема и часы</h3>
+    <label for="liteTheme">Тема<select id="liteTheme"></select></label>
+    <label for="liteClockStyle">Вид часов на заставке<select id="liteClockStyle"><option value="theme">Из темы: скелетон или G-Shock</option><option value="steampunk">Steampunk: латунь, римские цифры</option><option value="classic">Классика: точки и стрелки</option></select></label>
+    <label for="liteNumerals">Цифры на циферблате<select id="liteNumerals"><option value="roman">Римские</option><option value="arabic">Арабские</option></select></label>
     <h3>Часы и заставка</h3><label><input id="liteAutoSaver" type="checkbox">Часы после бездействия</label>
     <label for="liteSaverDelay">Задержка<select id="liteSaverDelay"><option value="30">30 секунд</option><option value="60">1 минута</option><option value="180">3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="1800">30 минут</option></select></label>
     <h3>Голос и языки</h3><button id="voiceBtn" data-clock-voice="toggle" aria-pressed="false">Включить голос</button> <button id="voicePreviewBtn" data-clock-voice="preview" aria-label="Пример озвучки часов">▶</button><p data-clock-voice-status="1" class="hide" role="status"></p><p>Местное время каждый час с 08:00 до 22:00. Английский и испанский чередуются. В 08:00 и 20:00 — погода.</p>
-    <p>Радио и его расписание — под стрелкой у часов. Общие устройства, погода и заставка Windows настраиваются в обычной панели на ПК.</p>
+    <h3>Радио</h3><button id="liteRadioSchedule" type="button">Расписание радио</button>
+    <p>Кнопка радио — рядом с часами. Общие устройства, погода и заставка Windows настраиваются в обычной панели на ПК.</p>
   </div>
 </div>
 
 <script src="/vintage-meter.js?v=4"></script>
 <script src="/idle-clock.js?v=2"></script>
 <script src="/saver-settings.js?v=1"></script>
+<script src="/clocks.js?v=1"></script>
+<script src="/backdrop.js?v=1"></script>
 <script src="/speaking-clock.js?v=3"></script>
     <script src="/radio.js?v=4"></script>
 <script src="/halloween-scenes.js?v=1"></script>
@@ -427,8 +434,54 @@
     return radio ? radio[action](value) : false;
   }
   bindVoice($('voiceBtn'), 'toggle'); bindVoice($('voicePreviewBtn'), 'preview');
+  // ---- темы Lite: те же идентификаторы, что у панели; хранятся в deckpanel.design ----
+  var LITE_THEMES = [
+    ['studio', 'Студия', '#15171b', '#22252a'], ['nra', 'Stream Console', '#18171c', '#222127'], ['sliders', 'Фейдеры', '#16191a', '#202425'],
+    ['forest', 'Тёмно-зелёная', '#050A07', '#0B130E'], ['pixel', 'Pixel', '#131314', '#1E1F20'], ['amber', 'Янтарная', '#0f1115', '#171a21'],
+    ['amoled', 'AMOLED', '#000000', '#0A0A0C'], ['light', 'Светлая', '#F4F5F8', '#FFFFFF'],
+    ['brass', 'Латунь и медь', '#14100c', '#1c1610'], ['night', 'Ночь', '#0f1216', '#151a20'], ['mono', 'Графит', '#121212', '#1a1a1a'],
+    ['halloween', 'Хэллоуин', '#0d1517', '#131d20'], ['gs-rainbow', 'G-Shock Радуга', '#0e0f11', '#16181b'], ['gs-violet', 'G-Shock Фиолет', '#0e0f11', '#16181b'],
+    ['gs-red', 'G-Shock Красный', '#0e0f11', '#16181b'], ['gs-green', 'G-Shock Сталь', '#3f6e55', '#335a46'], ['blueprint', 'Чертёж', '#f2f2f3', '#f8f9fa']
+  ];
+  function readDesign() { var o = {}; try { o = JSON.parse(lsGet('deckpanel.design') || '{}') || {}; } catch (e) { o = {}; } return o; }
+  function writeDesign(patch) {
+    var o = readDesign(), k; for (k in patch) if (patch.hasOwnProperty(k)) o[k] = patch[k];
+    lsSet('deckpanel.design', JSON.stringify(o));
+  }
+  function clockThemeOf(scheme) { var t = window.DPClocks ? window.DPClocks.themes : []; for (var i = 0; i < t.length; i++) if (t[i] === scheme) return scheme; return 'brass'; }
+  // цвета заставки берутся из выбранной темы
+  function applyLiteTheme() {
+    var o = readDesign(), scheme = o.scheme || 'studio', i, th = null;
+    for (i = 0; i < LITE_THEMES.length; i++) if (LITE_THEMES[i][0] === scheme) th = LITE_THEMES[i];
+    var saverEl = $('saver');
+    if (saverEl && th) {
+      saverEl.style.backgroundColor = th[2];
+      var tl = saverEl.querySelectorAll('.tile'); for (i = 0; i < tl.length; i++) tl[i].style.backgroundColor = th[3];
+    }
+    document.documentElement.setAttribute('data-theme', scheme);
+  }
+  (function fillThemeSelect() {
+    var sel = $('liteTheme'), i, opt;
+    for (i = 0; i < LITE_THEMES.length; i++) { opt = document.createElement('option'); opt.value = LITE_THEMES[i][0]; opt.textContent = LITE_THEMES[i][1]; sel.appendChild(opt); }
+  })();
+  $('liteTheme').addEventListener('change', function () {
+    var scheme = this.value, isClockTheme = false, i;
+    if (window.DPClocks) for (i = 0; i < DPClocks.themes.length; i++) if (DPClocks.themes[i] === scheme) isClockTheme = true;
+    // тема из набора часов сразу включает и её часы
+    writeDesign(isClockTheme ? { scheme: scheme, saverStyle: 'theme' } : { scheme: scheme });
+    $('liteClockStyle').value = isClockTheme ? 'theme' : ($('liteClockStyle').value);
+    applyLiteTheme(); if (typeof refreshFace === 'function') refreshFace();
+  }, false);
+  $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
+  $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
+  $('liteRadioSchedule').addEventListener('click', function () { closeLiteSettings(); var b = $('radioSettings'); if (b && b.click) b.setAttribute('data-open-schedule', '1'), b.click(); }, false);
+
   var settingsFocus = null;
   $('liteSettingsBtn').addEventListener('click', function () {
+    var design = readDesign();
+    $('liteTheme').value = design.scheme || 'studio';
+    $('liteClockStyle').value = design.saverStyle === 'theme' || design.saverStyle === 'classic' ? design.saverStyle : (design.saverStyle ? 'steampunk' : 'steampunk');
+    $('liteNumerals').value = design.numerals === 'arabic' ? 'arabic' : 'roman';
     var preferences = saverPreferences.get();
     $('liteAutoSaver').checked = preferences.automatic; $('liteSaverDelay').value = String(preferences.delaySeconds);
     settingsFocus = document.activeElement; show('liteSettings', true); $('liteSettingsClose').focus();
@@ -470,6 +523,14 @@
     bindVoice($('radioScheduleClose'), function () { show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false'); });
     bindVoice($('radioToggle'), function () { radioAction('toggle'); });
     bindVoice($('radioSettings'), function () {
+      if ($('radioSettings').getAttribute('data-open-schedule') !== '1') {
+        // обычное нажатие: общие настройки (тема, часы, голос, радио); окно расписания открывается кнопкой «Расписание радио»
+        if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'general' }, location.origin); return; }
+        saverOn && typeof stopSaver === 'function' && stopSaver();
+        $('liteSettingsBtn').click();
+        return;
+      }
+      $('radioSettings').removeAttribute('data-open-schedule');
       if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'radio' }, location.origin); return; }
       var opening = $('radioSchedule').className.indexOf('hide') >= 0;
       if (opening && radioState) {
@@ -998,11 +1059,42 @@
     land: { w: 1200, h: 760, analog: [0, 0, 800, 760], weather: [820, 0, 380, 390], audio: [820, 410, 380, 350] },
     port: { w: 640, h: 1500, analog: [0, 0, 640, 1000], weather: [0, 1020, 640, 230], audio: [0, 1270, 640, 230] }
   };
-  var faceSteam = true, faceNumerals = 'roman', faceHall = false, hallImg = null, hallHour = -1, hallTitle = '';
+  var faceSteam = true, faceTheme = false, faceThemeId = 'brass', faceNumerals = 'roman', faceHall = false, hallImg = null, hallHour = -1, hallTitle = '';
+  var themeClock = null, themeClockHost = null;
+  // «Из темы»: часы из набора (скелетон или G-Shock) накладываются поверх плитки циферблата
+  function syncThemeClock() {
+    var tile = tiles.analog;
+    if (!faceTheme || !tile || !window.DPClocks) {
+      if (themeClock) { themeClock.destroy(); themeClock = null; }
+      if (themeClockHost && themeClockHost.parentNode) themeClockHost.parentNode.removeChild(themeClockHost);
+      themeClockHost = null;
+      return;
+    }
+    if (!themeClockHost || themeClockHost.parentNode !== tile.el) {
+      themeClockHost = document.createElement('div');
+      themeClockHost.className = 'theme-clock';
+      themeClockHost.style.cssText = 'position:absolute;left:3%;top:3%;right:3%;bottom:3%;pointer-events:none';
+      tile.el.appendChild(themeClockHost);
+      themeClock = null;
+    }
+    if (!themeClock) themeClock = window.DPClocks.create(themeClockHost, { theme: faceThemeId, numerals: faceNumerals });
+    else { themeClock.setTheme(faceThemeId); themeClock.setNumerals(faceNumerals); }
+  }
+  var themeBackdrop = null;
+  function syncBackdrop() {
+    var scheme = readDesign().scheme, ok = false, i, host = $('saver');
+    if (window.DPBackdrop && host) for (i = 0; i < DPBackdrop.themes.length; i++) if (DPBackdrop.themes[i] === scheme) ok = true;
+    if (!ok || readDesign().animatedBg === false) { if (themeBackdrop) { themeBackdrop.destroy(); themeBackdrop = null; } return; }
+    if (!themeBackdrop) themeBackdrop = DPBackdrop.create(host, scheme); else themeBackdrop.setTheme(scheme);
+  }
+  function refreshFace() { readFaceStyle(); syncThemeClock(); applyLiteTheme(); syncBackdrop(); drawClockFace(); drawClock(); }
   function readFaceStyle() {
     var o = {};
     try { o = JSON.parse(lsGet('deckpanel.design') || '{}') || {}; } catch (e) { o = {}; }
-    faceSteam = o.saverStyle !== 'classic';
+    faceTheme = o.saverStyle === 'theme';
+    faceThemeId = clockThemeOf(o.scheme);
+    syncBackdrop();
+    faceSteam = o.saverStyle !== 'classic' && !faceTheme;
     faceHall = faceSteam && o.scheme === 'halloween' && !!window.DeckPanelHalloween;
     faceNumerals = o.numerals === 'roman' ? 'roman' : o.numerals === 'arabic' || faceHall ? 'arabic' : 'roman';
   }
@@ -1199,6 +1291,8 @@
     var tile = tiles.analog, c = tile.cv.getContext('2d'), k = {w:tile.w, h:tile.h};
     c.setTransform(tile.cv.width / tile.w, 0, 0, tile.cv.height / tile.h, 0, 0); c.clearRect(0,0,tile.w,tile.h);
     var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
+    syncThemeClock();
+    if (faceTheme) return;                      // циферблат рисует модуль часов, холст остаётся прозрачным
     if (faceSteam) { drawSteamFace(c, cx, cy, R); return; }
     c.fillStyle = '#25262b'; c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fill();
     // Статичная секундная шкала: красные риски остаются на базовом слое.
@@ -1228,6 +1322,7 @@
     // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
     k = ctxOf('analog'); c = k.c;
     var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
+    if (faceTheme) { drawWeather(d); return; }   // стрелки и шестерни рисует модуль часов
     if (faceSteam) { loadHall(d.getHours()); drawSteamHands(c, cx, cy, R, d); drawWeather(d); return; }
     var seconds = ('0' + d.getSeconds()).slice(-2), secondsPitch = Math.max(5, Math.round(R * .026));
     var windowX = cx + R * .18, windowY = cy - R * .17, windowW = R * .40, windowH = R * .34;

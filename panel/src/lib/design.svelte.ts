@@ -84,7 +84,7 @@ export interface Design {
   /** Блок «Часы и виджеты»: часы-скелетон, Nixie, будильник, таймер, погода, система, факт дня */
   showClock: boolean
   /** Вид заставки: classic — прежняя, steampunk — часы и шестерни */
-  saverStyle: 'classic' | 'steampunk'
+  saverStyle: 'classic' | 'steampunk' | 'theme'
   saverMode: 'center' | 'gears'
   /** Цифры циферблата; пустая строка — по теме */
   numerals: 'roman' | 'arabic' | ''

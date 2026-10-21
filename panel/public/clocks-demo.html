@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часы: все темы</title>
+<style>
+  body { margin: 0; background: #0b0c0e; color: #ddd; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .grid { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+  .cell { width: 300px; text-align: center; border-radius: 12px; padding: 10px; }
+  .cell h3 { margin: 6px 0 0; font-size: 14px; font-weight: 500; }
+  .face { width: 280px; height: 280px; margin: 0 auto; }
+</style></head>
+<body>
+<div class="grid" id="grid"></div>
+<script src="clocks.js"></script>
+<script>
+  var names = { brass: 'Латунь и медь', night: 'Ночь', mono: 'Графит', halloween: 'Хэллоуин', blueprint: 'Чертёж', 'gs-rainbow': 'G-Shock Радуга', 'gs-violet': 'G-Shock Фиолет', 'gs-red': 'G-Shock Красный', 'gs-green': 'G-Shock Сталь' };
+  var bgs = { brass: '#14100c', night: '#0f1216', mono: '#121212', halloween: '#0d1517', blueprint: '#f2f2f3', 'gs-rainbow': '#0e0f11', 'gs-violet': '#0e0f11', 'gs-red': '#0e0f11', 'gs-green': '#3f6e55' };
+  var grid = document.getElementById('grid');
+  DPClocks.themes.forEach(function (t) {
+    var cell = document.createElement('div'); cell.className = 'cell'; cell.style.background = bgs[t]; if (t === 'blueprint') cell.style.color = '#222';
+    var face = document.createElement('div'); face.className = 'face'; cell.appendChild(face);
+    var h = document.createElement('h3'); h.textContent = names[t]; cell.appendChild(h);
+    grid.appendChild(cell);
+    DPClocks.create(face, { theme: t });
+  });
+</script></body></html>
