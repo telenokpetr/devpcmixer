@@ -746,6 +746,23 @@ export class PanelClient {
     if (this.vuWatchers > 0) this.send({ type: 'subscribe', streams: ['vu'] })
   }
 
+  /** Отправляет фразу голосовому помощнику (как это делает Ирина) и возвращает ответ агента. */
+  async voiceCommand(phrase: string): Promise<{ ok: boolean; reply: string }> {
+    const token = this.token()
+    if (!token) return { ok: false, reply: 'Нет токена: подключитесь к агенту по PIN.' }
+    try {
+      const r = await fetch(`${location.protocol}//${this.host}/api/voice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ phrase }),
+      })
+      const j = await r.json() as { ok?: boolean; reply?: string; message?: string; error?: string }
+      return { ok: r.ok && !!j.ok, reply: j.reply ?? j.message ?? j.error ?? `Ошибка ${r.status}` }
+    } catch {
+      return { ok: false, reply: 'Агент недоступен.' }
+    }
+  }
+
   private token(): string | null {
     try { return localStorage.getItem(tokenKey(this.host)) } catch { return null }
   }
