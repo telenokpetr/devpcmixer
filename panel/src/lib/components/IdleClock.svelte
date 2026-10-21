@@ -5,6 +5,8 @@
   import { spokenClock } from '../spokenClock.svelte'
   import { deviceRadio } from '../radio.svelte'
   import { saverPreferences } from '../saverPreferences.svelte'
+  import { design } from '../design.svelte'
+  import SteampunkSaver from './SteampunkSaver.svelte'
 
   let frame = $state<HTMLIFrameElement>()
   let ready = $state(false)
@@ -64,7 +66,9 @@
   })
 </script>
 
-{#if ui.saverActive}
+{#if ui.saverActive && design.value.saverStyle === 'steampunk'}
+  <SteampunkSaver />
+{:else if ui.saverActive}
   <iframe bind:this={frame} class="idle-clock" title="Часы и погода" src={`/lite.html?embeddedSaver=1&lockedSaver=${saverPreferences.value.locked ? 1 : 0}&ui=19`} onload={() => (ready = true)}></iframe>
 {/if}
 
