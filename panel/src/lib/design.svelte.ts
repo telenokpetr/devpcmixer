@@ -4,7 +4,9 @@
  * Базовая тема «NRA» по макету: почти чёрный фон, фиолетовый акцент #7C47F6, светлый акцент #A78BFA, скругление 14 px.
  */
 
-export type Scheme = 'studio' | 'nra' | 'sliders' | 'forest' | 'pixel' | 'amber' | 'light' | 'amoled'
+export type Scheme =
+  | 'studio' | 'nra' | 'sliders' | 'forest' | 'pixel' | 'amber' | 'light' | 'amoled'
+  | 'brass' | 'night' | 'mono' | 'halloween' | 'gs-rainbow' | 'gs-violet' | 'gs-red' | 'gs-green' | 'blueprint'
 
 export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; accent: string }[] = [
   { id: 'studio', name: 'Студия', bg: '#15171b', panel: '#22252a', accent: '#f0525c' },
@@ -15,6 +17,15 @@ export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; acc
   { id: 'amber', name: 'Янтарная', bg: '#0f1115', panel: '#171a21', accent: '#ffc83d' },
   { id: 'amoled', name: 'AMOLED', bg: '#000000', panel: '#0A0A0C', accent: '#7C47F6' },
   { id: 'light', name: 'Светлая', bg: '#F4F5F8', panel: '#FFFFFF', accent: '#6D3AE6' },
+  { id: 'brass', name: 'Латунь и медь', bg: '#14100c', panel: '#1c1610', accent: '#b08040' },
+  { id: 'night', name: 'Ночь', bg: '#0f1216', panel: '#151a20', accent: '#6a869f' },
+  { id: 'mono', name: 'Графит', bg: '#121212', panel: '#1a1a1a', accent: '#bdbdbd' },
+  { id: 'halloween', name: 'Хэллоуин', bg: '#0d1517', panel: '#131d20', accent: '#f08a24' },
+  { id: 'gs-rainbow', name: 'G-Shock Радуга', bg: '#0e0f11', panel: '#16181b', accent: '#ffb81a' },
+  { id: 'gs-violet', name: 'G-Shock Фиолет', bg: '#0e0f11', panel: '#16181b', accent: '#a66bf0' },
+  { id: 'gs-red', name: 'G-Shock Красный', bg: '#0e0f11', panel: '#16181b', accent: '#e03a3a' },
+  { id: 'gs-green', name: 'G-Shock Сталь', bg: '#3f6e55', panel: '#335a46', accent: '#aeb4b9' },
+  { id: 'blueprint', name: 'Чертёж', bg: '#f2f2f3', panel: '#f8f9fa', accent: '#5980a6' },
 ]
 
 export const ACCENTS = ['#7C47F6', '#3b82f6', '#22c55e', '#ec4899', '#ffc83d', '#f97316', '#06b6d4']

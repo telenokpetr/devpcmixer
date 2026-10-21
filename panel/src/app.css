@@ -76,6 +76,87 @@
   --on-accent: #fff; --ok: #3F8F57;
 }
 
+/* ---- Темы из набора «Steampunk clock design»: латунь, ночь, графит, Хэллоуин, G-Shock, чертёж ---- */
+/* Латунь и медь: тёплый тёмный фон, медный акцент, угловатые рамки, лёгкое медное свечение */
+:root[data-theme='brass'] {
+  --bg: #14100c; --panel: #1c1610; --panel-2: #261d14; --well: #0e0b08; --line: rgba(176, 128, 64, 0.24);
+  --fg: #efe3d0; --fg-muted: #b09878; --accent: #b08040; --accent-hi: #d9a85f; --accent-rgb: 176, 128, 64;
+  --on-accent: #1a1209; --danger: #d9604a; --ok: #8fae5a; --radius: 6px;
+}
+:root[data-theme='brass'] body {
+  background-image: radial-gradient(circle at 8% 92%, rgba(176, 128, 64, 0.16), transparent 38%), radial-gradient(circle at 94% 6%, rgba(217, 168, 95, 0.1), transparent 34%);
+  background-attachment: fixed;
+}
+/* Ночь: холодный графитовый синий, звёздное небо */
+:root[data-theme='night'] {
+  --bg: #0f1216; --panel: #151a20; --panel-2: #1c232b; --well: #0b0e11; --line: rgba(106, 134, 159, 0.22);
+  --fg: #dfe6ed; --fg-muted: #8fa3b5; --accent: #6a869f; --accent-hi: #9db6cc; --accent-rgb: 106, 134, 159;
+  --on-accent: #0a0e12; --danger: #e0645c; --ok: #6fb58a; --radius: 12px;
+}
+:root[data-theme='night'] body {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(157, 182, 204, 0.8), transparent), radial-gradient(1px 1px at 34% 62%, rgba(157, 182, 204, 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 58% 28%, rgba(157, 182, 204, 0.7), transparent), radial-gradient(1px 1px at 76% 74%, rgba(157, 182, 204, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 90% 12%, rgba(157, 182, 204, 0.75), transparent), radial-gradient(1px 1px at 22% 86%, rgba(157, 182, 204, 0.5), transparent),
+    radial-gradient(1px 1px at 68% 52%, rgba(157, 182, 204, 0.45), transparent);
+  background-attachment: fixed;
+}
+/* Графит: нейтральный серый, светло-серый акцент, минимум скруглений */
+:root[data-theme='mono'] {
+  --bg: #121212; --panel: #1a1a1a; --panel-2: #222222; --well: #0d0d0d; --line: rgba(255, 255, 255, 0.11);
+  --fg: #ececec; --fg-muted: #9a9a9a; --accent: #bdbdbd; --accent-hi: #e6e6e6; --accent-rgb: 189, 189, 189;
+  --on-accent: #111111; --danger: #d86a62; --ok: #86b48e; --radius: 4px;
+}
+/* Хэллоуин: тёмная бирюза, оранжевый акцент, лунное свечение */
+:root[data-theme='halloween'] {
+  --bg: #0d1517; --panel: #131d20; --panel-2: #1a272b; --well: #091012; --line: rgba(240, 138, 36, 0.24);
+  --fg: #f3e9d8; --fg-muted: #a8a08f; --accent: #f08a24; --accent-hi: #ffb35c; --accent-rgb: 240, 138, 36;
+  --on-accent: #1a0e02; --danger: #e5544b; --ok: #8ac24a; --radius: 10px;
+}
+:root[data-theme='halloween'] body {
+  background-image: radial-gradient(circle at 92% -6%, rgba(241, 213, 74, 0.18), transparent 36%), radial-gradient(circle at 6% 104%, rgba(240, 138, 36, 0.1), transparent 34%);
+  background-attachment: fixed;
+}
+/* G-Shock: чёрный корпус с диагональной штриховкой и яркой точкой цвета модели */
+:root[data-theme='gs-rainbow'], :root[data-theme='gs-violet'], :root[data-theme='gs-red'] {
+  --bg: #0e0f11; --panel: #16181b; --panel-2: #1e2125; --well: #0a0b0c; --line: rgba(255, 255, 255, 0.11);
+  --fg: #eef0f2; --fg-muted: #9aa0a8; --danger: #ff5a52; --ok: #35d46a; --radius: 8px;
+}
+:root[data-theme='gs-rainbow'] { --accent: #ffb81a; --accent-hi: #ffd36b; --accent-rgb: 255, 184, 26; --on-accent: #1a1200; }
+:root[data-theme='gs-violet'] { --accent: #a66bf0; --accent-hi: #c9a2ff; --accent-rgb: 166, 107, 240; --on-accent: #12061f; }
+:root[data-theme='gs-red'] { --accent: #e03a3a; --accent-hi: #ff7a6a; --accent-rgb: 224, 58, 58; --on-accent: #ffffff; }
+:root[data-theme='gs-rainbow'] body, :root[data-theme='gs-violet'] body, :root[data-theme='gs-red'] body {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 22px);
+  background-attachment: fixed;
+}
+/* Радужная полоса сверху у G-Shock «Радуга» */
+:root[data-theme='gs-rainbow'] body::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 50; pointer-events: none;
+  background: linear-gradient(90deg, #ff4d4d, #ff7a1a, #ffb81a, #e6e61a, #8ce61a, #2ee65a, #1ae6b8, #1ab8e6, #1a6ee6, #6a4de6, #a64de6, #e64da6);
+}
+/* G-Shock «Сталь»: зелёный циферблат и стальной акцент */
+:root[data-theme='gs-green'] {
+  --bg: #3f6e55; --panel: #335a46; --panel-2: #3b6851; --well: #2a4a3a; --line: rgba(255, 255, 255, 0.2);
+  --fg: #f1f5f2; --fg-muted: #c9d6ce; --accent: #aeb4b9; --accent-hi: #dfe3e6; --accent-rgb: 174, 180, 185;
+  --on-accent: #14231a; --danger: #ff8a80; --ok: #9be8b4; --radius: 8px;
+}
+:root[data-theme='gs-green'] body {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 22px);
+  background-attachment: fixed;
+}
+/* Чертёж: светлый технический лист, голубая линия, сетка, квадратные углы */
+:root[data-theme='blueprint'] {
+  color-scheme: light;
+  --bg: #f2f2f3; --panel: #f8f9fa; --panel-2: #e9edf0; --well: #e4e8ec; --line: rgba(89, 128, 166, 0.4);
+  --fg: #1d1f20; --fg-muted: #5a6772; --accent: #5980a6; --accent-hi: #46698c; --accent-rgb: 89, 128, 166;
+  --on-accent: #ffffff; --danger: #c0443c; --ok: #3f8f57; --radius: 2px;
+}
+:root[data-theme='blueprint'] body {
+  background-image: linear-gradient(rgba(89, 128, 166, 0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(89, 128, 166, 0.13) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-attachment: fixed;
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); }
 body { zoom: var(--ui-zoom, 1); }
