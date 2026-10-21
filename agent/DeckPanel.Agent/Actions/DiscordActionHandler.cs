@@ -17,6 +17,7 @@ public sealed class DiscordActionHandler : IActionHandler
     private readonly CancellationTokenSource _cts = new();
     private NamedPipeClientStream? _pipe;
     private readonly object _sendLock = new();
+    private int _disposed;
 
     private bool _connected;
     private bool _muted;
@@ -395,6 +396,7 @@ public sealed class DiscordActionHandler : IActionHandler
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _cts.Cancel();
         _cts.Dispose();
         _pipe?.Dispose();

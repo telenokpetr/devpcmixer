@@ -38,19 +38,20 @@ public sealed class WeatherService : IDisposable
         lock (_sync) { _agent.Weather.Clamp(); cfg = _agent.Weather; }
         if (!cfg.Enabled) return false;
 
-        (double Temperature, int Code, double Wind)? result;
+        WeatherReading? result;
         try { result = await _source.FetchAsync(cfg.Latitude, cfg.Longitude, ct); }
         catch (Exception) { return false; }
         if (result is not { } r) return false;
 
-        var info = new WeatherInfo(cfg.City, Math.Round(r.Temperature, 1), r.Code, WeatherCodes.Describe(r.Code), Math.Round(r.Wind, 1), DateTimeOffset.UtcNow);
-        bool changed;
+        var info = new WeatherInfo(cfg.City, Math.Round(r.Temperature, 1), r.Code, WeatherCodes.Describe(r.Code), Math.Round(r.Wind, 1), DateTimeOffset.UtcNow,
+            r.FeelsLike, r.Humidity, r.Precipitation, r.Source, r.SourceUrl, r.ForecastAt, r.PressureMmHg);
         lock (_sync)
         {
-            changed = _current is null || _current.Temperature != info.Temperature || _current.Code != info.Code || _current.WindSpeed != info.WindSpeed || _current.City != info.City;
+            if (!ReferenceEquals(_agent.Weather, cfg)) return false;
             _current = info;
         }
-        if (changed) Changed?.Invoke(info);
+        // Refresh the timestamp even if all readings stayed identical: clients use it for freshness.
+        Changed?.Invoke(info);
         return true;
     }
 

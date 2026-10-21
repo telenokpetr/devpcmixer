@@ -9,14 +9,18 @@
   @font-face { font-family: "Helvetica Neue"; src: url("fonts/HelveticaNeue-Roman.otf") format("opentype"); font-weight: 400; }
   @font-face { font-family: "Helvetica Neue"; src: url("fonts/HelveticaNeue-Bold.otf") format("opentype"); font-weight: 700; }
   :root { color-scheme: dark; }
-  html, body { margin: 0; height: 100%; background: #07090C; color: #F2F3F5; font-family: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #18171c; color: #F2F3F5; font-family: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif; }
   main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; width: min(420px, 100% - 32px); margin: 0 auto; }
   h1 { margin: 0; font-size: 28px; }
-  h1 small { font-size: 13px; font-weight: 400; color: #A3ABB8; }
-  p { margin: 0; color: #A3ABB8; font-size: 14px; line-height: 1.45; }
-  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #A3ABB8; }
-  input { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: #0D1117; color: inherit; }
-  button { font: inherit; font-size: 18px; font-weight: 600; padding: 14px; border: 0; border-radius: 14px; background: #7C47F6; color: #fff; }
+  h1 small { font-size: 13px; font-weight: 400; color: #aba4b9; }
+  p { margin: 0; color: #aba4b9; font-size: 14px; line-height: 1.45; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #aba4b9; }
+  input { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: #222127; color: inherit; }
+  button { font: inherit; font-size: 18px; font-weight: 600; padding: 14px; border: 0; border-radius: 14px; background: #a543f5; color: #fff; }
+  main { box-sizing: border-box; padding: 32px 24px; }
+  h1 { letter-spacing: .08em; }
+  input:focus { outline: 2px solid #a543f5; }
+  form { background: #222127; padding: 20px; border: 1px solid #3b3745; border-top: 3px solid #a543f5; border-radius: 12px; }
   .err { color: #ff7a7a; min-height: 1.2em; }
 </style>
 </head>

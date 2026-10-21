@@ -4,10 +4,12 @@
  * Базовая тема «NRA» по макету: почти чёрный фон, фиолетовый акцент #7C47F6, светлый акцент #A78BFA, скругление 14 px.
  */
 
-export type Scheme = 'nra' | 'forest' | 'pixel' | 'amber' | 'light' | 'amoled'
+export type Scheme = 'studio' | 'nra' | 'sliders' | 'forest' | 'pixel' | 'amber' | 'light' | 'amoled'
 
 export const SCHEMES: { id: Scheme; name: string; bg: string; panel: string; accent: string }[] = [
-  { id: 'nra', name: 'NRA', bg: '#07090C', panel: '#0D1117', accent: '#7C47F6' },
+  { id: 'studio', name: 'Студия', bg: '#15171b', panel: '#22252a', accent: '#f0525c' },
+  { id: 'nra', name: 'Stream Console', bg: '#18171c', panel: '#222127', accent: '#a543f5' },
+  { id: 'sliders', name: 'Фейдеры', bg: '#16191a', panel: '#202425', accent: '#f4bf45' },
   { id: 'forest', name: 'Тёмно-зелёная', bg: '#050A07', panel: '#0B130E', accent: '#2FD27A' },
   { id: 'pixel', name: 'Pixel', bg: '#131314', panel: '#1E1F20', accent: '#A8C7FA' },
   { id: 'amber', name: 'Янтарная', bg: '#0f1115', panel: '#171a21', accent: '#ffc83d' },
@@ -71,7 +73,7 @@ export interface Design {
 const KEY = 'deckpanel.design'
 const KEY_PER_PROFILE = 'deckpanel.design.perProfile'
 const profileKey = (id: string) => `deckpanel.design.p.${id}`
-const DEFAULT: Design = { scheme: 'nra', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, showMetrics: false, layout: DEFAULT_LAYOUT }
+const DEFAULT: Design = { scheme: 'studio', accent: '', zoom: 1, showQuickMix: true, showApps: true, showDevices: true, showMetrics: false, layout: DEFAULT_LAYOUT }
 
 function load(key = KEY): Design {
   try {
@@ -114,6 +116,12 @@ class DesignState {
   private profileId: string | null = null
 
   constructor() {
+    // One-time application of the approved Studio appearance; retain layouts and all device settings.
+    if (read('deckpanel.studio.applied') !== '1') {
+      this.value = { ...this.value, scheme: 'studio' }
+      this.save()
+      try { localStorage.setItem('deckpanel.studio.applied', '1') } catch { /* unavailable storage */ }
+    }
     this.apply()
   }
 

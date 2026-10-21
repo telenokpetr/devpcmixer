@@ -76,7 +76,7 @@ internal sealed class MiniMixerHost : IDisposable
 internal sealed class Slider : Control
 {
     private int _value;
-    public Color Accent { get; set; } = Color.FromArgb(124, 71, 246);
+    public Color Accent { get; set; } = Color.FromArgb(165, 67, 245);
     public bool Dragging { get; private set; }
     public event Action<int>? UserChanged;
 
@@ -124,7 +124,7 @@ internal sealed class Slider : Control
         var cy = Height / 2f;
         var x0 = 9f;
         var x1 = Width - 9f;
-        using var track = new Pen(Color.FromArgb(38, 44, 54), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var track = new Pen(Color.FromArgb(59, 55, 69), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawLine(track, x0, cy, x1, cy);
         var xv = x0 + (x1 - x0) * _value / 100f;
         if (xv > x0)
@@ -142,7 +142,7 @@ internal sealed class MixerRow : Control
 {
     private readonly Label _name = new() { AutoEllipsis = true, ForeColor = Color.FromArgb(242, 243, 245), Font = AppFonts.Make(9f), TextAlign = ContentAlignment.MiddleLeft };
     private readonly Slider _slider = new();
-    private readonly Label _percent = new() { ForeColor = Color.FromArgb(163, 171, 184), Font = AppFonts.Make(9f), TextAlign = ContentAlignment.MiddleRight };
+    private readonly Label _percent = new() { ForeColor = Color.FromArgb(171, 164, 185), Font = AppFonts.Make(9f), TextAlign = ContentAlignment.MiddleRight };
     private readonly Button _mute = new() { Text = "M", FlatStyle = FlatStyle.Flat, Font = AppFonts.Make(8f, FontStyle.Bold), Cursor = Cursors.Hand, TabStop = false };
     private bool _muted;
 
@@ -155,7 +155,7 @@ internal sealed class MixerRow : Control
         Key = key;
         Height = 32;
         _slider.Accent = accent;
-        _mute.FlatAppearance.BorderColor = Color.FromArgb(38, 44, 54);
+        _mute.FlatAppearance.BorderColor = Color.FromArgb(59, 55, 69);
         _slider.UserChanged += v => { _percent.Text = $"{v}%"; VolumeChanged?.Invoke(v); };
         _mute.Click += (_, _) => MuteClicked?.Invoke();
         Controls.AddRange(new Control[] { _name, _slider, _percent, _mute });
@@ -185,7 +185,7 @@ internal sealed class MixerRow : Control
     public void SetMuted(bool muted)
     {
         _muted = muted;
-        _mute.BackColor = muted ? Color.FromArgb(239, 68, 68) : Color.FromArgb(22, 27, 35);
+        _mute.BackColor = muted ? Color.FromArgb(239, 68, 68) : Color.FromArgb(43, 41, 50);
         _mute.ForeColor = Color.White;
         _slider.Enabled = !muted;
         _slider.Invalidate();
@@ -201,15 +201,15 @@ internal sealed class MiniMixerForm : Form
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
-    private static readonly Color Bg = Color.FromArgb(13, 17, 23);
+    private static readonly Color Bg = Color.FromArgb(34, 33, 39);
     private readonly MixerService _mixer;
     private readonly WidgetConfig _cfg;
     private readonly Action _persist;
     private readonly Dictionary<string, MixerRow> _rows = new();
     private readonly MixerRow _master, _mic;
     private readonly Button _muteAll = new() { Text = "Mute all", FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, TabStop = false, ForeColor = Color.White, Font = AppFonts.Make(9f, FontStyle.Bold) };
-    private readonly Label _title = new() { Text = "DeckPanel", ForeColor = Color.FromArgb(163, 171, 184), Font = AppFonts.Make(9f, FontStyle.Bold), AutoSize = false };
-    private readonly Button _close = new() { Text = "✕", FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(163, 171, 184), Cursor = Cursors.Hand, TabStop = false };
+    private readonly Label _title = new() { Text = "DECKPANEL", ForeColor = Color.FromArgb(171, 164, 185), Font = AppFonts.Make(9f, FontStyle.Bold), AutoSize = false };
+    private readonly Button _close = new() { Text = "✕", FlatStyle = FlatStyle.Flat, ForeColor = Color.FromArgb(171, 164, 185), Cursor = Cursors.Hand, TabStop = false };
     private string? _masterDevice;
     private float _masterVolume;
     private bool _masterMuted;
@@ -239,8 +239,8 @@ internal sealed class MiniMixerForm : Form
         Controls.Add(_title);
         Controls.Add(_close);
 
-        _master = new MixerRow("master", Color.FromArgb(124, 71, 246)) { Title = "Основной звук", BackColor = Bg };
-        _mic = new MixerRow("mic", Color.FromArgb(167, 139, 250)) { Title = "Микрофон", BackColor = Bg };
+        _master = new MixerRow("master", Color.FromArgb(165, 67, 245)) { Title = "Основной звук", BackColor = Bg };
+        _mic = new MixerRow("mic", Color.FromArgb(205, 154, 250)) { Title = "Микрофон", BackColor = Bg };
         _master.VolumeChanged += v => { _masterVolume = v / 100f; if (_masterDevice is not null) _mixer.SetDeviceVolume(_masterDevice, _masterVolume, null); };
         _master.MuteClicked += () => { if (_masterDevice is not null) _mixer.SetDeviceVolume(_masterDevice, null, !_masterMuted); };
         _mic.VolumeChanged += v => _mixer.SetVolume(Channels.Microphone, MixNames.Creator, v);
@@ -308,7 +308,7 @@ internal sealed class MiniMixerForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using var pen = new Pen(Color.FromArgb(38, 44, 54));
+        using var pen = new Pen(Color.FromArgb(59, 55, 69));
         e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
     }
 
@@ -329,7 +329,7 @@ internal sealed class MiniMixerForm : Form
         _mic.SetMuted(mic?.CreatorMuted ?? false);
         _mic.Enabled = mic?.Available ?? false;
 
-        _muteAll.BackColor = st.MuteAll ? Color.FromArgb(239, 68, 68) : Color.FromArgb(22, 27, 35);
+        _muteAll.BackColor = st.MuteAll ? Color.FromArgb(239, 68, 68) : Color.FromArgb(43, 41, 50);
         _muteAll.Text = st.MuteAll ? "Звук выключен: включить" : "Выключить весь звук";
 
         // Приложения: играющие первыми, не больше шести
@@ -341,7 +341,7 @@ internal sealed class MiniMixerForm : Form
             foreach (var a in apps.Where(a => !_rows.ContainsKey(a.Process)))
             {
                 var process = a.Process;
-                var row = new MixerRow(process, Color.FromArgb(167, 139, 250)) { BackColor = Bg };
+                var row = new MixerRow(process, Color.FromArgb(205, 154, 250)) { BackColor = Bg };
                 row.VolumeChanged += v => _mixer.SetApp(process, v, null);
                 row.MuteClicked += () => _mixer.SetApp(process, null, !row.Muted);
                 _rows[process] = row;

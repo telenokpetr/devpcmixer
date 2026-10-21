@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ui } from '../ui.svelte'
+  let { settings = false }: { settings?: boolean } = $props()
   import { client } from '../client.svelte'
   import type { ActionDescriptor, HotkeyDraft } from '../protocol'
 
@@ -90,6 +92,7 @@
     <div class="notice" role="status">{tools.notice}</div>
   {/if}
 
+  {#if !settings}<button type="button" onclick={() => ui.openSettings('keys')}>Настройки клавиш, скриптов и автокликера →</button>{/if}
   <!-- ===================== Мини-микшер ===================== -->
   <article class="card">
     <header>
@@ -114,7 +117,7 @@
       <p class="muted">Запуск скриптов недоступен на этом компьютере.</p>
     {/if}
 
-    {#if tools?.detected.length}
+    {#if settings && tools?.detected.length}
       <div class="detected">
         <strong>Найдены запущенные скрипты AutoHotkey</strong>
         {#each tools.detected as d (d.pid)}
@@ -141,19 +144,19 @@
             {s.running ? '⏹ Остановить' : '▶ Запустить'}
           </button>
           <button type="button" onclick={() => client.toolsScript('restart', { id: s.id })} disabled={s.missing}>🔁 Перезапустить</button>
-          <label class="check"><input type="checkbox" checked={s.autoStart} onchange={e => client.toolsScript('autostart', { id: s.id, value: (e.target as HTMLInputElement).checked })} /> Запускать вместе с агентом</label>
-          <button type="button" class="danger" onclick={() => client.toolsScript('remove', { id: s.id })} title="Убрать из списка (запущенный скрипт продолжит работать)">Убрать</button>
+          {#if settings}<label class="check"><input type="checkbox" checked={s.autoStart} onchange={e => client.toolsScript('autostart', { id: s.id, value: (e.target as HTMLInputElement).checked })} /> Запускать вместе с агентом</label>{/if}
+          {#if settings}<button type="button" class="danger" onclick={() => client.toolsScript('remove', { id: s.id })} title="Убрать из списка (запущенный скрипт продолжит работать)">Убрать</button>{/if}
         </div>
       </div>
     {:else}
       <p class="muted">Скриптов пока нет. Добавьте файл по полному пути на ПК или выберите из найденных.</p>
     {/each}
 
-    <form class="add" onsubmit={addScript}>
+    {#if settings}<form class="add" onsubmit={addScript}>
       <input bind:value={newPath} placeholder="Путь к скрипту на ПК, например C:\Scripts\hotkeys.ahk" spellcheck="false" autocapitalize="off" />
       <input bind:value={newName} placeholder="Название (необязательно)" />
       <button type="submit" class="primary" disabled={!newPath.trim()}>Добавить</button>
-    </form>
+    </form>{/if}
   </article>
 
   <!-- ===================== Автокликер ===================== -->
@@ -164,7 +167,7 @@
     </header>
     {#if tools}
       <div class="clicker">
-        <label>Интервал, мс
+        {#if settings}<label>Интервал, мс
           <input type="number" min="10" max="60000" step="10" bind:value={interval} onchange={saveClicker} />
         </label>
         <label>Кнопка мыши
@@ -174,6 +177,7 @@
             <option value="middle">Средняя</option>
           </select>
         </label>
+        {:else}<span class="muted">{interval} мс · {button}</span>{/if}
         <button type="button" class:primary={!tools.autoClicker.running} class:danger={tools.autoClicker.running}
           onclick={() => client.toolsClicker({ op: tools.autoClicker.running ? 'stop' : 'start' })}>
           {tools.autoClicker.running ? '🛑 Выключить' : '▶ Включить'}
@@ -184,6 +188,7 @@
     {/if}
   </article>
 
+  {#if settings}
   <!-- ===================== Горячие клавиши ===================== -->
   <article class="card">
     <header>
@@ -228,6 +233,7 @@
     </div>
     <p class="muted hint">Нажмите в поле сочетания нужную комбинацию. Обычные клавиши без Ctrl, Alt, Shift или Win не принимаются: они перестали бы печататься. Клавиши F1–F24 можно использовать отдельно.</p>
   </article>
+  {/if}
 </section>
 
 <style>

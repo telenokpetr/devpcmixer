@@ -4,14 +4,23 @@
   import ConnectScreen from './lib/components/ConnectScreen.svelte'
   import PairScreen from './lib/components/PairScreen.svelte'
   import Deck from './lib/components/Deck.svelte'
+  import IdleClock from './lib/components/IdleClock.svelte'
+  import AutoSaver from './lib/components/AutoSaver.svelte'
+  import { ui } from './lib/ui.svelte'
+  import { spokenClock } from './lib/spokenClock.svelte'
+  import { deviceRadio } from './lib/radio.svelte'
 
   onMount(() => {
+    const stopRadio = deviceRadio.mount()
+    const stopVoice = spokenClock.mount()
     client.connect()
-    return () => client.disconnect()
+    return () => { stopRadio(); stopVoice(); client.disconnect() }
   })
+  $effect(() => { spokenClock.setWeather(client.weather) })
+  $effect(() => { deviceRadio.setSpeaking(spokenClock.state.speaking) })
 </script>
 
-<main class="app">
+<main class="app" class:online={client.status === 'online' && !!client.snapshot} class:saver-active={ui.saverActive} inert={ui.saverActive} aria-hidden={ui.saverActive}>
   {#if client.status === 'online' && client.snapshot}
     <Deck />
   {:else if client.status === 'pairing'}
@@ -20,6 +29,8 @@
     <ConnectScreen />
   {/if}
 </main>
+{#if client.snapshot}<IdleClock />{/if}
+<AutoSaver />
 
 <style>
   .app {
@@ -27,4 +38,5 @@
     display: flex;
     flex-direction: column;
   }
+  .app.saver-active { visibility: hidden; }
 </style>

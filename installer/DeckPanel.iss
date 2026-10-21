@@ -40,10 +40,14 @@ Name: "firewall"; Description: "Разрешить подключение пла
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; Windows enumerates SCR files in its system folder. Only the tiny native launcher
+; belongs there; the renderer and its private runtime remain in {app}.
+Source: "{#SourceDir}\DeckPanel.scr"; DestDir: "{sys}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\DeckPanel"; Filename: "{app}\DeckPanel.Agent.exe"
 Name: "{group}\DeckPanel (от администратора)"; Filename: "{app}\DeckPanel.Agent.exe"; Parameters: "--elevate"
+Name: "{group}\Настройки заставки DeckPanel"; Filename: "{app}\screensaver\DeckPanel.Screensaver.exe"; Parameters: "/c"
 Name: "{group}\Руководство пользователя"; Filename: "{app}\wwwroot\help.html"
 Name: "{group}\Удалить DeckPanel"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\DeckPanel"; Filename: "{app}\DeckPanel.Agent.exe"; Tasks: desktopicon
@@ -52,6 +56,13 @@ Name: "{autodesktop}\DeckPanel"; Filename: "{app}\DeckPanel.Agent.exe"; Tasks: d
 ; Тот же ключ, который включает и выключает переключатель автозапуска в трее
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DeckPanel"; \
   ValueData: """{app}\DeckPanel.Agent.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+
+[InstallDelete]
+; Old saver runtime shared the agent directory. The new renderer is isolated.
+Type: files; Name: "{app}\DeckPanel.Screensaver.exe"
+Type: files; Name: "{app}\DeckPanel.Screensaver.dll"
+Type: files; Name: "{app}\DeckPanel.Screensaver.deps.json"
+Type: files; Name: "{app}\DeckPanel.Screensaver.runtimeconfig.json"
 
 [Run]
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""DeckPanel TCP"" dir=in action=allow protocol=TCP localport=4780 profile=private"; \

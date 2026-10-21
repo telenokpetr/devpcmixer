@@ -93,6 +93,8 @@ public sealed class ConfigStore
     /// <summary>Чинит ссылки на активный профиль и страницу, если файл правили руками.</summary>
     public static void Normalize(AgentConfig cfg)
     {
+        cfg.Screensaver ??= new();
+        cfg.Internet ??= new();
         if (cfg.Profiles.Count == 0)
             cfg.Profiles.Add(CreateDefault().Profiles[0]);
 

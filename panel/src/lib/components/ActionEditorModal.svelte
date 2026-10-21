@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { client } from '../client.svelte'
   import type { ActionDescriptor, ActionSlot } from '../protocol'
   import { LAUNCH_PRESETS, LAUNCH_GROUPS, type LaunchPreset } from '../launch-presets'
@@ -52,6 +53,7 @@
       newParams[p.name] = p.defaultValue ?? ''
     }
     params = newParams
+    void tick().then(() => document.getElementById(`action-config-${slot.index}`)?.scrollIntoView({ block: 'nearest' }))
   }
 
   const launchDescriptor = $derived(descriptors.find(d => d.type === 'launch'))
@@ -61,6 +63,7 @@
     name = p.name
     icon = p.icon
     params = { target: p.target }
+    void tick().then(() => document.getElementById(`action-config-${slot.index}`)?.scrollIntoView({ block: 'nearest' }))
   }
 
   function handleSave(e: SubmitEvent) {
@@ -97,6 +100,7 @@
       <button type="button" class="close-btn" onclick={onclose} aria-label="Закрыть">✕</button>
     </header>
 
+    <div class="modal-body">
     <div class="category-tabs" role="tablist">
       <button
         type="button"
@@ -153,7 +157,7 @@
     {/if}
 
     {#if currentDescriptor}
-      <form class="config-form" onsubmit={handleSave}>
+      <form id="action-config-{slot.index}" class="config-form" onsubmit={handleSave}>
         <div class="form-row dual">
           <label>
             <span class="label-text">Название кнопки</span>
@@ -196,24 +200,17 @@
           </div>
         {/if}
 
+      </form>
+    {/if}
+    </div>
         <footer class="modal-footer">
           {#if slot.actionType}
             <button type="button" class="danger-btn" onclick={handleClear}>Очистить слот</button>
           {/if}
           <div class="spacer"></div>
           <button type="button" class="ghost" onclick={onclose}>Отмена</button>
-          <button type="submit" class="save-btn">Сохранить</button>
+          {#if currentDescriptor}<button type="submit" form="action-config-{slot.index}" class="save-btn">Сохранить</button>{/if}
         </footer>
-      </form>
-    {:else}
-      <footer class="modal-footer empty-footer">
-        {#if slot.actionType}
-          <button type="button" class="danger-btn" onclick={handleClear}>Очистить слот</button>
-        {/if}
-        <div class="spacer"></div>
-        <button type="button" class="ghost" onclick={onclose}>Отмена</button>
-      </footer>
-    {/if}
   </div>
 </div>
 
@@ -225,10 +222,11 @@
   }
   .modal {
     background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-    width: 100%; max-width: 580px; max-height: 90vh; display: flex; flex-direction: column;
+    width: 100%; max-width: 720px; max-height: calc((100dvh - 32px) / var(--ui-zoom, 1)); min-height: 0; display: flex; flex-direction: column;
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6); overflow: hidden;
   }
   .modal-header {
+    flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between;
     padding: 14px 18px; border-bottom: 1px solid var(--line);
   }
@@ -240,8 +238,8 @@
   .close-btn:hover { color: var(--fg); background: var(--well); }
 
   .category-tabs {
-    display: flex; gap: 6px; padding: 10px 18px; background: var(--well);
-    overflow-x: auto; border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; background: var(--well);
+    border-bottom: 1px solid var(--line);
   }
   .tab {
     padding: 6px 12px; font-size: 13px; border-radius: 8px; border: 0;
@@ -250,10 +248,11 @@
   .tab.active { background: var(--panel); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 
   .descriptors-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
-    padding: 14px 18px; max-height: 220px; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    padding: 14px 18px;
   }
   .desc-card {
+    min-width: 0;
     display: flex; align-items: center; gap: 10px; padding: 10px;
     border-radius: 10px; text-align: left; background: var(--well);
     border: 1px solid var(--line); transition: all 0.15s ease;
@@ -262,7 +261,7 @@
   .desc-card.selected { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
   .desc-icon { font-size: 20px; flex-shrink: 0; }
   .desc-info { display: flex; flex-direction: column; min-width: 0; }
-  .desc-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desc-name { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
   .desc-cat { font-size: 11px; }
 
   .config-form {
@@ -270,7 +269,7 @@
     border-top: 1px solid var(--line); background: var(--panel);
   }
   .form-row.dual { display: flex; gap: 12px; }
-  .form-row.dual label { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .form-row.dual label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .form-row.dual label.icon-label { max-width: 90px; }
   .label-text { font-size: 12px; font-weight: 500; color: var(--fg-muted); }
 
@@ -282,9 +281,10 @@
   .param-row { display: flex; flex-direction: column; gap: 6px; }
 
   .modal-footer {
-    display: flex; align-items: center; gap: 10px; padding-top: 10px;
+    display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line);
   }
-  .empty-footer { padding: 16px 18px; border-top: 1px solid var(--line); }
+  .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .modal-body > .section-title { display: block; padding: 12px 18px 0; }
   .spacer { flex: 1; }
   .save-btn { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
   .danger-btn { background: transparent; color: var(--danger); border-color: var(--danger); font-size: 13px; }

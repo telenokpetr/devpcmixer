@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+<defs><g id="gear" fill="none" stroke="#775484" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".34">
+<path d="M0.00,-34.00 L6.73,-42.47 L13.29,-40.90 L15.44,-30.29 L19.98,-27.51 L30.41,-30.41 L34.79,-25.27 L30.29,-15.44 L32.34,-10.51 L42.47,-6.73 L43.00,0.00 L33.58,5.32 L32.34,10.51 L38.31,19.52 L34.79,25.27 L24.04,24.04 L19.98,27.51 L19.52,38.31 L13.29,40.90 L5.32,33.58 L0.00,34.00 L-6.73,42.47 L-13.29,40.90 L-15.44,30.29 L-19.98,27.51 L-30.41,30.41 L-34.79,25.27 L-30.29,15.44 L-32.34,10.51 L-42.47,6.73 L-43.00,0.00 L-33.58,-5.32 L-32.34,-10.51 L-38.31,-19.52 L-34.79,-25.27 L-24.04,-24.04 L-19.98,-27.51 L-19.52,-38.31 L-13.29,-40.90 L-5.32,-33.58 Z"/><circle r="23"/><circle r="8"/>
+<path d="M0-23V-8M23 0H8M0 23V8M-23 0H-8"/></g>
+<g id="nut" fill="none" stroke="#775484" stroke-width="1.5" opacity=".28"><path d="M0-14 12-7 12 7 0 14-12 7-12-7Z"/><circle r="6"/></g></defs>
+<use href="#gear" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(68 76) rotate(16) scale(1.1)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(233 45) rotate(-21) scale(.58)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(382 95) rotate(33) scale(.96)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(184 206) rotate(8) scale(1.28)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(451 261) rotate(-6) scale(.6)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(55 334) rotate(32) scale(.68)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(342 359) rotate(-13) scale(1.25)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#gear" transform="translate(179 427) rotate(41) scale(.75)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nut" transform="translate(139 30) rotate(18)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nut" transform="translate(297 171) rotate(8)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nut" transform="translate(77 218) rotate(37)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#nut" transform="translate(236 330) rotate(-15)"/>
+<g fill="none" stroke="#775484" opacity=".25" stroke-width="1.4"><circle cx="280" cy="75" r="5"/><circle cx="28" cy="174" r="4"/><circle cx="411" cy="427" r="6"/><path d="m127 305 5-8 5 8-5 8Z M347 216h10m-5-5v10M95 430h9m-4-4v8M425 166l8 6-8 6-8-6Z"/></g>
+</svg>

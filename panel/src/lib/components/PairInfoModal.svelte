@@ -1,7 +1,7 @@
 <script lang="ts">
   import { client } from '../client.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { onclose, embedded = false }: { onclose: () => void; embedded?: boolean } = $props()
 
   $effect(() => { client.requestPairInfo() })
 
@@ -9,8 +9,8 @@
   const until = $derived(info ? new Date(info.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 </script>
 
-<div class="overlay" role="presentation" onclick={onclose}>
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Подключить устройство" tabindex="-1" onclick={e => e.stopPropagation()} onkeydown={e => e.key === 'Escape' && onclose()}>
+<div class="overlay" class:embedded role="presentation" onclick={() => { if (!embedded) onclose() }}>
+  <div class="modal" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-label="Подключить устройство" tabindex="-1" onclick={e => e.stopPropagation()} onkeydown={e => e.key === 'Escape' && onclose()}>
     <h2>Подключить устройство</h2>
     {#if !info}
       <p class="muted">Запрашиваем PIN…</p>

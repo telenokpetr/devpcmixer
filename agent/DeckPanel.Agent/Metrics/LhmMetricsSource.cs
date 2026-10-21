@@ -184,7 +184,7 @@ public sealed partial class LhmMetricsSource : IMetricsSource
             }
 
             // Диски: активность и скорость из LHM, заполненность из DriveInfo
-            double? activity = null, read = null, write = null;
+            double? activity = null, read = null, write = null, diskTemp = null;
             foreach (var hw in _computer.Hardware.Where(h => h.HardwareType == HardwareType.Storage))
             {
                 foreach (var s in Flatten(hw))
@@ -193,12 +193,16 @@ public sealed partial class LhmMetricsSource : IMetricsSource
                     if (s.SensorType == SensorType.Load && s.Name == "Total Activity") activity = Math.Max(activity ?? 0, val);
                     else if (s.SensorType == SensorType.Throughput && s.Name == "Read Rate") read = (read ?? 0) + val;
                     else if (s.SensorType == SensorType.Throughput && s.Name == "Write Rate") write = (write ?? 0) + val;
+                    // Показываем самый горячий доступный датчик накопителей; отсутствие датчика остаётся null.
+                    else if (s.SensorType == SensorType.Temperature && float.IsFinite(val) && val > 0)
+                        diskTemp = diskTemp is null ? val : Math.Max(diskTemp.Value, val);
                 }
             }
             // Счётчики Windows работают без прав администратора; LHM без них отдаёт нули, поэтому счётчики главнее
             if (_diskPerf.Read() is { } perf)
                 (activity, read, write) = (perf.Activity, perf.Read, perf.Write);
             v[MetricCatalog.DiskActivity] = activity is null ? null : Math.Round(activity.Value, 1);
+            v[MetricCatalog.DiskTemp] = diskTemp is null ? null : Math.Round(diskTemp.Value, 1);
             v[MetricCatalog.DiskRead] = read is null ? null : Math.Round(read.Value);
             v[MetricCatalog.DiskWrite] = write is null ? null : Math.Round(write.Value);
             foreach (var d in ReadDrives())

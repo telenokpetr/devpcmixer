@@ -1,0 +1,113 @@
+/* Shared Stream Control inspired console for Windows, browsers and Android. */
+:root, :root[data-theme='nra'] {
+  --bg: #18171c; --panel: #222127; --panel-2: #2b2932; --well: #111014;
+  --line: #3b3745; --fg: #f1eef7; --fg-muted: #aba4b9;
+  --accent: #a543f5; --accent-hi: #cd9afa; --accent-rgb: 165, 67, 245;
+  --ok: #53d4b0; --radius: 10px;
+}
+body { line-height: 1.45; }
+html body, .app.online .slot-wrapper, .app.online .card, .app.online .slot, .app.online .side, .app.online .tracks, .app.online > header.bar { background-image: url('/textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
+:root[data-theme='sliders'] { --bg: #16191a; --panel: #202425; --panel-2: #292e30; --well: #101313; --line: #3a4244; --fg: #f2f0e6; --fg-muted: #a3adaf; --accent: #f4bf45; --accent-hi: #ffda85; --accent-rgb: 244, 191, 69; --on-accent: #171a1b; }
+/* Shared hardware finish on every horizontal fader, in every view and theme. */
+:root .app input[type='range'] {
+  -webkit-appearance: none; appearance: none; height: 60px; min-height: 60px;
+  padding: 0; margin: 0; min-width: 0; border: 0; border-radius: 4px;
+  color: var(--accent); cursor: ew-resize; accent-color: var(--accent);
+  background: repeating-linear-gradient(to right, #fffc 0 1.5px, transparent 1.5px 5%) left 22px bottom 5px / calc(100% - 44px) 7px no-repeat;
+}
+:root .app input[type='range']::-webkit-slider-runnable-track {
+  height: 12px; border-radius: 6px; background: linear-gradient(#c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd);
+  border: 1px solid #f8f8fc; box-shadow: 0 1px 0 #ffffff1f;
+}
+:root .app input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 44px; height: 38px; margin-top: -14px;
+  border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; border-radius: 5px;
+  background: linear-gradient(90deg, transparent 46%, #fff7f1 47%, #fff7f1 52%, transparent 53%), linear-gradient(110deg, #ff9c9e, #f35e66 12%, #c82b3c 23%, #e84a56 40%, #d63544 75%, #941d2c);
+  box-shadow: inset 2px 2px 1px #ffffff73, inset -2px -2px 2px #48040d59, 0 3px 2px #000a, 0 6px 7px #0005;
+}
+:root .app input[type='range']::-moz-range-track {
+  height: 12px; border: 1px solid #f8f8fc; border-radius: 6px; background: linear-gradient(#c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd);
+}
+:root .app input[type='range']::-moz-range-progress { background: transparent; }
+:root .app input[type='range']::-moz-range-thumb {
+  box-sizing: border-box; width: 44px; height: 38px; border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; border-radius: 5px;
+  background: linear-gradient(90deg, transparent 46%, #fff7f1 47%, #fff7f1 52%, transparent 53%), linear-gradient(110deg, #ff9c9e, #d63544 75%, #941d2c); box-shadow: inset 2px 2px 1px #ffffff73, 0 3px 2px #000a;
+}
+:root .app input[type='range']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:root .app input[type='range']:disabled { opacity: .4; cursor: not-allowed; }
+:root[data-theme='sliders'] .views:after { content: 'FADER CONSOLE'; }
+:root[data-theme='sliders'] .app .card,
+:root[data-theme='sliders'] .app .apps li { border-radius: 8px; border-top: 2px solid var(--line); box-shadow: inset 0 1px 0 #ffffff08; }
+:root[data-theme='sliders'] .app .card.main { border-top-color: var(--accent); }
+:root[data-theme='sliders'] .app .micfx h3,
+:root[data-theme='sliders'] .app .monitors-view h2 { letter-spacing: .06em; }
+:root[data-theme='sliders'] .app .side .mode,
+:root[data-theme='sliders'] .app .actions .slot { background-color: var(--panel); }
+:root[data-theme='sliders'] .app .side .mode.on { background-color: var(--accent); }
+button { min-height: 44px; border-radius: 8px; }
+input, select { min-height: 44px; border-radius: 8px; }
+button:active:not(:disabled) { transform: translateY(1px); }
+.app > header.bar { padding: 10px 18px; background: var(--panel); gap: 12px; }
+.app .brand-row strong { letter-spacing: .04em; }
+.app .views { gap: 4px; }
+.app .views button { border-radius: 8px; }
+.app .views button.active { background: rgba(var(--accent-rgb), .16); color: var(--accent-hi); border-color: var(--accent); }
+.app .board { padding: 10px 24px 24px; gap: 14px; }
+.app .tracks { background: var(--well); border: 1px solid var(--line); padding: 14px; border-radius: 12px; gap: 8px; }
+.app .actions { gap: 10px; }
+.app .actions .slot { min-height: 92px; background: var(--panel); border-bottom: 3px solid var(--accent); border-radius: 9px; }
+.app .side { background: var(--well); padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.app .side .mode { border-radius: 8px; }
+.app .screen { max-width: 460px; padding: 32px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 16px 50px #0003; }
+.app .screen h1 { letter-spacing: .04em; }
+.app .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 80px #0007; }
+.app .modal h2 { font-size: 20px; letter-spacing: -.02em; }
+.app .edit-trigger { opacity: 1; min-width: 32px; min-height: 32px; }
+.app .profile-manage-btn { min-width: 36px; min-height: 36px; justify-content: center; }
+.app .theme-picker { width: auto; padding: 0 10px; white-space: nowrap; }
+@media (min-width: 1180px) {
+  .app.online { padding-left: 204px; }
+  .app.online .views { position: fixed; inset: 0 auto 0 0; width: 204px; padding: 30px 14px; z-index: 4; flex-direction: column; align-items: stretch; justify-content: flex-start; background: var(--well); border: 0; border-right: 1px solid var(--line); border-radius: 0; }
+  .app .views:before { content: 'DECKPANEL'; display: block; font-size: 18px; font-weight: 700; letter-spacing: .12em; padding: 0 10px 35px; color: var(--fg); }
+  .app .views:after { content: 'CONTROL CONSOLE'; margin-top: auto; padding: 24px 10px 0; color: var(--fg-muted); font-size: 10px; letter-spacing: .16em; }
+  .app.online .views button { display: flex; align-items: center; gap: 12px; text-align: left; justify-content: flex-start; padding: 12px; min-height: 48px; border: 1px solid transparent; }
+  .app .views .lbl { display: inline; }
+  .app .views .ico { display: inline; font-size: 18px; }
+}
+@media (max-width: 720px) {
+  .app > header.bar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+  .app .views { order: 3; width: 100%; display: flex; overflow-x: auto; flex-wrap: nowrap; }
+  .app .views button { flex-shrink: 0; min-height: 44px; }
+  .app .board { padding: 8px 12px 16px; }
+  .app .tracks { padding: 8px; }
+  .app.online .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app.online .side .mode { min-width: 0; padding: 8px; justify-content: center; }
+  .app.online .actions { row-gap: 12px; }
+  .app .side .mode small { display: none; }
+  .app .side .mi { width: 20px; }
+  .app .screen { width: calc(100% - 24px); padding: 24px; }
+}
+@media (max-width: 900px) {
+  .app.online .views { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 8px 4px calc(8px + env(safe-area-inset-bottom, 0px)); overflow: visible; background: var(--well); }
+  .app.online .views button { min-width: 0; padding: 4px 0; font-size: 9px; letter-spacing: 0; }
+  .app.online .views .ico { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *:before, *:after { animation: none !important; transition: none !important; } }
+
+/* Studio: opaque reading surfaces; gears remain behind the working cards. */
+:root[data-theme='studio'] { --bg:#15171b; --panel:#22252a; --panel-2:#2a2e35; --well:#181a1f; --line:#3a3f48; --fg:#f4f3f5; --fg-muted:#a3a9b6; --accent:#f0525c; --accent-hi:#ffb2b7; --accent-rgb:240,82,92; --on-accent:#fff; --radius:10px; }
+:root[data-theme='studio'] .app.online .card, :root[data-theme='studio'] .app.online .slot-wrapper, :root[data-theme='studio'] .app.online .slot, :root[data-theme='studio'] .app.online .side, :root[data-theme='studio'] .app.online .tracks, :root[data-theme='studio'] .app.online > header.bar { background-image:none; }
+:root[data-theme='studio'] .app.online > header.bar { background:#1b1d22; padding:10px 18px; }
+:root[data-theme='studio'] .app.online .views { justify-content:flex-start; align-content:start; }
+:root[data-theme='studio'] .app.online .views button.active { background:#38272d; border-color:#684047; color:#ffb8bd; }
+:root[data-theme='studio'] .app.online .views:after { content:'STUDIO CONSOLE'; }
+:root[data-theme='studio'] .app .profile-box { gap:8px; }
+:root[data-theme='studio'] .app .apps { max-width:1180px; padding:20px 24px; }
+:root[data-theme='studio'] .app .monitors-view, :root[data-theme='studio'] .app .tools { max-width:1180px; }
+:root[data-theme='studio'] .app .apps li { background:var(--panel); border-radius:10px; padding:16px; }
+:root[data-theme='studio'] .app .system { max-width:1280px; width:100%; margin:0 auto; padding:20px 24px; }
+:root[data-theme='studio'] .app .pages { padding:8px 24px; }
+:root[data-theme='studio'] .app .board { align-items:start; }
+:root[data-theme='studio'] .app .block-quickmix { min-height:0; }
+@media(max-width:900px) { .app.online .views { grid-template-columns:repeat(7,minmax(0,1fr)); } }
+@media(max-width:720px) { :root[data-theme='studio'] .app.online > header.bar { padding:8px 12px; } :root[data-theme='studio'] .app .apps { padding:14px 12px; } }

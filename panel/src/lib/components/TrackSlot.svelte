@@ -1,8 +1,11 @@
 <script lang="ts">
+  import MuteIcon from './MuteIcon.svelte'
   import type { TrackSlot } from '../protocol'
   import { client } from '../client.svelte'
   import { ui } from '../ui.svelte'
+  import Encoder from './Encoder.svelte'
   import Fader from './Fader.svelte'
+  import { design } from '../design.svelte'
   import { processKey } from '../format'
 
   let {
@@ -34,7 +37,10 @@
   const members = $derived(isVolumeChannel ? (client.mixer?.apps ?? []).filter(a => a.channel === track.channel && !a.custom) : [])
   const membersText = $derived(members.length === 0 ? '' : members.length <= 2 ? members.map(a => a.name).join(', ') : `${members[0].name} и ещё ${members.length - 1}`)
   const emptyChannel = $derived(isVolumeChannel && members.length === 0)
-  const trackColor = $derived(track.color || 'var(--accent)')
+  const sliderTheme = $derived(['sliders', 'studio'].includes(design.value.scheme))
+  const Control = $derived(sliderTheme ? Fader : Encoder)
+  const channelColors: Record<string, string> = { game: '#39d4df', chat: '#b279fa', music: '#4ee187', system: '#f4bf45', aux: '#55a9f4', mic: '#f47d77' }
+  const trackColor = $derived(track.color || (sliderTheme ? channelColors[track.channel ?? ''] : '') || 'var(--accent)')
 
   // --- Метрики (OpenStream100 style) ---
   const metricId = $derived(isMetric ? track.channel!.slice('metric:'.length) : '')
@@ -109,6 +115,7 @@
   class:empty
   class:unavailable
   class:is-metric={isMetric}
+  class:slider-theme={sliderTheme}
   class:alert={metricData?.isAlert}
   style:--vu={trackColor}
 >
@@ -202,10 +209,16 @@
     {/if}
 
     <div class="body">
+      {#if channel && !sliderTheme}
+        <div class="mix-levels" aria-label="Уровни Creator и Audience">
+          <div><span class="level-rail"><i style:height="{channel.creatorMuted ? 0 : channel.creator}%"></i></span><small>C</small><b>{channel.creator}%</b></div>
+          <div><span class="level-rail audience"><i style:height="{channel.audienceMuted ? 0 : channel.audience}%"></i></span><small>A</small><b>{channel.audience}%</b></div>
+        </div>
+      {/if}
       <div class="vu" aria-hidden="true">
         <div class="vu-bar" style:clip-path="inset({100 - audioLevel}% 0 0 0)"></div>
       </div>
-      <Fader
+      <Control
         {value}
         color={trackColor}
         {muted}
@@ -228,7 +241,7 @@
         onclick={() => isApp
           ? client.setApp(app!.process, { muted: !app!.muted })
           : client.setMute(track.channel!, mix, !(mix === 'creator' ? channel!.creatorMuted : channel!.audienceMuted))}
-      >{muted ? 'MUTE' : 'M'}</button>
+      ><MuteIcon /></button>
     </div>
   {/if}
 
@@ -363,4 +376,24 @@
   .slot-wrapper:hover .edit-trigger,
   .edit-trigger:focus { opacity: 1; }
   .edit-trigger:hover { color: var(--fg); border-color: var(--accent); }
+  .slot-wrapper:not(.is-metric) { background: var(--well); border-radius: 8px; padding: 14px 10px; }
+  .body { flex-wrap: wrap; align-items: center; gap: 12px; }
+  .body > .vu { height: 80px; width: 8px; }
+  .mix-levels { display: flex; gap: 14px; justify-content: center; width: 100%; }
+  .mix-levels > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .level-rail { position: relative; width: 16px; height: 100px; background: var(--panel-2); overflow: hidden; }
+  .level-rail i { position: absolute; bottom: 0; left: 0; right: 0; background: #39c6ed; }
+  .level-rail.audience i { background: #8271f9; }
+  .level-rail:after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 5px, var(--well) 5px 7px); }
+  .mix-levels small { font-size: 10px; color: var(--fg-muted); }
+  .mix-levels b { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .foot { border-top: 1px solid var(--line); padding-top: 10px; }
+  .slider-theme:not(.is-metric) { background: var(--panel); border-top: 3px solid var(--vu); padding: 18px 12px 14px; }
+  .slider-theme .body { flex-wrap: nowrap; min-height: 250px; align-items: stretch; padding: 14px 10px; }
+  .slider-theme .body > .vu { height: auto; width: 8px; }
+  .slider-theme .body :global(.fader) { min-height: 250px; max-width: 80px; }
+  .slider-theme .head { justify-content: center; }
+  .slider-theme .name { text-transform: uppercase; letter-spacing: .08em; }
+  .slider-theme .pct { font-size: 26px; font-weight: 300; }
+  .slider-theme .mute { color: var(--vu); border-color: var(--vu); min-width: 60px; }
 </style>

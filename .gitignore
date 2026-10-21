@@ -1,6 +1,8 @@
 # .NET
 agent/**/bin/
 agent/**/obj/
+experiments/**/bin/
+experiments/**/obj/
 agent/DeckPanel.Agent/wwwroot/
 *.user
 .vs/
@@ -18,3 +20,13 @@ panel/dist/
 
 # Сборки установщика и APK
 dist/
+
+# Local packaging toolchain and generated Capacitor project
+.build-tools/
+android/node_modules/
+android/android/
+
+# Сборочные каталоги проверочных проектов и чужое руководство (авторские права)
+tests/**/bin/
+tests/**/obj/
+docs/design/hercules-manual.pdf

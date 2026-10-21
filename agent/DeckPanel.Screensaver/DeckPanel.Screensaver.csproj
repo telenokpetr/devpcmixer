@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>DeckPanel.Screensaver</AssemblyName>
+    <ApplicationIcon>..\DeckPanel.Agent\Assets\deckpanel.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\DeckPanel.Core\DeckPanel.Core.csproj" /></ItemGroup>
+  <ItemGroup><Content Include="..\DeckPanel.Agent\wwwroot\textures\vintage-meter-face.png" Link="wwwroot\textures\vintage-meter-face.png" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Content Include="..\DeckPanel.Agent\wwwroot\textures\gears-pattern.png" Link="wwwroot\textures\gears-pattern.png" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+</Project>

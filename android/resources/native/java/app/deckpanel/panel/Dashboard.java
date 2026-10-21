@@ -10,10 +10,10 @@ import org.json.JSONObject;
 
 /** Приборная панель виджета: четыре круглых прибора (загрузка ЦП, температура ЦП, загрузка ГП, память), рисуются в картинку. */
 final class Dashboard {
-    private static final int BG_TRACK = 0xFF262C36;
+    private static final int BG_TRACK = 0xFF3B3745;
     private static final int TEXT = 0xFFF2F3F5;
-    private static final int MUTED = 0xFFA3ABB8;
-    private static final int OK = 0xFF7FB069;
+    private static final int MUTED = 0xFFABA4B9;
+    private static final int OK = 0xFFA543F5;
     private static final int WARN = 0xFFFFC83D;
     private static final int BAD = 0xFFE5544B;
 

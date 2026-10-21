@@ -16,7 +16,7 @@ using DeckPanel.Core.State;
 namespace DeckPanel.Agent.Server;
 
 /// <summary>Все WebSocket-сессии панелей: приём команд, рассылка состояния.</summary>
-public sealed class WsHub
+public sealed partial class WsHub
 {
     private readonly AgentState _state;
     private readonly PairingService _pairing;
@@ -26,6 +26,7 @@ public sealed class WsHub
     private readonly DeckPanel.Core.Tools.ToolsService _tools;
     private readonly DeckPanel.Core.Mic.MicService _mic;
     private readonly DeckPanel.Core.Weather.WeatherService _weather;
+    private readonly DeckPanel.Core.Network.InternetMonitor _internet;
     private readonly DeckPanel.Core.Updates.UpdateService _update;
     private readonly ActionsService _actions;
     private readonly ObsActionHandler? _obsHandler;
@@ -41,6 +42,7 @@ public sealed class WsHub
         DeckPanel.Core.Tools.ToolsService tools,
         DeckPanel.Core.Mic.MicService mic,
         DeckPanel.Core.Weather.WeatherService weather,
+        DeckPanel.Core.Network.InternetMonitor internet,
         DeckPanel.Core.Updates.UpdateService update,
         ActionsService actions,
         ObsActionHandler? obsHandler,
@@ -54,6 +56,8 @@ public sealed class WsHub
         _tools = tools;
         _mic = mic;
         _weather = weather;
+        _internet=internet;
+        _internet.Changed+=status=>_=BroadcastAsync(new{type="internet",state=status});
         _update = update;
         _update.StateChanged += u => _ = BroadcastAsync(UpdateMessage.From(u));
         _weather.Changed += w => _ = BroadcastAsync(WeatherMessage.From(w));
@@ -159,6 +163,23 @@ public sealed class WsHub
             await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
                     await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
                     await s.SendAsync(_actions.GetState(), ct);
+                    break;
+
+                case "settings_get":
+                    await s.SendAsync(SettingsSnapshot(), ct);
+                    break;
+                case "internet_get":
+                    await s.SendAsync(new{type="internet",state=_internet.Current},ct);
+                    break;
+                case "internet_check":
+                    _ = _internet.CheckAsync();
+                    await s.SendAsync(new{type="internet",state=_internet.Current},ct);
+                    break;
+                case "settings_set":
+                    await ChangeSettingsAsync(s, root, id, ct);
+                    break;
+                case "screensaver_action":
+                    await ScreensaverActionAsync(s, root, id, ct);
                     break;
 
                 case MessageTypes.SetVolume:
@@ -834,26 +855,21 @@ public sealed class WsHub
         await s.SendAsync(_actions.GetState(), ct);
     }
 
-    public async Task BroadcastAsync<T>(T message)
+    public Task BroadcastAsync<T>(T message)
     {
         var json = ProtocolJson.Serialize(message);
-        foreach (var s in _sessions.Values)
-        {
-            if (!s.Authenticated) continue;
-            try { await s.SendRawAsync(json, CancellationToken.None); }
-            catch (Exception ex) { _log.LogDebug("Не удалось отправить в {Id}: {Message}", s.Id, ex.Message); }
-        }
+        var key = "state:" + typeof(T).FullName;
+        foreach (var session in _sessions.Values)
+            if (session.Authenticated) session.QueueLatest(key, json);
+        return Task.CompletedTask;
     }
 
-    public async Task BroadcastToStreamAsync<T>(string stream, T message)
+    public Task BroadcastToStreamAsync<T>(string stream, T message)
     {
         var json = ProtocolJson.Serialize(message);
-        foreach (var s in _sessions.Values)
-        {
-            if (!s.Authenticated || !s.HasStream(stream)) continue;
-            try { await s.SendRawAsync(json, CancellationToken.None); }
-            catch (Exception ex) { _log.LogDebug("Не удалось отправить в {Id}: {Message}", s.Id, ex.Message); }
-        }
+        foreach (var session in _sessions.Values)
+            if (session.Authenticated && session.HasStream(stream)) session.QueueLatest("stream:" + stream, json);
+        return Task.CompletedTask;
     }
 
     private static async Task<string?> ReceiveTextAsync(WebSocket socket, byte[] buffer, CancellationToken ct)
@@ -868,41 +884,5 @@ public sealed class WsHub
             if (ms.Length > 1024 * 1024) throw new WebSocketException("Сообщение больше 1 МБ");
         }
         return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
-    }
-}
-
-public sealed class WsSession
-{
-    private readonly WebSocket _socket;
-    private readonly SemaphoreSlim _sendLock = new(1, 1);
-
-    public Guid Id { get; } = Guid.NewGuid();
-    public IPAddress Remote { get; }
-    public bool Authenticated { get; set; }
-    public string? DeviceId { get; set; }
-    public string ClientName { get; set; } = "";
-
-    private readonly HashSet<string> _streams = new();
-
-    /// <summary>Подписки читаются из потока рассылки и меняются из цикла приёма, поэтому доступ под замком.</summary>
-    public bool AddStream(string name) { lock (_streams) return _streams.Add(name); }
-    public bool RemoveStream(string name) { lock (_streams) return _streams.Remove(name); }
-    public bool HasStream(string name) { lock (_streams) return _streams.Contains(name); }
-
-    public WsSession(WebSocket socket, IPAddress remote)
-    {
-        _socket = socket;
-        Remote = remote;
-    }
-
-    public Task SendAsync<T>(T message, CancellationToken ct) => SendRawAsync(ProtocolJson.Serialize(message), ct);
-
-    public async Task SendRawAsync(string json, CancellationToken ct)
-    {
-        if (_socket.State != WebSocketState.Open) return;
-        var bytes = Encoding.UTF8.GetBytes(json);
-        await _sendLock.WaitAsync(ct);
-        try { await _socket.SendAsync(bytes, WebSocketMessageType.Text, true, ct); }
-        finally { _sendLock.Release(); }
     }
 }

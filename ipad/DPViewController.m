@@ -90,9 +90,16 @@ static NSString *const kHostKey = @"deckpanel.host";
 	}];
 	[alert addAction:[UIAlertAction actionWithTitle:@"Подключить" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
 		NSString *text = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-		text = [text stringByReplacingOccurrencesOfString:@"http://" withString:@""];
-		text = [text stringByReplacingOccurrencesOfString:@"/" withString:@""];
-		if ([text rangeOfString:@":"].location == NSNotFound && text.length) text = [text stringByAppendingString:@":4780"];
+		NSString *input = [text rangeOfString:@"://"].location == NSNotFound ? [@"http://" stringByAppendingString:text] : text;
+		NSURLComponents *parts = [NSURLComponents componentsWithString:input];
+		if (![parts.scheme.lowercaseString isEqualToString:@"http"] || !parts.host.length || parts.user || parts.password || (parts.port && (parts.port.integerValue < 1 || parts.port.integerValue > 65535))) {
+			self.asking = NO;
+			[self askHostWithMessage:@"Введите HTTP-адрес ПК, например 192.168.1.5:4780."];
+			return;
+		}
+		NSString *hostname = parts.host;
+		if ([hostname rangeOfString:@":"].location != NSNotFound && ![hostname hasPrefix:@"["]) hostname = [NSString stringWithFormat:@"[%@]", hostname];
+		text = [NSString stringWithFormat:@"%@:%@", hostname, parts.port ?: @4780];
 		self.asking = NO;
 		if (text.length) {
 			[[NSUserDefaults standardUserDefaults] setObject:text forKey:kHostKey];

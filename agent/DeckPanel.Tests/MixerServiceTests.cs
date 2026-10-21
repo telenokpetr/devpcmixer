@@ -13,13 +13,21 @@ public class MixerServiceTests
         public MicState? Mic = new(0.8f, false);
         public Dictionary<string, float> Peaks = new();
         public float MicPeak;
+        public float? OutputPeak;
+        public float? GetOutputPeak() => OutputPeak;
         public readonly List<(string Id, float? Volume, bool? Muted)> Calls = new();
         public readonly List<(float? Volume, bool? Muted)> MicCalls = new();
         public bool Disposed;
 
         public string? DeviceName => "Test speakers";
 
-        public IReadOnlyList<AudioSession> GetSessions() => Sessions.ToList();
+        public int SessionReads;
+        public IReadOnlyList<AudioSession> GetSessions() { SessionReads++; return Sessions.ToList(); }
+        public OutputVolumeState? GetOutputVolume(string? deviceId = null)
+        {
+            var device = Devices.FirstOrDefault(d => deviceId is null ? d.IsDefault : d.Id == deviceId);
+            return device is null ? null : new OutputVolumeState(device.Id, device.Volume, device.Muted, device.VolumeAvailable, device.VolumeSource);
+        }
 
         public void SetSession(string sessionId, float? volume, bool? muted)
         {
@@ -445,6 +453,24 @@ public class MixerServiceTests
     }
 
     [Fact]
+    public void Master_meter_uses_output_endpoint_instead_of_microphone_or_session_maximum()
+    {
+        using var rig = new Rig();
+        rig.Backend.OutputPeak = 0.01f;
+        rig.Backend.MicPeak = 1f;
+        rig.Backend.Sessions.Add(Session("s", "game"));
+        rig.Backend.Peaks["s"] = 1f;
+        VuSample? seen = null;
+        rig.Mixer.VuSampled += value => seen = value;
+        rig.Mixer.SubscribeVu();
+        rig.Tick();
+        Assert.Equal(VuMath.PeakToLevel(.01f), seen!.Levels["master"]);
+        rig.Backend.OutputPeak = null;
+        rig.Tick();
+        Assert.False(seen!.Levels.ContainsKey("master"));
+    }
+
+    [Fact]
     public void Unsubscribe_never_goes_below_zero()
     {
         using var rig = new Rig();
@@ -644,6 +670,97 @@ public class MixerServiceTests
         rig.Tick();
 
         rig.Mixer.SetDeviceVolume("dev-2", 0.5f, true);
+        Assert.Empty(rig.Backend.DeviceCalls); // WS-поток не обращается к COM.
+        rig.Mixer.Step();
         Assert.Contains(rig.Backend.DeviceCalls, c => c.DeviceId == "dev-2" && c.Volume == 0.5f && c.Muted == true);
+        var device = rig.Mixer.GetDevices().Single(d => d.Id == "dev-2");
+        Assert.Equal(0.5f, device.Volume);
+        Assert.True(device.Muted);
+    }
+
+    [Fact]
+    public void Hardware_main_volume_and_mute_are_published_in_100ms_without_reenumerating_sessions()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+        var reads = rig.Backend.SessionReads;
+        var events = 0;
+        rig.Mixer.StateChanged += _ => events++;
+        rig.Backend.Devices[0] = rig.Backend.Devices[0] with { Volume = 0.62f, Muted = true };
+        rig.Now += 100;
+        rig.Mixer.Step();
+        var main = rig.Mixer.GetDevices().Single(d => d.IsDefault);
+        Assert.Equal(0.62f, main.Volume);
+        Assert.True(main.Muted);
+        Assert.Equal(reads, rig.Backend.SessionReads);
+        Assert.Equal(1, events);
+        rig.Now += 100;
+        rig.Mixer.Step();
+        Assert.Equal(1, events); // Без изменений не пересылаем всю панель.
+        Assert.Empty(rig.Backend.DeviceCalls); // Внешнее изменение не отражается назад в драйвер.
+    }
+
+    [Fact]
+    public void Main_volume_gesture_coalesces_writes_and_preserves_app_and_audience_levels()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(Session("music", "spotify", 0.4f));
+        rig.Tick();
+        rig.Mixer.SetDeviceVolume("dev-1", 0.50f, null);
+        rig.Mixer.SetDeviceVolume("dev-1", 0.60f, null);
+        rig.Mixer.SetDeviceVolume("dev-1", null, true);
+        Assert.Empty(rig.Backend.DeviceCalls);
+        rig.Mixer.Step();
+        Assert.Equal(("dev-1", (float?)0.60f, (bool?)true), Assert.Single(rig.Backend.DeviceCalls));
+        Assert.Equal(0.60f, rig.Mixer.GetDevices().Single(d => d.IsDefault).Volume);
+        Assert.Equal(0.4f, rig.Backend.Sessions[0].Volume);
+        Assert.Empty(rig.Backend.Calls);
+        Assert.False(rig.Channel(Channels.Music).Engaged);
+        Assert.Equal(100, rig.Channel(Channels.Music).Audience);
+    }
+
+    [Fact]
+    public void Main_follows_a_new_default_without_copying_the_old_devices_volume()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+        rig.Backend.SetDefaultDevice("dev-2");
+        rig.Tick();
+        rig.Backend.Devices[1] = rig.Backend.Devices[1] with { Volume = 0.35f };
+        rig.Now += 100;
+        rig.Mixer.Step();
+        Assert.Equal("dev-2", rig.Mixer.GetDevices().Single(d => d.IsDefault).Id);
+        Assert.Equal(0.35f, rig.Mixer.GetDevices().Single(d => d.IsDefault).Volume);
+        Assert.Equal(1f, rig.Mixer.GetDevices().Single(d => d.Id == "dev-1").Volume);
+        Assert.Empty(rig.Backend.DeviceCalls);
+    }
+
+    [Fact]
+    public void Main_rejects_invalid_numbers_and_unknown_devices()
+    {
+        using var rig = new Rig();
+        rig.Tick();
+        rig.Mixer.SetDeviceVolume("missing", 0.4f, null);
+        rig.Mixer.SetDeviceVolume("dev-1", float.NaN, null);
+        rig.Mixer.SetDeviceVolume("dev-1", float.PositiveInfinity, null);
+        rig.Mixer.Step();
+        Assert.Empty(rig.Backend.DeviceCalls);
+    }
+
+    [Fact]
+    public void Lost_amplifier_control_is_reported_and_cannot_fall_back_to_Windows_volume()
+    {
+        using var rig = new Rig();
+        rig.Backend.Devices[0] = rig.Backend.Devices[0] with { Volume = 8f / 30, VolumeSource = "sinilink" };
+        rig.Tick();
+        rig.Backend.Devices[0] = rig.Backend.Devices[0] with { VolumeAvailable = false };
+        rig.Now += 100;
+        rig.Mixer.Step();
+        var main = rig.Mixer.GetDevices().Single(d => d.IsDefault);
+        Assert.False(main.VolumeAvailable);
+        Assert.Equal("sinilink", main.VolumeSource);
+        rig.Mixer.SetDeviceVolume(main.Id, 0.5f, null);
+        rig.Mixer.Step();
+        Assert.Empty(rig.Backend.DeviceCalls);
     }
 }

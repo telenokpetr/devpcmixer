@@ -1,5 +1,7 @@
 <script lang="ts">
+  import MuteIcon from './MuteIcon.svelte'
   import { client } from '../client.svelte'
+  import { faderRange } from '../faderRange'
 
   const mixer = $derived(client.mixer)
   const apps = $derived(mixer?.apps ?? [])
@@ -27,6 +29,7 @@
           </div>
           <div class="ctl">
             <input
+              use:faderRange={a.volume}
               type="range" min="0" max="100" step="1"
               value={a.volume}
               aria-label="Громкость {a.name}"
@@ -38,7 +41,7 @@
               aria-label={a.muted ? 'Включить звук' : 'Выключить звук'}
               aria-pressed={a.muted}
               onclick={() => client.setApp(a.process, { muted: !a.muted })}
-            >M</button>
+            ><MuteIcon /></button>
             {#if a.custom}
               <button type="button" class="reset" title="Снова слушаться канала" onclick={() => client.setApp(a.process, { reset: true })}>↺</button>
             {/if}
@@ -51,7 +54,7 @@
             {#each choices as c}<option value={c.id}>{c.name}</option>{/each}
           </select>
 
-          <div class="routing">
+          <details class="routing"><summary>Вывод звука и монитор</summary><div class="routing-fields">
             <label>
               <span class="muted">Вывод звука</span>
               <select
@@ -85,7 +88,7 @@
               />
               <span>🔒 Запирать мышь на его мониторе, пока оно активно</span>
             </label>
-          </div>
+          </div></details>
         </li>
       {/each}
     </ul>
@@ -104,7 +107,9 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px;
   }
   li.idle { opacity: 0.7; }
-  .routing { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }
+  .routing { grid-column: 1 / -1; }
+  .routing summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; padding: 4px 0; }
+  .routing-fields { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 10px; }
   .routing .check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; flex: 1 1 100%; }
   .routing label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; flex: 1 1 220px; min-width: 0; }
   .who { display: flex; flex-direction: column; min-width: 0; }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка Радио Sputnik</title>
+<style>
+body{margin:0;padding:24px;background:#18171c;color:#f1eef7;font:18px Helvetica,Arial,sans-serif}main{max-width:680px;margin:auto}h1{font-size:26px}p{line-height:1.5}audio{display:block;width:100%;margin:24px 0}button,a{display:inline-block;color:#eee;background:#302938;border:1px solid #75628e;border-radius:8px;padding:14px;margin:4px;text-decoration:none;font:inherit}#details{font-size:14px;color:#aba4b9;white-space:pre-wrap;overflow-wrap:break-word}
+</style>
+<main>
+<h1>Радио Sputnik</h1>
+<p>Нажми ▶ в обычном плеере Safari ниже. Сейчас выбран прямой MP3 станции — тот же поток, что в Lite 17 на iPad.</p>
+<audio id="radio" controls preload="none" src="http://icecast-rian.cdnvideo.ru/voicerus"></audio>
+<p id="status" role="status">Ожидание нажатия ▶</p>
+<button id="hls">HLS для Safari</button>
+<button id="direct">Прямой MP3 станции</button>
+<button id="relay">Через DeckPanel</button>
+<p id="details"></p>
+<p><a href="/lite.html?ui=17">Вернуться в Lite 17</a></p>
+</main>
+<script>
+(function(){
+  'use strict';
+  var audio=document.getElementById('radio'),status=document.getElementById('status'),details=document.getElementById('details'),last='';
+  function render(){
+    var code=audio.error?audio.error.code:0;
+    var text='Событие: '+last+'\nБуфер: '+audio.readyState+' · Сеть: '+audio.networkState+' · Пауза: '+audio.paused+'\nВоспроизведено: '+Math.floor(audio.currentTime||0)+' с'+(code?'\nОшибка: '+code:'');
+    if(details.textContent!==text)details.textContent=text;
+  }
+  ['loadstart','loadedmetadata','canplay','play','playing','waiting','stalled','pause','error'].forEach(function(name){audio.addEventListener(name,function(){last=name;status.textContent=name==='playing'?'Эфир воспроизводится':name==='error'?'Плеер сообщил об ошибке':name==='waiting'?'Плеер ожидает данные':name==='pause'?'Пауза':'Загрузка эфира…';render();},false);});
+  function select(url){audio.pause();audio.src=url;audio.load();status.textContent='Нажми ▶ в плеере Safari';render();}
+  document.getElementById('direct').onclick=function(){select('http://icecast-rian.cdnvideo.ru/voicerus');};
+  document.getElementById('hls').onclick=function(){select('http://live-rian.cdnvideo.ru/rian/rus-radio/tracks-a1/mono.ts.m3u8');};
+  document.getElementById('relay').onclick=function(){select('/api/radio/sputnik');};
+  setInterval(render,1000);render();
+})();
+</script>
+</html>

@@ -15,6 +15,9 @@ public sealed record AudioSession(
 /// <summary>Состояние микрофона по умолчанию.</summary>
 public sealed record MicState(float Volume, bool Muted);
 
+/// <summary>Мастер-громкость основного выхода Windows, без перечисления сессий.</summary>
+public sealed record OutputVolumeState(string DeviceId, float Volume, bool Muted, bool VolumeAvailable = true, string VolumeSource = "windows");
+
 /// <summary>
 /// Доступ к звуковой подсистеме. Все вызовы идут из одного потока микшера, поэтому реализации
 /// не обязаны быть потокобезопасными, но обязаны жить в том же COM-апартаменте, где созданы.
@@ -31,6 +34,12 @@ public interface IAudioBackend : IDisposable
 
     /// <summary>Пиковый уровень сессии, 0..1 (линейная амплитуда). Дешёвый вызов, годится для 25 Гц.</summary>
     float GetPeak(string sessionId);
+
+    /// <summary>Пик основного устройства вывода; null, если измерение недоступно.</summary>
+    float? GetOutputPeak() => null;
+
+    /// <summary>Быстрое чтение громкости основного выхода, включая кнопки Bluetooth-устройства.</summary>
+    OutputVolumeState? GetOutputVolume(string? deviceId = null) => null;
 
     /// <summary>Микрофон по умолчанию или null, если его нет.</summary>
     MicState? GetMic();

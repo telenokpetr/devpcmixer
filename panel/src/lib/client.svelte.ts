@@ -1,4 +1,6 @@
 import type {
+  AgentSettingsMsg,
+  InternetState,
   ActionDescriptor,
   ActionSlotState,
   ActionsStateMsg,
@@ -24,8 +26,12 @@ import type {
   Page,
   Profile,
   ServerMsg,
+  WeatherMsg,
   SnapshotMsg,
 } from './protocol'
+
+import { VolumeSync } from './volumeSync'
+import { processKey } from './format'
 
 export const HISTORY_LENGTH = 60
 
@@ -75,11 +81,13 @@ export class PanelClient {
   cores = $state.raw<number[]>([])
   history = $state.raw<Record<string, number[]>>({})
   metricsAt = $state(0)
+  weather = $state.raw<WeatherMsg | null>(null)
+  settings = $state.raw<AgentSettingsMsg | null>(null)
+  internet = $state.raw<InternetState | null>(null)
 
-  // Микшер. mixer то, что видит пользователь (с оптимистичными правками), serverMixer последнее состояние от агента.
+  // Микшер с локальной громкостью до подтверждения от агента.
   mixer = $state.raw<MixerMsg | null>(null)
   vu = $state.raw<Record<string, number>>({})
-  private serverMixer: MixerMsg | null = null
   /** PIN и адреса для подключения ещё одного устройства (приходит по запросу requestPairInfo) */
   pairInfo = $state<PairInfoMsg | null>(null)
   /** Автообновление агента: найденная версия и статус */
@@ -89,8 +97,8 @@ export class PanelClient {
   /** Обработка микрофона: настройки и состояние; уровни приходят отдельным потоком */
   mic = $state<MicMsg | null>(null)
   micMeters = $state<MicMeters | null>(null)
-  private dragging = new Set<string>()
-  private volumeTimers = new Map<string, { timer: number; pending: number | null }>()
+  private volumeSync = new VolumeSync()
+  private volumeTimers = new Map<string, { timer: number; target: string; pending: ClientMsg | null }>()
   private vuWatchers = 0
 
   // Мониторы и профили дисплеев
@@ -117,7 +125,7 @@ export class PanelClient {
   audienceDeviceId = $derived(this.mixer?.audienceDeviceId ?? null)
   audience = $derived(this.mixer?.audience ?? null)
   audienceDevice = $derived(this.devices.find(d => d.id === this.audienceDeviceId) ?? null)
-  defaultDevice = $derived(this.devices.find(d => d.isDefault) ?? null)
+  defaultDevice = $derived(this.devices.find(d => d.flow === 'render' && d.isDefault) ?? null)
 
   activeProfile = $derived.by<Profile | null>(() =>
     this.snapshot?.profiles.find(p => p.id === this.snapshot!.activeProfileId) ?? null)
@@ -149,6 +157,8 @@ export class PanelClient {
     ws.onmessage = ev => this.handle(JSON.parse(ev.data) as ServerMsg)
     ws.onerror = () => { this.lastError = 'Не удалось подключиться к агенту' }
     ws.onclose = () => {
+      if (this.ws !== ws) return
+      this.clearVolumes()
       this.stopPing()
       if (this.ws === ws) this.ws = null
       if (this.manualClose) { this.status = 'idle'; return }
@@ -159,6 +169,7 @@ export class PanelClient {
 
   disconnect() {
     this.manualClose = true
+    this.clearVolumes()
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null }
     this.stopPing()
     this.ws?.close()
@@ -200,12 +211,11 @@ export class PanelClient {
   }
 
   /** Фейдер начали тянуть: пока тянем, эхо от агента не должно дёргать ползунок. */
-  beginDrag(channel: string) { this.dragging.add(channel) }
+  beginDrag(channel: string) { this.volumeSync.begin(channel) }
 
   endDrag(channel: string) {
-    this.dragging.delete(channel)
+    this.volumeSync.end(channel)
     this.flushVolume(channel)
-    if (this.serverMixer) this.mixer = this.merge(this.serverMixer)
   }
 
   /** Громкость канала. Интерфейс обновляется сразу, на агент уходит не чаще раза в VOLUME_SEND_MS. */
@@ -214,16 +224,21 @@ export class PanelClient {
     this.patchChannel(channel, mix === 'creator' ? { creator: v } : { audience: v })
 
     const key = `${channel}:${mix}`
-    const slot = this.volumeTimers.get(key)
-    if (slot) { slot.pending = v; return }
+    this.volumeSync.set(key, channel, v)
+    this.queueVolume(key, channel, { type: 'set_volume', channel, mix, value: v })
+  }
 
-    this.send({ type: 'set_volume', channel, mix, value: v })
-    const entry = { pending: null as number | null, timer: 0 }
+  private queueVolume(key: string, target: string, message: ClientMsg) {
+    const slot = this.volumeTimers.get(key)
+    if (slot) { slot.pending = message; return }
+
+    this.send(message)
+    const entry = { target, pending: null as ClientMsg | null, timer: 0 }
     const tick = () => {
       if (entry.pending === null) { this.volumeTimers.delete(key); return }
       const next = entry.pending
       entry.pending = null
-      this.send({ type: 'set_volume', channel, mix, value: next })
+      this.send(next)
       entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
     }
     entry.timer = window.setTimeout(tick, VOLUME_SEND_MS)
@@ -232,14 +247,19 @@ export class PanelClient {
 
   private flushVolume(channel: string) {
     for (const [key, slot] of [...this.volumeTimers]) {
-      if (!key.startsWith(channel + ':')) continue
+      if (slot.target !== channel) continue
       clearTimeout(slot.timer)
       this.volumeTimers.delete(key)
       if (slot.pending !== null) {
-        const mix = key.split(':')[1] as MixName
-        this.send({ type: 'set_volume', channel, mix, value: slot.pending })
+        this.send(slot.pending)
       }
     }
+  }
+
+  private clearVolumes() {
+    for (const slot of this.volumeTimers.values()) clearTimeout(slot.timer)
+    this.volumeTimers.clear()
+    this.volumeSync.clear()
   }
 
   setMute(channel: string, mix: MixName, muted: boolean) {
@@ -274,6 +294,12 @@ export class PanelClient {
 
   /** Своя громкость или mute приложения; reset возвращает его под управление канала */
   setApp(process: string, patch: { volume?: number; muted?: boolean; reset?: boolean }) {
+    const target = `app:${processKey(process)}`
+    if (patch.reset) { this.flushVolume(target); this.volumeSync.forget(target) }
+    if (patch.volume !== undefined) {
+      patch = { ...patch, volume: Math.round(Math.max(0, Math.min(100, patch.volume))) }
+      this.volumeSync.set(target, target, patch.volume!)
+    }
     if (this.mixer) {
       this.mixer = {
         ...this.mixer,
@@ -282,7 +308,9 @@ export class PanelClient {
           : { ...a, custom: true, volume: patch.volume ?? a.volume, muted: patch.muted ?? a.muted }),
       }
     }
-    this.send({ type: 'set_app', process, ...patch })
+    if (patch.volume !== undefined && patch.muted === undefined && !patch.reset) {
+      this.queueVolume(target, target, { type: 'set_app', process, ...patch })
+    } else this.send({ type: 'set_app', process, ...patch })
   }
 
   private patchChannel(channel: string, patch: Partial<ChannelState>) {
@@ -290,11 +318,22 @@ export class PanelClient {
     this.mixer = { ...this.mixer, channels: this.mixer.channels.map(c => c.id === channel ? { ...c, ...patch } : c) }
   }
 
-  /** Состояние агента с сохранением локальных значений тех каналов, фейдер которых сейчас тянут. */
+  /** Старые снимки не сбивают локальную громкость во время жеста и до подтверждения. */
   private merge(server: MixerMsg): MixerMsg {
-    if (this.dragging.size === 0 || !this.mixer) return server
-    const local = new Map(this.mixer.channels.map(c => [c.id, c]))
-    return { ...server, channels: server.channels.map(c => (this.dragging.has(c.id) ? local.get(c.id) ?? c : c)) }
+    return {
+      ...server,
+      channels: server.channels.map(c => ({ ...c,
+        creator: this.volumeSync.resolve(`${c.id}:creator`, c.creator),
+        audience: this.volumeSync.resolve(`${c.id}:audience`, c.audience),
+      })),
+      apps: server.apps.map(a => {
+        const volume = this.volumeSync.resolve(`app:${processKey(a.process)}`, a.volume)
+        return { ...a, volume, custom: volume !== a.volume ? true : a.custom }
+      }),
+      devices: server.devices?.map(d => ({ ...d,
+        volume: this.volumeSync.resolve(`device:${d.id}`, Math.round(d.volume * 100)) / 100,
+      })),
+    }
   }
 
   setPage(pageId: string) { this.send({ type: 'set_page', pageId }) }
@@ -550,7 +589,13 @@ export class PanelClient {
   }
 
   setDeviceVolume(deviceId: string, value: number, muted?: boolean) {
-    const v = Math.round(Math.min(100, Math.max(0, value)))
+    const device = this.devices.find(d => d.id === deviceId)
+    if (device?.volumeAvailable === false) return
+    let v = Math.round(Math.min(100, Math.max(0, value)))
+    if (device?.volumeSource === 'sinilink') v = Math.round(Math.round(v * 30 / 100) * 100 / 30)
+    const target = `device:${deviceId}`
+    if (muted === undefined) this.volumeSync.set(target, target, v)
+    else this.volumeSync.forget(target)
     if (this.mixer?.devices) {
       this.mixer = {
         ...this.mixer,
@@ -561,12 +606,21 @@ export class PanelClient {
         ),
       }
     }
-    this.send({ type: 'set_device_volume', deviceId, value: v, muted })
+    if (muted === undefined) this.queueVolume(target, target, { type: 'set_device_volume', deviceId, value: v })
+    else {
+      this.flushVolume(target)
+      this.send({ type: 'set_device_volume', deviceId, value: v, muted })
+    }
   }
 
   forgetPairing() {
     try { localStorage.removeItem(tokenKey(this.host)) } catch { /* ignore */ }
   }
+
+  requestSettings() { this.send({ type: 'settings_get' }) }
+  saveSettings(section: 'general' | 'weather' | 'screensaver' | 'internet', value: unknown) { this.lastError=''; this.send({ type: 'settings_set', section, value }) }
+  checkInternet(){this.send({type:'internet_check'})}
+  screensaverAction(op: 'preview' | 'windows_settings') { this.send({ type: 'screensaver_action', op }) }
 
   private send(msg: ClientMsg) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg))
@@ -598,6 +652,16 @@ export class PanelClient {
         this.mic = msg
         this.micMeters = msg.meters
         break
+      case 'weather':
+        this.weather = msg
+        break
+      case 'internet':
+        this.internet = msg.state
+        break
+      case 'settings':
+        this.settings = msg
+        this.agentName = msg.agentName
+        break
       case 'mic_meters':
         this.micMeters = { inputDb: msg.inputDb, outputDb: msg.outputDb, reductionDb: msg.reductionDb, gateOpen: msg.gateOpen }
         break
@@ -608,7 +672,6 @@ export class PanelClient {
         this.pairInfo = msg
         break
       case 'mixer':
-        this.serverMixer = msg
         this.mixer = this.merge(msg)
         break
       case 'vu': {
@@ -678,6 +741,7 @@ export class PanelClient {
 
   /** После переподключения подписки на сервере нет, восстанавливаем её. */
   private resubscribe() {
+    this.send({type:'internet_get'})
     if (this.metricsWatchers > 0) this.send({ type: 'subscribe', streams: ['metrics'] })
     if (this.vuWatchers > 0) this.send({ type: 'subscribe', streams: ['vu'] })
   }

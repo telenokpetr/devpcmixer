@@ -90,7 +90,7 @@ metrics: { t, v: { "cpu.load": 12.5, "cpu.temp": null, … }, cores: [28.1, 15.6
 | id | единица | примечание |
 |---|---|---|
 | `cpu.load`, `gpu.load`, `gpu.mem`, `ram.load`, `disk.activity` | % | |
-| `cpu.temp`, `gpu.temp` | °C | температура CPU требует прав администратора и драйвера PawnIO |
+| `cpu.temp`, `gpu.temp`, `disk.temp` | °C | температура CPU требует прав администратора и драйвера PawnIO; `disk.temp` — самый горячий доступный датчик накопителей, `null`, если датчика нет |
 | `cpu.power`, `gpu.power` | Вт | CPU: как и температура |
 | `cpu.clock`, `gpu.clock` | МГц | CPU: как и температура |
 | `ram.used` | ГБ | физическая память |
@@ -98,12 +98,27 @@ metrics: { t, v: { "cpu.load": 12.5, "cpu.temp": null, … }, cores: [28.1, 15.6
 | `disk.read`, `disk.write` | Б/с | сумма по накопителям; без прав администратора берутся из счётчиков Windows, если они исправны |
 | `disk.used.<буква>` | % | заполненность каждого фиксированного диска, список дисков в `hardware.drives` |
 
+## Погода
+
+Сообщение `weather` дополнительно передаёт `updatedAt` — время замера в ISO 8601.
+Голосовые часы используют его, чтобы не озвучивать погоду старше трёх часов как текущую.
+Остальные поля: `city`, `temperature`, `code`, `condition`, `windSpeed`, необязательные
+`feelsLike`, `humidity`, `precipitation`. В старом сообщении без `updatedAt` клиент
+использует время получения. В 08:00 и 20:00 объявление погоды следует за временем
+на выбранном для этого часа языке; значения без измерения пропускаются.
+
+Дополнительные поля: `source` (например, `RP5`), `sourceUrl`, `forecastAt` (ISO 8601
+с часовым смещением места прогноза), `pressureMmHg`. Для RP5 данные берутся из
+метрических колонок почасовой таблицы: сначала для текущего часа, а при отсутствии
+такого столбца — ближайший момент не дальше 90 минут. `updatedAt` означает время
+успешной загрузки, а `forecastAt` — время, на которое рассчитан прогноз.
+
 ## Микшер
 
 ```
 mixer: {
   activeMix: "creator" | "audience", link, muteAll, device?,
-  devices: [{ id, name, isDefault, isDefaultCommunications, flow, volume, muted }],
+  devices: [{ id, name, isDefault, isDefaultCommunications, flow, volume, muted, volumeAvailable, volumeSource }],
   audienceDeviceId?: "...",
   audience?: { enabled, active, message, sources },   // состояние выхода Audience: message объясняет, что происходит или что не так
   channels: [{ id, creator, audience, creatorMuted, audienceMuted, available, engaged }],
@@ -125,8 +140,11 @@ vu: { t, levels: { game, chat, music, system, aux, mic, linein } }   // целы
   - `set_default_device`: мгновенно переключает устройство Windows по умолчанию через COM `IPolicyConfig::SetDefaultEndpoint` (`{ "type": "set_default_device", "deviceId": "..." }`).
   - `set_audience_device`: назначает или сбрасывает устройство для микса зрителей (`{ "type": "set_audience_device", "deviceId": "..." | null }`).
   - `set_device_volume`: изменяет общую громкость или mute любого аудиоустройства (`{ "type": "set_device_volume", "deviceId": "...", "volume": 75, "muted": false }`).
+    Для `volumeSource: "sinilink"` значение относится к внутренней громкости усилителя, нормированной на 0–100 (30 реальных шагов), а не к программному усилению Windows. `volumeAvailable: false` означает отсутствие связи; запись недоступна и не переключается на Windows. Старые агенты могут не передавать эти поля: по умолчанию источник `windows`, управление доступно. BLE mute ставит внутреннюю громкость в ноль, unmute восстанавливает последнее прочитанное ненулевое значение.
 - **Микрофон** управляет устройством записи по умолчанию напрямую.
 - **`vu`**: уровень пика по шкале от -60 до 0 дБ; для канала берётся самое громкое из его приложений.
+  Дополнительный ключ `master` содержит измерение основного устройства вывода Windows для стрелочного прибора.
+  Если датчик недоступен, ключ отсутствует. Это измерение сигнала, а не положение регулятора громкости.
   Если звуковой подсистемы нет, поток идёт с нулями.
 - Показаны приложения только на устройстве вывода по умолчанию.
 

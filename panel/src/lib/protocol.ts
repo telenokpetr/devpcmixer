@@ -1,6 +1,12 @@
 // Типы сообщений протокола. Источник правды: protocol/PROTOCOL.md
 
 export interface AgentInfo { name: string; version: string; port: number }
+export interface WeatherMsg {
+  type: 'weather'; city: string; temperature: number; code: number; condition: string; windSpeed: number
+  feelsLike?: number | null; humidity?: number | null; precipitation?: number | null
+  updatedAt?: string | null
+  source?: string; sourceUrl?: string; forecastAt?: string | null; pressureMmHg?: number | null
+}
 export interface ChannelInfo { id: string; name: string; kind: 'playback' | 'input' }
 
 export interface TrackSlot { index: number; channel?: string | null; name: string; icon: string; color: string }
@@ -43,6 +49,8 @@ export interface AudioDeviceDef {
   flow: string
   volume: number
   muted: boolean
+  volumeAvailable?: boolean
+  volumeSource?: 'windows' | 'sinilink'
 }
 
 /** custom: у приложения своя громкость или mute, фейдер канала их не меняет */
@@ -218,7 +226,20 @@ export interface MicMsg {
   inputs?: { id: string; name: string; isDefault: boolean }[]
 }
 
+export interface AgentSettingsMsg {
+  type: 'settings'; agentName: string; autoStart: boolean; windowsSaverAvailable: boolean
+  weather: { enabled: boolean; city: string; latitude: number; longitude: number; refreshMinutes: number; provider: string; rp5Url: string }
+  screensaver: { allMonitors: boolean; showWeather: boolean; showSystem: boolean; showAudio: boolean }
+  internet?: { automatic: boolean; providerHost: string }
+}
+export interface InternetState {
+  automatic: boolean; providerHost: string; busy: boolean
+  report?: { checkedAt: string; providerHost: string; googlePingMs?: number | null; googleLossPercent: number; providerPingMs?: number | null; providerLossPercent: number; downloadMbps?: number | null; downloadBytes: number; googleError?: string; providerError?: string; downloadError?: string } | null
+}
 export type ServerMsg =
+  | {type:'internet';state:InternetState}
+  | AgentSettingsMsg
+  | WeatherMsg
   | WelcomeMsg
   | PairedMsg
   | PongMsg
@@ -240,6 +261,10 @@ export type ServerMsg =
   | ({ type: 'mic_meters' } & MicMeters)
 
 export type ClientMsg =
+  | { type: 'settings_get' }
+  | { type: 'settings_set'; section: 'general' | 'weather' | 'screensaver' | 'internet'; value: unknown }
+  | { type: 'internet_get' | 'internet_check' }
+  | { type: 'screensaver_action'; op: 'preview' | 'windows_settings' }
   | { type: 'hello'; clientName: string; token?: string }
   | { type: 'pair'; pin: string; clientName: string }
   | { type: 'ping' }

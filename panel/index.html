@@ -12,9 +12,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>DeckPanel</title>
+    <script data-legacy-entry>
+      (function () {
+        var oldIOS = /(?:iPad|iPhone|iPod).*OS (?:[5-9]|1[0-2])[_\.]/.test(navigator.userAgent || '');
+        if (oldIOS || !('noModule' in document.createElement('script'))) location.replace('/lite.html' + location.search);
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <script src="/vintage-meter.js?v=4"></script>
+    <script src="/idle-clock.js?v=2"></script>
+    <script src="/saver-settings.js?v=1"></script>
+    <script src="/speaking-clock.js?v=3"></script>
+    <script src="/radio.js?v=4"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

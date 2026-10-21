@@ -39,6 +39,7 @@ public class WidgetPickActivity extends Activity {
 
         final ListView list = new ListView(this);
         root.addView(list);
+        ConsoleTheme.apply(root);
         setContentView(root);
 
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -69,7 +70,13 @@ public class WidgetPickActivity extends Activity {
                         status.setText(ids.isEmpty()
                             ? "Список пуст. На ПК откройте DeckPanel, вкладка «Инструменты», добавьте программу или скрипт."
                             : "Выберите программу или скрипт:");
-                        list.setAdapter(new ArrayAdapter<String>(WidgetPickActivity.this, android.R.layout.simple_list_item_1, names));
+                        list.setAdapter(new ArrayAdapter<String>(WidgetPickActivity.this, android.R.layout.simple_list_item_1, names) {
+                            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                                View row = super.getView(position, convertView, parent);
+                                ConsoleTheme.apply(row);
+                                return row;
+                            }
+                        });
                     }
                 });
             }

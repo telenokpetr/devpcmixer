@@ -227,11 +227,13 @@ public sealed record UpdateMessage(string Current, string? Latest, bool Availabl
 }
 
 /// <summary>Погода: температура, описание, ветер.</summary>
-public sealed record WeatherMessage(string City, double Temperature, int Code, string Condition, double WindSpeed)
+public sealed record WeatherMessage(string City, double Temperature, int Code, string Condition, double WindSpeed,
+    double? FeelsLike = null, double? Humidity = null, double? Precipitation = null, DateTimeOffset? UpdatedAt = null,
+    string Source = "Open-Meteo", string SourceUrl = "https://open-meteo.com/", DateTimeOffset? ForecastAt = null, double? PressureMmHg = null)
 {
     public string Type => MessageTypes.WeatherType;
 
-    public static WeatherMessage From(DeckPanel.Core.Weather.WeatherInfo w) => new(w.City, w.Temperature, w.Code, w.Condition, w.WindSpeed);
+    public static WeatherMessage From(DeckPanel.Core.Weather.WeatherInfo w) => new(w.City, w.Temperature, w.Code, w.Condition, w.WindSpeed, w.FeelsLike, w.Humidity, w.Precipitation, w.UpdatedAt, w.Source, w.SourceUrl, w.ForecastAt, w.PressureMmHg);
 }
 
 /// <summary>Уровни микрофона для индикаторов (дБ). Рассылаются, пока обработка работает.</summary>

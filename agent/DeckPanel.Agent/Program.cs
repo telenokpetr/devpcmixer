@@ -112,9 +112,14 @@ internal static class Program
 
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(pairing);
+        builder.Services.AddSingleton<DeckPanel.Core.Network.IInternetProbe,DeckPanel.Agent.Network.GoogleInternetProbe>();
+        builder.Services.AddSingleton(sp=>new DeckPanel.Core.Network.InternetMonitor(config,state.SyncRoot,sp.GetRequiredService<DeckPanel.Core.Network.IInternetProbe>()));
         builder.Services.AddSingleton(_ => new MetricsService(new LhmMetricsSource()));
+        builder.Services.AddSingleton(sp => new SinilinkClient(
+            Path.Combine(Path.GetDirectoryName(store.Path) ?? AppContext.BaseDirectory, "sinilink.json"),
+            sp.GetRequiredService<ILogger<SinilinkClient>>()));
         builder.Services.AddSingleton(sp => new MixerService(
-            config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend(),
+            config.Mixer, state.SyncRoot, state.Persist, () => new NAudioBackend(sp.GetRequiredService<SinilinkClient>()),
             audienceFactory: () => new AudienceEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Audience"), sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>())));
         builder.Services.AddSingleton(_ => new MonitorsService(
             config.Monitors, state.SyncRoot, state.Persist, () => new WindowsMonitorBackend(),
@@ -130,7 +135,7 @@ internal static class Program
             () => new DeckPanel.Agent.Mic.MicEngine(sp.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel.Mic"), sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()),
             DeckPanel.Agent.Mic.MicEngine.ListInputs,
             sp.GetRequiredService<DeckPanel.Core.Mic.MicTap>()));
-        builder.Services.AddSingleton<DeckPanel.Core.Weather.IWeatherSource, DeckPanel.Agent.Weather.OpenMeteoSource>();
+        builder.Services.AddSingleton<DeckPanel.Core.Weather.IWeatherSource>(_ => new DeckPanel.Agent.Weather.ConfiguredWeatherSource(state));
         builder.Services.AddSingleton(sp => new DeckPanel.Core.Weather.WeatherService(config, state.SyncRoot, sp.GetRequiredService<DeckPanel.Core.Weather.IWeatherSource>()));
         builder.Services.AddSingleton<DeckPanel.Core.Updates.IUpdateSource, DeckPanel.Agent.Updates.GitHubUpdateSource>();
         builder.Services.AddSingleton<DeckPanel.Core.Updates.IUpdateInstaller, DeckPanel.Agent.Updates.WindowsUpdateInstaller>();
@@ -147,11 +152,14 @@ internal static class Program
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SerialHardwareBridge>());
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();
+        builder.Services.AddHostedService<ScreensaverFeed>();
 
         var app = builder.Build();
+        app.Services.GetRequiredService<DeckPanel.Core.Network.InternetMonitor>().Start();
         var mixer = app.Services.GetRequiredService<MixerService>();
         var hwBridge = app.Services.GetRequiredService<SerialHardwareBridge>();
         mixer.VuSampled += s => hwBridge.SendVuLevels(s.Levels);
+        app.Services.GetRequiredService<SinilinkClient>().Start();
         mixer.Start();
         var widget = new DeckPanel.Agent.Widget.MiniMixerHost(mixer, config.Widget, state.Persist);
         app.Services.GetRequiredService<MonitorsService>().Start();

@@ -24,6 +24,7 @@ public static class MetricCatalog
     public const string NetDown = "net.down";
     public const string NetUp = "net.up";
     public const string DiskActivity = "disk.activity";
+    public const string DiskTemp = "disk.temp";
     public const string DiskRead = "disk.read";
     public const string DiskWrite = "disk.write";
 
@@ -46,6 +47,7 @@ public static class MetricCatalog
         new(NetDown, "Загрузка", "Б/с", MetricGroup.Network),
         new(NetUp, "Отдача", "Б/с", MetricGroup.Network),
         new(DiskActivity, "Диск", "%", MetricGroup.Disk, 100),
+        new(DiskTemp, "Температура диска", "°C", MetricGroup.Disk, 100),
         new(DiskRead, "Чтение", "Б/с", MetricGroup.Disk),
         new(DiskWrite, "Запись", "Б/с", MetricGroup.Disk),
     };

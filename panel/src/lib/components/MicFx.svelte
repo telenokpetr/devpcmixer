@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { ui } from '../ui.svelte'
+  let { compact = false }: { compact?: boolean } = $props()
   import { client } from '../client.svelte'
+  import { faderRange } from '../faderRange'
   import type { MicConfig } from '../protocol'
 
   const mic = $derived(client.mic)
@@ -34,7 +37,7 @@
 {#snippet slider(label: string, value: number, min: number, max: number, step: number, unit: string, onInput: (v: number) => void, disabled = false)}
   <label class="slider" class:off={disabled}>
     <span class="lbl">{label}</span>
-    <input type="range" {min} {max} {step} {value} {disabled} oninput={e => onInput(Number((e.target as HTMLInputElement).value))} />
+    <input use:faderRange={value} type="range" {min} {max} {step} {value} {disabled} aria-label={label} oninput={e => onInput(Number((e.target as HTMLInputElement).value))} />
     <span class="val num">{value}{unit}</span>
   </label>
 {/snippet}
@@ -56,6 +59,7 @@
 
       <p class="status" class:ok={mic.status.running} class:bad={cfg.enabled && !mic.status.running}>{mic.status.message}</p>
 
+      {#if !compact}
       <div class="devices">
         <label>Микрофон
           <select value={cfg.inputDeviceId ?? ''} onchange={e => change(c => { c.inputDeviceId = (e.target as HTMLSelectElement).value || null })}>
@@ -73,6 +77,7 @@
       <p class="muted hint">В Discord, OBS или игре выберите микрофоном другой конец этого кабеля (для «CABLE In 16 Ch» это «CABLE 16 Output»).
         Если микрофон Bluetooth-наушников переключает их в режим гарнитуры и звук ухудшается, выберите здесь другой микрофон.</p>
 
+      {/if}
       <div class="meters" aria-label="Уровни">
         <div class="meter"><span class="lbl">Вход</span><div class="bar"><i style:width="{level(meters?.inputDb)}%"></i></div><span class="val num">{fmt(meters?.inputDb)}</span></div>
         <div class="meter"><span class="lbl">Выход</span><div class="bar"><i class="out" style:width="{level(meters?.outputDb)}%"></i></div><span class="val num">{fmt(meters?.outputDb)}</span></div>
@@ -81,6 +86,9 @@
       </div>
     </article>
 
+    {#if compact}
+      <button type="button" onclick={() => ui.openSettings('mic')}>Настроить микрофон: усиление, эквалайзер и эффекты →</button>
+    {:else}
     <article class="card">
       <label class="check big"><input type="checkbox" checked={cfg.toAudience} onchange={e => change(c => { c.toAudience = (e.target as HTMLInputElement).checked })} /> <b>Голос в микс Audience</b> <span class="muted">зрители на стриме услышат вас вместе с игрой</span></label>
       {@render slider('Громкость', Math.round(cfg.audienceLevel * 100), 0, 150, 5, '%', v => change(c => { c.audienceLevel = v / 100 }), !cfg.toAudience)}
@@ -136,6 +144,7 @@
       <label class="check big"><input type="checkbox" checked={cfg.limiter.enabled} onchange={e => change(c => { c.limiter.enabled = (e.target as HTMLInputElement).checked })} /> <b>Ограничитель</b> <span class="muted">не даёт крику хрипеть</span></label>
       {@render slider('Потолок', cfg.limiter.ceilingDb, -12, 0, 0.5, ' дБ', v => change(c => { c.limiter.ceilingDb = v }), !cfg.limiter.enabled)}
     </article>
+    {/if}
   {/if}
 </section>
 

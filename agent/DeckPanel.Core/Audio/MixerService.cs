@@ -19,6 +19,7 @@ public sealed class MixerService : IDisposable
 {
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan VuInterval = TimeSpan.FromMilliseconds(40);
+    public static readonly TimeSpan OutputVolumeInterval = TimeSpan.FromMilliseconds(100);
     public static readonly TimeSpan PersistDelay = TimeSpan.FromSeconds(1);
 
     private readonly MixerConfig _cfg;
@@ -38,6 +39,7 @@ public sealed class MixerService : IDisposable
 
     private readonly HashSet<string> _applied = new();
     private readonly HashSet<string> _dirtyChannels = new();
+    private readonly Dictionary<string, (float? Volume, bool? Muted)> _pendingDeviceVolumes = new();
     private readonly HashSet<(int Pid, string Device)> _outputApplied = new();
     private readonly Dictionary<string, bool> _outputReset = new(); // приложения, которым нужно вернуть устройство по умолчанию
     private readonly Dictionary<string, float?> _resetApps = new(); // приложения, которым только что сбросили свои настройки, и громкость для возврата
@@ -51,6 +53,7 @@ public sealed class MixerService : IDisposable
     // Половина диапазона, а не MinValue: иначе now - _last... переполняется и сравнение даёт неверный результат.
     private long _lastRefresh = long.MinValue / 2;
     private long _lastVu = long.MinValue / 2;
+    private long _lastOutputVolume = long.MinValue / 2;
     private long _persistDue = long.MaxValue;
     private int _vuSubscribers;
     private string? _lastStateJson;
@@ -366,12 +369,14 @@ public sealed class MixerService : IDisposable
     public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
     {
         if (string.IsNullOrWhiteSpace(deviceId)) return;
+        if (volume is { } scalar && !float.IsFinite(scalar)) return;
+        if (volume is not null) volume = Math.Clamp(volume.Value, 0f, 1f);
         lock (_sync)
         {
-            _backend?.SetDeviceVolume(deviceId, volume, muted);
-            _refreshRequested = true;
+            if (!_devices.Any(d => d.Id == deviceId && d.VolumeAvailable)) return;
+            _pendingDeviceVolumes.TryGetValue(deviceId, out var previous);
+            _pendingDeviceVolumes[deviceId] = (volume ?? previous.Volume, muted ?? previous.Muted);
         }
-        RaiseChanged();
     }
 
     public IReadOnlyList<AudioDeviceDef> GetDevices()
@@ -607,13 +612,38 @@ public sealed class MixerService : IDisposable
 
         // 2. применить изменения к звуку
         ApplyPending(backend);
+        bool outputChanged = ApplyDeviceVolumes(backend);
+        if (refresh || outputChanged || now - _lastOutputVolume >= OutputVolumeInterval.TotalMilliseconds)
+        {
+            _lastOutputVolume = now;
+            try
+            {
+                if (backend.GetOutputVolume() is { } output)
+                {
+                    lock (_sync)
+                    {
+                        var index = _devices.FindIndex(d => d.Id == output.DeviceId && d.IsDefault && d.Flow == "render");
+                        if (index >= 0)
+                        {
+                            var current = _devices[index];
+                            if (current.Volume != output.Volume || current.Muted != output.Muted || current.VolumeAvailable != output.VolumeAvailable || current.VolumeSource != output.VolumeSource)
+                            {
+                                _devices[index] = current with { Volume = output.Volume, Muted = output.Muted, VolumeAvailable = output.VolumeAvailable, VolumeSource = output.VolumeSource };
+                                outputChanged = true;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception) { /* отключение Bluetooth не останавливает микшер */ }
+        }
         ApplyOutputs(backend);
 
         // 2б. выход Audience получает актуальные усиления сразу после применения громкости
         UpdateAudience();
 
         // 3. разослать состояние, если оно изменилось
-        if (refresh) RaiseChangedIfDifferent();
+        if (refresh || outputChanged) RaiseChangedIfDifferent();
 
         // 4. отложенное сохранение конфига
         lock (_sync)
@@ -631,6 +661,35 @@ public sealed class MixerService : IDisposable
             _lastVu = now;
             SampleVu(backend, now);
         }
+    }
+
+    // COM-запись выполняется здесь, а не из потока WebSocket. Последнее значение жеста побеждает.
+    private bool ApplyDeviceVolumes(IAudioBackend backend)
+    {
+        KeyValuePair<string, (float? Volume, bool? Muted)>[] work;
+        lock (_sync)
+        {
+            work = _pendingDeviceVolumes.ToArray();
+            _pendingDeviceVolumes.Clear();
+        }
+        foreach (var (id, value) in work)
+        {
+            try
+            {
+                backend.SetDeviceVolume(id, value.Volume, value.Muted);
+                // Прочитать фактический результат, включая квантование громкости драйвером.
+                var actual = backend.GetOutputVolume(id);
+                lock (_sync)
+                {
+                    var index = _devices.FindIndex(d => d.Id == id);
+                    if (index >= 0 && actual is not null)
+                        _devices[index] = _devices[index] with { Volume = actual.Volume, Muted = actual.Muted, VolumeAvailable = actual.VolumeAvailable, VolumeSource = actual.VolumeSource };
+                    else _refreshRequested = true;
+                }
+            }
+            catch (Exception) { /* устройство могло отключиться */ }
+        }
+        return work.Length > 0;
     }
 
     /// <summary>Назначает устройства вывода процессам приложений, которым они заданы. Новые процессы подхватываются сами.</summary>
@@ -805,6 +864,12 @@ public sealed class MixerService : IDisposable
         }
 
         var peaks = Channels.All.ToDictionary(c => c.Id, _ => 0f);
+        try
+        {
+            if (backend.GetOutputPeak() is { } outputPeak && float.IsFinite(outputPeak))
+                peaks["master"] = outputPeak;
+        }
+        catch { /* endpoint meter temporarily unavailable */ }
         foreach (var (id, channel, app) in targets)
         {
             float peak;

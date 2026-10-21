@@ -12,6 +12,8 @@ namespace DeckPanel.Agent.Audio;
 /// </summary>
 public sealed class NAudioBackend : IAudioBackend
 {
+    private readonly SinilinkClient? _sinilink;
+    public NAudioBackend(SinilinkClient? sinilink = null) => _sinilink = sinilink;
     private readonly MMDeviceEnumerator _enumerator = new();
     private List<MMDevice> _renders = new();
     private MMDevice? _capture;
@@ -21,6 +23,28 @@ public sealed class NAudioBackend : IAudioBackend
     public string? DeviceName { get; private set; }
 
     public bool CanRouteApps => WindowsAppAudioRouting.IsAvailable;
+
+    public OutputVolumeState? GetOutputVolume(string? deviceId = null)
+    {
+        if (_renders.Count == 0) return null;
+        try
+        {
+            var device = deviceId is null ? _renders[0] : _renders.Find(d => d.ID == deviceId);
+            if (device is null) return null;
+            if (_sinilink?.Controls(device.ID) == true) return _sinilink.GetVolume(device.ID);
+            var volume = device.AudioEndpointVolume;
+            return new OutputVolumeState(device.ID, volume.MasterVolumeLevelScalar, volume.Mute);
+        }
+        catch (COMException) { return null; }
+    }
+
+    public float? GetOutputPeak()
+    {
+        // GetSessions keeps the default multimedia endpoint first.
+        if (_renders.Count == 0) return null;
+        try { return _renders[0].AudioMeterInformation.MasterPeakValue; }
+        catch (COMException) { return null; }
+    }
 
     public bool SetAppOutput(IReadOnlyList<int> processIds, string? deviceId)
     {
@@ -202,14 +226,17 @@ public sealed class NAudioBackend : IAudioBackend
                     }
                     catch (COMException) { }
 
+                    var mapped = _sinilink?.Controls(d.ID) == true ? _sinilink.GetVolume(d.ID) : new OutputVolumeState(d.ID, vol, muted);
                     list.Add(new AudioDeviceDef(
                         d.ID,
                         d.FriendlyName,
                         d.ID == defaultMultimediaId,
                         d.ID == defaultCommunicationsId,
                         "render",
-                        vol,
-                        muted));
+                        mapped.Volume,
+                        mapped.Muted,
+                        mapped.VolumeAvailable,
+                        mapped.VolumeSource));
                 }
                 finally
                 {
@@ -240,6 +267,11 @@ public sealed class NAudioBackend : IAudioBackend
 
     public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
     {
+        if (_sinilink?.Controls(deviceId) == true)
+        {
+            _sinilink.SetVolume(volume, muted);
+            return;
+        }
         try
         {
             var device = _enumerator.GetDevice(deviceId);

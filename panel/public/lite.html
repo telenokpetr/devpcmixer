@@ -7,6 +7,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="DeckPanel">
 <title>DeckPanel</title>
+<script data-lite-boot>
+(function () {
+  var ready = false, phase = 'Загрузка скриптов', lastError = null;
+  function message(text) {
+    var box = document.getElementById('liteBoot'), label = document.getElementById('liteBootText');
+    if (box && label) { label.textContent = text; box.style.display = 'block'; }
+  }
+  window.DeckPanelLiteBoot = {
+    stage: function (value) { phase = value; if (!ready) message('Lite 19 · ' + phase); },
+    ready: function () { ready = true; var box = document.getElementById('liteBoot'); if (box) box.style.display = 'none'; }
+  };
+  window.addEventListener('error', function (event) {
+    if (event.message) { lastError = 'Lite 19 · ' + phase + ': ' + event.message; message(lastError); }
+    else if (!ready && event.target && event.target.tagName === 'SCRIPT') { lastError = 'Lite 19 · Не загрузился скрипт. Нажмите «Повторить».'; message(lastError); }
+  }, true);
+  window.addEventListener('pageshow', function () { if (!ready) message(lastError || 'Lite 19 · ' + phase); }, false);
+})();
+</script>
 <!-- Упрощённая панель для старых устройств (iPad 2 с iOS 9 и подобных): чистый ES5 без фреймворков и современных API -->
 <style>
   * { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -15,6 +33,8 @@
   header { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 10px 16px; background: #0D1117; border-bottom: 1px solid #1d2430; }
   header h1 { margin: 0; font-size: 18px; font-weight: 500; -webkit-flex: 1; flex: 1; }
   #status { font-size: 13px; color: #8b93a3; margin-right: 12px; }
+  #liteBuild { font-size: 11px; color: #aba4b9; margin-right: 12px; }
+  #saverHealth { position: fixed; right: 8px; bottom: 4px; z-index: 11; padding: 3px 7px; border-radius: 5px; background: rgba(17,17,17,.7); color: #a4a7b1; font-size: 10px; pointer-events: none; }
   #status.ok { color: #46d37c; }
   button { font: inherit; color: inherit; background: #161c26; border: 1px solid #263042; border-radius: 12px; padding: 10px 14px; min-height: 44px; }
   button.on { background: #7C47F6; border-color: #7C47F6; color: #fff; }
@@ -41,14 +61,192 @@
   #sbox { position: absolute; left: 50%; top: 50%; -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
   .tile { position: absolute; background: #1c1d21; border-radius: 34px; overflow: hidden; }
   .tile canvas { display: block; }
+  .clock-tools-toggle, .clock-unlock, .clock-voice-controls button, .radio-row button { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 8px; border-radius: 8px; color: #cd9afa; background: rgba(34,33,39,.85); border: 1px solid #49414f; }
+  .clock-tools-toggle svg, .clock-unlock svg, .clock-voice-controls svg, .radio-row svg {   display: block; width: 24px; height: 24px; pointer-events: none; }
+  .clock-tools-toggle { position: absolute; right: 12px; top: 12px; z-index: 4; }
+  .clock-tools-toggle[aria-expanded="true"] svg { -webkit-transform: rotate(180deg); transform: rotate(180deg); }
+  .clock-tools-panel { position: absolute; right: 12px; top: 62px; z-index: 3; width: 94px; height: 94px; }
+  .clock-unlock { position: absolute; left: 0; top: 0; z-index: 1; }
+  .clock-voice-controls { position: absolute; left: 50px; top: 0; z-index: 2; display: -webkit-flex; display: flex; }
+  #saver .clock-voice-controls button.on, #saver #radioToggle.on { color: #e1c2ff; background: #30213f; border-color: #8950c8; }
+  .clock-radio { position: absolute; left: 0; top: 50px; z-index: 3; width: 94px; }
+  .radio-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #radioSettings { margin-left: 6px; }
+  #radioStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .clock-radio[data-error='1'] #radioStatus { top: 50px; right: 0; width: 200px; height: auto; clip: auto; padding: 8px; color: #ff9a85; background: #222127; border: 1px solid #49414f; border-radius: 8px; font-size: 12px; }
+  #radioSchedule { position: absolute; top: 162px; right: 12px; z-index: 5; width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - 174px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; border: 1px solid #75628e; border-radius: 12px; background: #222127; box-shadow: 0 8px 24px #0008; font-size: 14px; }
+  #radioScheduleClose { float: right; min-height: 44px; min-width: 44px; margin: -8px -8px 4px 4px; padding: 6px; }
+  #radioSchedule label { display: block; margin: 0 0 12px; }
+  #radioSchedule input[type='time'] { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px; background: #111014; color: #fff; border: 1px solid #75628e; border-radius: 6px; font: inherit; }
+  #radioSchedule input[type='checkbox'] { width: 20px; height: 20px; vertical-align: middle; margin-right: 8px; }
+  #radioSchedule p { margin: 0 0 12px; color: #aba4b9; font-size: 12px; line-height: 1.4; }
+  #radioSave { width: 100%; }
+  #radioScheduleError { color: #ff9a85; }
+  /* Stream Control console; iOS 9 compatible, no CSS variables. */
+  html, body { background: #18171c; color: #f1eef7; }
+  header { padding: 16px 24px; background: #222127; border-color: #3b3745; }
+  header h1 { font-size: 21px; letter-spacing: 2px; text-transform: uppercase; }
+  #status.ok { color: #53d4b0; }
+  button { min-height: 48px; border-radius: 8px; border-color: #3b3745; background: #29262f; }
+  button.on { background: #a543f5; border-color: #a543f5; color: #fff; }
+  button:disabled { opacity: .35; }
+  #muteAll { color: #f08083; }
+  #modes { padding: 16px 24px; -webkit-align-items: center; align-items: center; }
+  #modes button { min-width: 90px; }
+  #modes #prevBank, #modes #nextBank { min-width: 48px; font-size: 22px; }
+  #bankLabel { margin: 0 16px 0 8px; color: #aba4b9; }
+  #strips { margin: 0 24px; padding: 14px 8px; background: #111014; border: 1px solid #3b3745; border-radius: 12px; min-height: 0; }
+  .strip { max-width: none; min-width: 0; -webkit-flex: 1; flex: 1; -webkit-justify-content: space-between; justify-content: space-between; background: #17151c; border-color: #302c38; border-radius: 8px; padding: 14px 8px 10px; }
+  .strip .name { font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+  .strip .val { font-size: 28px; margin: 12px 0 4px; }
+  .strip .val:after { content: '%'; font-size: 14px; color: #aba4b9; margin-left: 3px; }
+  .dual-levels { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 14px; }
+  .dual-levels > div { position: relative; width: 20px; height: 100px; margin: 0 7px 15px; background: #302c38; }
+  .dual-levels i { position: absolute; bottom: 0; left: 0; right: 0; background: #39c6ed; }
+  .dual-levels .audience-level { background: #8271f9; }
+  .dual-levels > div:after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(to top, transparent 0, transparent 5px, #17151c 5px, #17151c 7px); }
+  .dual-levels span { position: absolute; top: 104px; width: 100%; text-align: center; font-size: 10px; color: #aba4b9; }
+  .track { -webkit-flex: none; flex: none; width: 90px; height: 90px; min-height: 90px; margin: 18px 0; border: 3px solid #44374f; border-radius: 50%; }
+  .rail { display: none; }
+  .knob { position: absolute; left: 12px; top: 12px; bottom: auto; right: auto; width: 60px; height: 60px; margin: 0; background: #2b2932; border: 1px solid #53495f; border-radius: 50%; }
+  .knob:after { content: ''; position: absolute; left: 50%; top: 5px; height: 13px; width: 3px; margin-left: -1px; background: #cd9afa; border-radius: 2px; }
+  .strip button { background: #29262f; border-color: #484052; text-transform: uppercase; letter-spacing: 1px; }
+  .strip button.on { background: #a3444c; border-color: #dc6771; }
+  #actionPads { display: -webkit-flex; display: flex; padding: 14px 24px 20px; overflow-x: auto; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  #actionPads button { -webkit-flex: 1; flex: 1; min-width: 100px; min-height: 66px; margin-right: 10px; border-bottom: 3px solid #a543f5; }
+  #pair { margin: 24px auto; max-width: 460px; background: #222127; border: 1px solid #3b3745; border-radius: 12px; }
+  #pair input { background: #111014; border-color: #53495f; }
+  #pairBtn { background: #a543f5; color: #fff; min-width: 220px; }
+  .tile { background: #222127; border-radius: 20px; }
+  .tile[data-tile='audio'] { background-color: #1d211f; border: 1px solid #4b5147; box-shadow: inset 0 1px 0 #ffffff0d, 0 6px 18px #0003; }
+  @media (orientation: portrait) { header { padding: 14px; } header h1 { font-size: 18px; } #status { font-size: 11px; } #modes { padding: 12px; } #modes button { min-width: 70px; padding: 8px; } #strips { margin: 0 12px; } #actionPads { padding-left: 12px; padding-right: 12px; } }
+  #liteAnalog { margin: 0 16px; padding: 4px; background: #1d211f; border: 1px solid #4b5147; border-radius: 8px; text-align: center; }
+  #miniMeter { display: block; width: 132px; height: 132px; }
+  #meterReading { display: block; color: #e4d8b7; font-size: 10px; padding-top: 3px; }
+  header { padding: 8px 16px; min-height: 60px; }
+  header h1 { min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header button { min-height: 44px; padding: 8px 12px; }
+  #status { font-size: 12px; white-space: nowrap; }
+  #modes { padding: 8px 16px; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  #mixControls { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+  #modes button { min-height: 44px; }
+  #liteAnalog { width: 210px; max-width: 100%; margin-left: 8px; margin-right: 8px; }
+  #bankControls { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: auto; }
+  #bankControls button { margin: 0; }
+  #bankLabel { min-width: 56px; text-align: center; white-space: nowrap; margin: 0 6px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 620px) {
+    header { -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 6px 12px; }
+    header h1 { -webkit-flex-basis: calc(100% - 130px); flex-basis: calc(100% - 130px); }
+    #status { margin-left: auto; }
+    #modes { padding: 6px 12px; }
+    #mixControls { width: 100%; }
+    #mixControls button { -webkit-flex: 1; flex: 1; min-width: 0; padding: 8px; }
+    #mixControls button:last-child { margin-right: 0; }
+    #bankControls { width: 100%; margin: 6px 0 0; -webkit-justify-content: center; justify-content: center; }
+  }
+  [data-clock-voice-status] { color: #ff9a85; font-size: 12px; }
+  .clock-voice-controls [data-clock-voice-status] { position: absolute; top: 100px; right: 0; width: 200px; padding: 8px; background: #222127; border: 1px solid #49414f; border-radius: 8px; }
+  #miniMeter { margin: 0 auto; }
+  #mainOutput { margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid #4b5147; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; }
+  #mainOutput label { min-width: 0; text-align: left; font-size: 12px; font-weight: bold; }
+  #mainOutput label[for='mainVolume'] { color: #f0525c; font-size: 21px; font-weight: 800; letter-spacing: 1.5px; line-height: 28px; }
+  .main-title { width: 100%; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; }
+  #outputSettings { min-width: 32px; min-height: 28px; padding: 2px 6px; font-size: 18px; background: transparent; border: 0; }
+  #outputPicker { position: absolute; bottom: 70px; left: 8px; right: 8px; z-index: 3; padding: 10px; text-align: left; background: #29262f; border: 1px solid #75628e; border-radius: 8px; }
+  #mainDevice { display: block; width: 100%; min-height: 44px; margin-top: 6px; background: #17151c; color: #f1eef7; border: 1px solid #75628e; border-radius: 6px; font-size: 14px; }
+  #mainOutput { position: relative; }
+  .main-fader { position: relative; -webkit-flex: 1; flex: 1; min-width: 50px; height: 84px; margin-right: 8px; }
+  #mainVolume { display: block; width: 100%; min-width: 0; height: 60px; margin: 0; background: transparent; -webkit-appearance: none; }
+  .main-fader-scale { position: absolute; top: 52px; left: 22px; right: 22px; height: 32px; pointer-events: none; }
+  .main-fader-scale i { position: absolute; top: 0; height: 7px; width: 1.5px; margin-left: -.75px; background: rgba(255,255,255,.8); }
+  .main-fader-scale i.major { height: 12px; width: 2.5px; margin-left: -1.25px; background: #fff; }
+  .main-fader-scale span { position: absolute; top: 14px; margin-left: -14px; width: 28px; text-align: center; color: #fff; font: 600 11px Helvetica, Arial, sans-serif; }
+  #liteAnalog .main-fader-scale span { font-size: 10px; }
+  #mainVolume::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: linear-gradient(#c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd); border: 1px solid #f8f8fc; box-shadow: 0 1px 0 rgba(255,255,255,.12); }
+  #mainVolume::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 38px; margin-top: -14px; border-radius: 5px; background: linear-gradient(90deg, transparent 46%, #fff7f1 47%, #fff7f1 52%, transparent 53%), linear-gradient(110deg, #ff9c9e 0%, #f35e66 12%, #c82b3c 23%, #e84a56 40%, #d63544 75%, #941d2c 100%); border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; box-shadow: inset 2px 2px 1px rgba(255,255,255,.45), inset -2px -2px 2px rgba(72,4,13,.35), 0 3px 2px rgba(0,0,0,.65), 0 6px 7px rgba(0,0,0,.3); }
+  #mainVolume::-moz-range-track { height: 12px; border-radius: 6px; background: linear-gradient(#c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd); border: 1px solid #f8f8fc; }
+  #mainVolume::-moz-range-thumb { box-sizing: border-box; width: 44px; height: 38px; border-radius: 5px; background: linear-gradient(90deg, transparent 46%, #fff7f1 47%, #fff7f1 52%, transparent 53%), linear-gradient(110deg, #ff9c9e, #d63544 75%, #941d2c); border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; box-shadow: inset 2px 2px 1px rgba(255,255,255,.45), 0 3px 2px rgba(0,0,0,.65); }
+  #mainValue { display: none; }
+  #mainMute, #modes #mainMute { -webkit-flex: 0 0 64px; flex: 0 0 64px; width: 64px; min-width: 64px; height: 64px; min-height: 64px; margin: -24px 0 0 12px; padding: 14px; border-radius: 12px; }
+  #mainMute svg { display: block; width: 32px; height: 32px; margin: auto; }
+  #saver #mainOutput { position: absolute; bottom: 8px; left: 12px; right: 12px; margin: 0; padding-top: 6px; }
+  body[data-controls='sliders'] #mainVolume::-webkit-slider-runnable-track { background: linear-gradient(#c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd); }
+  body[data-controls='sliders'] { background: #16191a; }
+  body[data-controls='sliders'] button.on { background: #f4bf45; border-color: #f4bf45; color: #16191a; }
+  body[data-controls='sliders'] .strip { background: #202425; border-top: 3px solid #39d4df; }
+  body[data-controls='sliders'] .dual-levels { display: none; }
+  body[data-controls='sliders'] .track { -webkit-flex: 1; flex: 1; width: 100%; height: auto; min-height: 150px; margin: 18px 0 20px; border: 0; border-radius: 0; }
+  body[data-controls='sliders'] .rail { display: block; width: 12px; left: 30%; margin-left: -6px; top: 0; bottom: 0; border: 1px solid #f8f8fc; background: linear-gradient(90deg, #c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd); border-radius: 6px; }
+  body[data-controls='sliders'] .fill { display: none; }
+  body[data-controls='sliders'] .knob { top: auto; left: 30%; width: 44px; height: 30px; margin: 0 0 -15px -22px; background: linear-gradient(transparent 45%, #fff7f1 46%, #fff7f1 53%, transparent 54%), linear-gradient(110deg, #ff9c9e, #f35e66 12%, #c82b3c 23%, #e84a56 40%, #d63544 75%, #941d2c); border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; border-radius: 5px; box-shadow: inset 2px 2px 1px rgba(255,255,255,.45), inset -2px -2px 2px rgba(72,4,13,.35), 0 3px 2px rgba(0,0,0,.65), 0 6px 7px rgba(0,0,0,.3); -webkit-transform: none !important; transform: none !important; }
+  body[data-controls='sliders'] .knob:after { display: none; }
+  .fader-scale { display: none; }
+  body[data-controls='sliders'] .fader-scale { display: block; position: absolute; top: 0; bottom: 0; left: 30%; margin-left: 28px; width: 28px; color: #fff; pointer-events: none; }
+  .fader-scale i { position: absolute; left: 0; width: 5px; height: 1px; background: rgba(255,255,255,.8); }
+  .fader-scale i.major { width: 8px; height: 2px; background: #fff; }
+  .fader-scale span { position: absolute; left: 11px; margin-bottom: -6px; font: 600 10px Helvetica, Arial, sans-serif; }
+  body[data-controls='sliders'] #s-chat { border-top-color: #b279fa; } body[data-controls='sliders'] #s-chat .fill { background: #b279fa; }
+  body[data-controls='sliders'] #s-music { border-top-color: #4ee187; } body[data-controls='sliders'] #s-music .fill { background: #4ee187; }
+  body[data-controls='sliders'] #s-system { border-top-color: #f4bf45; } body[data-controls='sliders'] #s-system .fill { background: #f4bf45; }
+  body[data-controls='sliders'] #s-aux { border-top-color: #55a9f4; } body[data-controls='sliders'] #s-aux .fill { background: #55a9f4; }
+  body[data-controls='sliders'] #s-mic { border-top-color: #f47d77; } body[data-controls='sliders'] #s-mic .fill { background: #f47d77; }
+  @media (max-width: 800px) { #liteAnalog { margin: 10px auto; } #strips { -webkit-flex-shrink: 0; flex-shrink: 0; min-height: 360px; } body { height: auto; min-height: 100%; } }
+  body[data-controls], #saver, #saver .tile, .strip, header { background-image: url('textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
+  body[data-legacy-home='1'], body[data-legacy-home='1'] #saver, body[data-legacy-home='1'] #saver .tile, body[data-legacy-home='1'] .strip, body[data-legacy-home='1'] header { background-image: url('textures/gears-pattern.png'); }
+  #consoleBody { display: -webkit-flex; display: flex; -webkit-flex: 1; flex: 1; min-height: 0; margin: 0 24px 20px; }
+  #consoleBody #strips { margin: 0; min-width: 0; }
+  #utilityColumn { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 0 0 240px; flex: 0 0 240px; min-height: 0; margin-left: 14px; }
+  #utilityColumn #liteAnalog { width: 100%; margin: 0; padding: 8px; }
+  #utilityColumn #miniMeter { width: 190px; height: 190px; }
+  #utilityColumn #actionPads { -webkit-flex: 1; flex: 1; -webkit-flex-direction: column; flex-direction: column; padding: 12px 0 0; min-height: 0; }
+  #utilityColumn #actionPads button { margin: 0 0 8px; min-height: 44px; }
+  #utilityColumn #actionPads button:last-child { margin-bottom: 0; }
+  @media (max-width: 800px) {
+    #consoleBody { -webkit-flex-direction: column; flex-direction: column; margin: 0 12px 16px; }
+    #consoleBody #strips { min-height: 430px; }
+    #consoleBody .strip { min-width: 118px; }
+    #utilityColumn { -webkit-flex: none; flex: none; -webkit-flex-direction: row; flex-direction: row; margin: 12px 0 0; }
+    #utilityColumn #liteAnalog { width: 220px; -webkit-flex: 0 0 220px; flex: 0 0 220px; }
+    #utilityColumn #actionPads { padding: 0 0 0 12px; }
+  }
+  body[data-saver='1'] > header, body[data-saver='1'] > #pair, body[data-saver='1'] > #modes, body[data-saver='1'] > #consoleBody { display: none !important; }
+  .lite-settings { position: fixed; left:0; top:0; right:0; bottom:0; background:rgba(0,0,0,.8); z-index:20; overflow-y:auto; padding:20px; }
+  .lite-settings-card { width:100%; max-width:520px; margin:0 auto; padding:20px; background:#22252a; border:1px solid #3a3f48; border-radius:12px; }
+  .lite-settings-card h2 { margin:0; font-size:22px; }
+  .lite-settings-card h3 { font-size:16px; margin-top:24px; }
+  .lite-settings-card label { display:block; padding:12px 0; }
+  .lite-settings-card input[type='checkbox'] { width:20px; height:20px; vertical-align:middle; margin-right:8px; }
+  .lite-settings-card select { width:100%; margin-top:8px; min-height:44px; background:#181a1f; border:1px solid #3a3f48; border-radius:7px; color:#f4f3f5; padding:8px; }
+  .lite-settings-card p { font-size:13px; line-height:1.6; color:#a3a9b6; }
+  #liteSettingsClose { float:right; margin-left:12px; }
+  #liteBoot { position:fixed;left:12px;right:12px;top:12px;z-index:100000;padding:16px;background:#22252a;color:#fff;border:1px solid #f0525c;border-radius:10px;font:16px Helvetica,Arial,sans-serif; }
+  #liteBoot a { display:inline-block;margin-top:12px;padding:12px;color:#fff;background:#3b3745;border-radius:6px; }
+  #clockInternet { position:absolute;left:12px;top:12px;z-index:4;height:44px;min-height:44px;padding:8px 10px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;border:1px solid #49414f;background:rgba(34,33,39,.9);color:#aab2bd; }
+  #clockInternet svg { width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none; }
+  #internetBadge { margin-left:7px;font-size:12px;white-space:nowrap; }
+  #clockInternet[data-state='ok'] { color:#75d7b4;border-color:#456257; }
+  #clockInternet[data-state='error'] { color:#ff8b94;border-color:#98545e; }
+  #internetPanel { position:absolute;left:12px;top:66px;z-index:6;width:330px;max-width:calc(100% - 24px);max-height:calc(100% - 80px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#22262c;border:1px solid #484f5a;border-radius:12px;padding:20px;text-align:left;box-shadow:0 12px 35px rgba(0,0,0,.5);font:14px Helvetica,Arial,sans-serif;color:#eee; }
+  #internetPanel h3 { margin:0 0 18px;font-size:20px; }
+  #internetPanel .net-small { font-size:11px;line-height:1.5;color:#a3abb7; }
+  #internetSpeed { display:block;font-size:38px;font-weight:bold;margin:6px 0 16px; }
+  #internetPanel .net-row { padding:12px 0;border-top:1px solid #3c424b; }
+  #internetPanel .net-value { float:right;font-weight:bold; }
+  #internetRun { width:100%;margin-top:16px;background:#b93f4a;border-color:#f0525c;font-weight:bold; }
+  #internetClose { float:right;min-width:36px;min-height:36px;margin:-8px -8px 0 0;padding:4px; }
+  #internetError { color:#ff9aa2;margin-top:10px;font-size:12px;line-height:1.4; }
 </style>
 </head>
 <body>
+<div id="liteBoot"><div id="liteBootText">Lite 19 · Загрузка…</div><a href="/lite.html?ui=19&amp;retry=1" onclick="this.href='/lite.html?ui=19&amp;retry='+new Date().getTime()">Повторить</a></div>
 <header>
   <h1 id="title">DeckPanel</h1>
+  <small id="liteBuild">Lite 19</small>
   <span id="status">Подключение…</span>
-  <button id="saverBtn" style="margin-right:8px" aria-label="Заставка">🌙</button>
-  <button id="muteAll" class="danger hide">Mute all</button>
+  <button id="saverBtn" style="margin-right:8px" aria-label="Заставка">☾</button>
+  <button id="themeBtn" style="margin-right:8px" aria-label="Переключить тему">Ползунки</button>
+  <button id="liteSettingsBtn" style="margin-right:8px" aria-label="Настройки панели">⚙</button>
+  <button id="muteAll" class="danger hide" aria-label="Выключить весь звук" title="Выключить весь звук"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button>
 </header>
 
 <div id="pair" class="hide">
@@ -59,26 +257,258 @@
 </div>
 
 <div id="modes" class="hide">
+  <div id="mixControls" role="group" aria-label="Выбор микса">
   <button id="mCreator">Creator</button>
   <button id="mAudience">Audience</button>
+  <button id="linkBtn">Link</button>
+  </div>
+  <div id="bankControls" role="group" aria-label="Страницы каналов">
+    <button id="prevBank" aria-label="Предыдущие каналы">‹</button>
+    <span id="bankLabel" aria-live="polite" aria-atomic="true">1 / 2</span>
+    <button id="nextBank" aria-label="Следующие каналы">›</button>
+  </div>
 </div>
-<div id="strips" class="hide"></div>
+<div id="consoleBody" class="hide">
+  <div id="strips" class="hide"></div>
+  <div id="utilityColumn">
+  <div id="liteAnalog" role="group" aria-label="Основной уровень и громкость звука">
+    <canvas id="miniMeter" width="264" height="264" aria-label="Стрелочный уровень основного звука"></canvas>
+    <span id="meterReading">Нет данных</span>
+    <div id="mainOutput" class="hide">
+      <div class="main-title"><label for="mainVolume">MAIN</label><button id="outputSettings" aria-label="Выбрать основной вывод ПК" aria-expanded="false">⚙</button></div>
+      <div id="outputPicker" class="hide"><label for="mainDevice">Основной вывод ПК</label><select id="mainDevice" aria-label="Основной вывод ПК"></select></div>
+      <div class="main-fader"><input id="mainVolume" type="range" min="0" max="100" step="1" value="0" aria-label="Громкость основного звука"><div class="main-fader-scale" aria-hidden="true"><i class="major" style="left:0%"></i><i style="left:5%"></i><i style="left:10%"></i><i style="left:15%"></i><i style="left:20%"></i><i class="major" style="left:25%"></i><i style="left:30%"></i><i style="left:35%"></i><i style="left:40%"></i><i style="left:45%"></i><i class="major" style="left:50%"></i><i style="left:55%"></i><i style="left:60%"></i><i style="left:65%"></i><i style="left:70%"></i><i class="major" style="left:75%"></i><i style="left:80%"></i><i style="left:85%"></i><i style="left:90%"></i><i style="left:95%"></i><i class="major" style="left:100%"></i><span style="left:0%">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100</span></div></div>
+      <span id="mainValue">0%</span>
+      <button id="mainMute" aria-label="Выключить основной звук" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button>
+    </div>
+  </div>
+  <div id="actionPads" class="hide"></div>
+  </div>
+</div>
 
-<div id="saver" class="hide"><div id="sbox"></div></div>
+<div id="saver" class="hide"><div id="sbox"></div><span id="saverHealth">Lite 19</span></div>
+<div id="liteSettings" class="lite-settings hide" role="dialog" aria-modal="true" aria-label="Настройки Lite">
+  <div class="lite-settings-card"><button id="liteSettingsClose" aria-label="Закрыть настройки">✕</button><h2>Настройки Lite</h2><p>Сохраняются на этом устройстве.</p>
+    <h3>Часы и заставка</h3><label><input id="liteAutoSaver" type="checkbox">Часы после бездействия</label>
+    <label for="liteSaverDelay">Задержка<select id="liteSaverDelay"><option value="30">30 секунд</option><option value="60">1 минута</option><option value="180">3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="1800">30 минут</option></select></label>
+    <h3>Голос и языки</h3><button id="voiceBtn" data-clock-voice="toggle" aria-pressed="false">Включить голос</button> <button id="voicePreviewBtn" data-clock-voice="preview" aria-label="Пример озвучки часов">▶</button><p data-clock-voice-status="1" class="hide" role="status"></p><p>Местное время каждый час с 08:00 до 22:00. Английский и испанский чередуются. В 08:00 и 20:00 — погода.</p>
+    <p>Радио и его расписание — под стрелкой у часов. Общие устройства, погода и заставка Windows настраиваются в обычной панели на ПК.</p>
+  </div>
+</div>
 
+<script src="/vintage-meter.js?v=4"></script>
+<script src="/idle-clock.js?v=2"></script>
+<script src="/saver-settings.js?v=1"></script>
+<script src="/speaking-clock.js?v=3"></script>
+<script src="/radio.js?v=4"></script>
 <script>
 (function () {
   'use strict';
   var host = location.host;
+  var legacyHome = !!(window.navigator && window.navigator.standalone && /OS [5-9]_/.test(window.navigator.userAgent || ''));
+  var embeddedSaver = window.parent !== window && /(?:\?|&)embeddedSaver=1(?:&|$)/.test(location.search), idleControl = null;
+  var lockedSaver = embeddedSaver && /(?:\?|&)lockedSaver=1(?:&|$)/.test(location.search);
   var NAMES = { game: 'Game', chat: 'Chat', music: 'Music', browser: 'Browser', system: 'System', mic: 'Mic', aux: 'Aux', line: 'Line' };
-  var ws = null, reconnect = null, ping = null;
-  var mixer = null, token = null, dragging = null, sendTimers = {}, agentName = '';
+  var ws = null, reconnect = null, ping = null, lastMessageAt = 0, lastPingAt = 0;
+  if (legacyHome) document.body.setAttribute('data-legacy-home', '1');
+  var mixer = null, token = null, dragging = {}, sendTimers = {}, volumeIntents = {}, agentName = '';
+  var mainGestureId = null;
+  var bank = 0, snapshot = null, masterLevel = null, connectionText = 'Подключение…', lastReadingAt = 0;
+  if (window.DeckPanelLiteBoot) window.DeckPanelLiteBoot.stage('Запуск прибора');
+  var miniMeter = !embeddedSaver && window.DeckPanelMeter ? window.DeckPanelMeter.create($('miniMeter')) : null, saverMeter = null;
+  var sliderTheme = lsGet('dp.sliderTheme') === '1';
+  var voice = null, voiceState = { enabled: true, ready: false, speaking: false, error: '' };
+  var radio = null, radioState = null;
+  var internetState = null, internetPaintKey = null;
+  function checkInternet() {
+    if (embeddedSaver) window.parent.postMessage({type:'deckpanel:internet-check'},location.origin);
+    else send({type:'internet_check'});
+  }
+  function paintInternet(value) {
+    internetState=value;if (!$('clockInternet')) return;
+    var report=value && value.report, speed=report && report.downloadMbps, busy=value && value.busy;
+    var key=[busy,value && value.automatic,value && value.providerHost,report && report.checkedAt].join('|');
+    if(key===internetPaintKey)return;internetPaintKey=key;
+    var known=typeof speed==='number', ok=known || report && typeof report.googlePingMs==='number';
+    setAttr($('clockInternet'),'data-state',!report?'pending':ok?'ok':'error');
+    setText($('internetBadge'),busy?'…':known?Math.round(speed)+' Мбит/с':report?'!':'—');
+    setText($('internetSpeed'),known?speed.toFixed(1)+' Мбит/с':'—');
+    setText($('internetGoogle'),report && typeof report.googlePingMs==='number'?report.googlePingMs+' мс':'—');
+    setText($('internetProvider'),report && typeof report.providerPingMs==='number'?report.providerPingMs+' мс':'—');
+    setText($('internetTarget'),report && report.providerHost || value && value.providerHost || 'speedtest.saratov.ertelecom.ru');
+    setText($('internetWhen'),report?'Проверено '+new Date(report.checkedAt).toLocaleTimeString():'Пока нет измерений');
+    setText($('internetSchedule'),value && value.automatic?'Автоматически каждый час · с ПК':'Автопроверка выключена · с ПК');
+    var errors=report?[report.downloadError,report.googleError && 'Google: '+report.googleError,report.providerError && 'Дом.ру: '+report.providerError].filter(function(v){return !!v;}):[];
+    setText($('internetError'),errors.join(' · '));
+    setText($('internetRun'),busy?'Проверка…':'↻ Проверить');$('internetRun').disabled=!!busy;
+  }
+  function buildInternet(parent) {
+    var button=document.createElement('button');button.id='clockInternet';button.type='button';button.setAttribute('data-saver-control','internet');button.setAttribute('aria-label','Проверка интернета');button.setAttribute('aria-expanded','false');
+    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg><span id="internetBadge">—</span>';
+    var popup=document.createElement('div');popup.id='internetPanel';popup.className='hide';popup.setAttribute('data-saver-control','internet');popup.setAttribute('role','region');popup.setAttribute('aria-label','Результат проверки интернета');
+    popup.innerHTML='<button id="internetClose" aria-label="Закрыть проверку интернета">✕</button><h3>Интернет</h3><div class="net-small">СКАЧИВАНИЕ · GOOGLE</div><strong id="internetSpeed">—</strong><div class="net-row">Google DNS <span id="internetGoogle" class="net-value">—</span></div><div class="net-row">Дом.ру · Саратов <span id="internetProvider" class="net-value">—</span><div id="internetTarget" class="net-small"></div></div><p id="internetSchedule" class="net-small"></p><div id="internetWhen" class="net-small"></div><div id="internetError" role="status"></div><button id="internetRun">↻ Проверить</button><p class="net-small">Оценка скачивания с dl.google.com · до 8 МБ. Расписание и сервер — в настройках подключения.</p>';
+    parent.appendChild(button);parent.appendChild(popup);
+    bindVoice(button,function(){var opening=popup.className.indexOf('hide')>=0;show('internetPanel',opening);setAttr(button,'aria-expanded',opening?'true':'false');if(opening){setClockToolsOpen(false);checkInternet();}});
+    bindVoice($('internetRun'),checkInternet);
+    bindVoice($('internetClose'),function(){show('internetPanel',false);setAttr(button,'aria-expanded','false');});
+    paintInternet(internetState);
+  }
+  // A blocked or stale optional settings script must not stop pairing and the mixer.
+  var saverPreferences = window.DeckPanelSaverSettings || {
+    get: function () { var raw = {}; try { raw = JSON.parse(lsGet('dp.saver.settings') || '{}') || {}; } catch (e) {} return { automatic: raw.automatic !== false, delaySeconds: Math.max(30, Math.min(1800, Number(raw.delaySeconds) || 60)), locked: raw.locked !== false }; },
+    set: function (value) { lsSet('dp.saver.settings', JSON.stringify(value)); configureIdle(); return value; }
+  };
+  function voiceTarget(target) {
+    if (mainGestureId) return true;
+    while (target && target !== document) {
+      if (target.getAttribute && (target.getAttribute('data-clock-voice') || target.getAttribute('data-saver-control'))) return true;
+      target = target.parentNode;
+    }
+    return false;
+  }
+  function paintVoice(state) {
+    voiceState = state;
+    if (radio) radio.setSpeaking(state.speaking);
+    var buttons = document.querySelectorAll('[data-clock-voice="toggle"]'), active = state.enabled && state.ready;
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute('data-icon-button') !== '1') setText(buttons[i], active ? 'Голос: вкл' : 'Включить голос');
+      setClass(buttons[i], active ? 'on' : '');
+      setAttr(buttons[i], 'aria-pressed', active ? 'true' : 'false');
+      setAttr(buttons[i], 'title', state.error || 'Местное время каждый час 08:00–22:00. В 08:00 и 20:00 — также погода. Языки меняются местами ежедневно.');
+    }
+    var messages = document.querySelectorAll('[data-clock-voice-status]');
+    for (var j = 0; j < messages.length; j++) { setText(messages[j], state.error || ''); setClass(messages[j], state.error ? '' : 'hide'); }
+  }
+  function voiceAction(action) {
+    if (embeddedSaver) {
+      // Same-origin direct call preserves the tap's activation for Web Audio.
+      try {
+        var actions = window.parent.DeckPanelClockActions;
+        if (actions) { actions[action](); return; }
+      } catch (e) {}
+      window.parent.postMessage({ type: 'deckpanel:voice-' + action }, location.origin);
+    } else if (voice) voice[action]();
+  }
+  function bindVoice(button, action) {
+    var touchId = null, startX = 0, startY = 0, ignoreClickUntil = 0;
+    function perform() { if (typeof action === 'function') action(); else voiceAction(action); }
+    button.addEventListener('touchstart', function (event) {
+      if (touchId !== null || event.touches.length !== 1) return;
+      var touch = event.changedTouches[0]; touchId = touch.identifier; startX = touch.clientX; startY = touch.clientY;
+    }, false);
+    button.addEventListener('touchmove', function (event) {
+      for (var i = 0; i < event.changedTouches.length; i++) {
+        var touch = event.changedTouches[i];
+        if (touch.identifier === touchId && (Math.abs(touch.clientX - startX) > 12 || Math.abs(touch.clientY - startY) > 12)) touchId = null;
+      }
+    }, false);
+    button.addEventListener('touchcancel', function () { touchId = null; }, false);
+    button.addEventListener('touchend', function (event) {
+      if (touchId === null) return;
+      for (var i = 0; i < event.changedTouches.length; i++) if (event.changedTouches[i].identifier === touchId) {
+        touchId = null; ignoreClickUntil = Date.now() + 800;
+        event.preventDefault(); event.stopPropagation();
+        // iOS 9 must unlock Web Audio directly in touchend, before any asynchronous work.
+        perform(); return;
+      }
+    }, false);
+    button.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (Date.now() < ignoreClickUntil) { event.preventDefault(); return; }
+      perform();
+    }, false);
+  }
+  function radioAction(action, value) {
+    if (embeddedSaver) {
+      try { var actions = window.parent.DeckPanelRadioActions; if (actions) return actions[action](value); } catch (e) {}
+      return false;
+    }
+    return radio ? radio[action](value) : false;
+  }
+  bindVoice($('voiceBtn'), 'toggle'); bindVoice($('voicePreviewBtn'), 'preview');
+  var settingsFocus = null;
+  $('liteSettingsBtn').addEventListener('click', function () {
+    var preferences = saverPreferences.get();
+    $('liteAutoSaver').checked = preferences.automatic; $('liteSaverDelay').value = String(preferences.delaySeconds);
+    settingsFocus = document.activeElement; show('liteSettings', true); $('liteSettingsClose').focus();
+  }, false);
+  function closeLiteSettings() { show('liteSettings', false); if (settingsFocus && settingsFocus.focus) settingsFocus.focus(); }
+  $('liteSettingsClose').addEventListener('click', closeLiteSettings, false);
+  $('liteSettings').addEventListener('keydown', function (event) {
+    if (event.keyCode === 27) { event.preventDefault(); event.stopPropagation(); closeLiteSettings(); }
+    if (event.keyCode === 9) {
+      var controls = this.querySelectorAll('button,input,select'), first=controls[0], last=controls[controls.length-1];
+      if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement===last) { event.preventDefault(); first.focus(); }
+    }
+  }, false);
+  function saveLiteSettings() { var value = saverPreferences.get(); value.automatic=$('liteAutoSaver').checked; value.delaySeconds=Number($('liteSaverDelay').value); saverPreferences.set(value); }
+  function configureIdle() {
+    if (idleControl) idleControl.destroy();
+    var preferences = saverPreferences.get();
+    if (window.DeckPanelIdle) idleControl = window.DeckPanelIdle.create({ timeout: preferences.delaySeconds * 1000, enabled: function () { return !!mixer && saverPreferences.get().automatic && $('liteSettings').className.indexOf('hide') >= 0; }, ignore: function (event) { return voiceTarget(event.target); }, show: startSaver, hide: stopSaver });
+  }
+  $('liteAutoSaver').addEventListener('change', saveLiteSettings, false); $('liteSaverDelay').addEventListener('change', saveLiteSettings, false);
+  function paintRadio(state) {
+    radioState = state;
+    if (!$('radioToggle')) return;
+    var active = state.wanted && state.ready && !state.error;
+    setClass($('radioToggle'), active ? 'on' : '');
+    setAttr($('radioToggle'), 'aria-label', active ? 'Выключить радио Sputnik' : 'Включить радио Sputnik');
+    setAttr($('radioToggle'), 'aria-pressed', active ? 'true' : 'false');
+    var text = state.error || (state.wanted && state.speaking ? 'Пауза на время озвучки' : state.waiting ? 'Подключение к эфиру…' : state.playing ? 'Прямой эфир · звук на этом устройстве' : state.schedule.enabled ? 'Ежедневно с ' + state.schedule.start + (state.schedule.stopEnabled ? ' до ' + state.schedule.stop : '') + (state.ready ? '' : ' · разреши звук') : 'Звук на этом устройстве');
+    setText($('radioStatus'), text);
+    setAttr($('radioToggle'), 'title', (active ? 'Выключить радио Sputnik' : 'Включить радио Sputnik') + ' · ' + text);
+    setAttr($('radioToggle').parentNode.parentNode, 'data-error', state.error ? '1' : '0');
+  }
+  function buildRadio(tile) {
+    var controls = document.createElement('div'); controls.className = 'clock-radio'; controls.setAttribute('data-saver-control', 'radio');
+    controls.innerHTML = '<div class="radio-row"><button id="radioToggle" type="button" aria-label="Включить радио Sputnik" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l13-5"/><rect x="3" y="8" width="18" height="13" rx="2"/><circle cx="8" cy="14.5" r="2.5"/><path d="M14 12h4m-4 4h4m-4 2h4"/></svg></button><button id="radioSettings" type="button" aria-label="Расписание радио" title="Расписание радио" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.4 2 .9L19 5.6l2 3.5-1.8 1.7v2.4L21 15l-2 3.4-2.4-.7-2 .9L14 21h-4l-.6-2.4-2-.9-2.4.7L3 15l1.8-1.8v-2.4L3 9.1l2-3.5 2.4.7 2-.9L10 3z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span id="radioStatus" role="status">Звук на этом устройстве</span><div id="radioSchedule" class="hide" data-saver-control="radio" role="group" aria-label="Расписание радио Sputnik"><button id="radioScheduleClose" type="button" aria-label="Закрыть расписание радио">×</button><label><input id="radioAuto" type="checkbox">Включать ежедневно</label><label>Время включения<input id="radioStart" type="time" value="08:00" aria-label="Время включения радио"></label><label><input id="radioStopEnabled" type="checkbox">Выключать по времени</label><label>Время выключения<input id="radioStop" type="time" value="22:00" aria-label="Время выключения радио"></label><p>Местное время этого устройства. Оставь панель открытой. После перезапуска разреши звук снова.</p><p id="radioScheduleError" role="status"></p><button id="radioSave" type="button">Сохранить и разрешить звук</button></div>';
+    tile.appendChild(controls);
+    tile.appendChild($('radioSchedule'));
+    bindVoice($('radioScheduleClose'), function () { show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false'); });
+    bindVoice($('radioToggle'), function () { radioAction('toggle'); });
+    bindVoice($('radioSettings'), function () {
+      if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'radio' }, location.origin); return; }
+      var opening = $('radioSchedule').className.indexOf('hide') >= 0;
+      if (opening && radioState) {
+        $('radioAuto').checked = radioState.schedule.enabled; $('radioStart').value = radioState.schedule.start;
+        $('radioStopEnabled').checked = radioState.schedule.stopEnabled; $('radioStop').value = radioState.schedule.stop;
+        setText($('radioScheduleError'), '');
+      }
+      show('radioSchedule', opening); setAttr($('radioSettings'), 'aria-expanded', opening ? 'true' : 'false');
+    });
+    bindVoice($('radioSave'), function () {
+      var value = { enabled: $('radioAuto').checked, start: $('radioStart').value, stopEnabled: $('radioStopEnabled').checked, stop: $('radioStop').value };
+      if (!radioAction('configure', value)) { setText($('radioScheduleError'), 'Укажи время ЧЧ:ММ; включение и выключение должны различаться.'); return; }
+      show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false');
+    });
+    if (radioState) paintRadio(radioState);
+  }
+  function applyTheme() {
+    document.body.setAttribute('data-controls', sliderTheme ? 'sliders' : 'encoders');
+    $('themeBtn').textContent = sliderTheme ? 'Круглые' : 'Ползунки';
+    dragging = {}; bank = 0; clearVolumeTimers();
+    $('strips').setAttribute('data-sig', ''); render();
+  }
 
   function $(id) { return document.getElementById(id); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   function show(id, on) { var el = $(id); el.className = el.className.replace(/\bhide\b/g, '').replace(/\s+$/, '') + (on ? '' : ' hide'); }
-  function setStatus(text, ok) { var s = $('status'); s.textContent = text; s.className = ok ? 'ok' : ''; }
+  function setStatus(text, ok) {
+    var s = $('status'); s.textContent = text; s.className = ok ? 'ok' : '';
+    connectionText = text; paintHealth();
+  }
+
+  function paintHealth() {
+    var info = saverMeter && saverMeter.stats ? saverMeter.stats() : null;
+    setText($('saverHealth'), 'Lite 19 · ' + connectionText + (legacyHome && info && info.active ? ' · VU ' + info.fps + ' к/с' : ''));
+  }
+  function setText(el, text) { text = String(text); if (el.textContent !== text) el.textContent = text; }
+  function setClass(el, value) { if (el.className !== value) el.className = value; }
+  function setStyle(el, key, value) { if (el.style[key] !== value) el.style[key] = value; }
+  function setAttr(el, key, value) { if (el.getAttribute(key) !== value) el.setAttribute(key, value); }
 
   function clientName() {
     var n = lsGet('dp.name');
@@ -86,52 +516,114 @@
     return n;
   }
 
-  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function send(o) {
+    if (embeddedSaver && o.type === 'set_default_device') {
+      window.parent.postMessage({ type: 'deckpanel:main-default', deviceId: o.deviceId }, location.origin);
+    } else if (embeddedSaver && o.type === 'set_device_volume') {
+      window.parent.postMessage({ type: 'deckpanel:main-volume', deviceId: o.deviceId, value: o.value, muted: o.muted }, location.origin);
+    } else if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+  }
 
   function connect() {
     clearTimeout(reconnect);
+    clearInterval(ping);
+    var previous = ws; ws = null;
+    if (previous) { try { previous.close(); } catch (e) {} }
+    clearVolumeTimers(); dragging = {};
     setStatus('Подключение…', false);
-    try { ws = new WebSocket('ws://' + host + '/ws'); } catch (e) { setStatus('WebSocket недоступен', false); return; }
-    ws.onopen = function () {
+    var socket;
+    try { socket = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + host + '/ws'); }
+    catch (e) { setStatus('WebSocket недоступен', false); reconnect = setTimeout(connect, 2000); return; }
+    lastMessageAt = Date.now(); lastPingAt = 0;
+    ping = setInterval(checkConnection, 5000);
+    socket.onopen = function () {
+      if (ws !== socket) return;
       token = lsGet('dp.token.' + host);
       send({ type: 'hello', clientName: clientName(), token: token || undefined });
     };
-    ws.onmessage = function (ev) {
+    socket.onmessage = function (ev) {
+      if (ws !== socket) return;
+      lastMessageAt = Date.now();
       var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
       handle(msg);
     };
-    ws.onclose = function () {
+    socket.onclose = function () {
+      if (ws !== socket) return;
+      ws = null;
       clearInterval(ping);
+      masterLevel = null;
+      if (miniMeter) miniMeter.setLevel(null);
+      if (saverOn) drawAudioSaver();
+      clearVolumeTimers();
+      dragging = {};
       setStatus('Нет связи, повтор…', false);
       reconnect = setTimeout(connect, 2000);
     };
   }
 
+  function checkConnection() {
+    if (!ws || document.hidden || document.webkitHidden) return;
+    var now = Date.now();
+    if (now - lastMessageAt > 25000 || now < lastMessageAt) { connect(); return; }
+    if (ws.readyState === 1 && now - lastPingAt >= 10000) { lastPingAt = now; send({ type: 'ping' }); }
+  }
+
+  function resumeConnection() {
+    if (embeddedSaver || document.hidden || document.webkitHidden) return;
+    if (!ws || ws.readyState > 1 || Date.now() - lastMessageAt > 25000) connect();
+    else if (ws.readyState === 1) { lastPingAt = Date.now(); send({ type: 'ping' }); }
+  }
+  window.addEventListener('pageshow', resumeConnection, false);
+  window.addEventListener('focus', resumeConnection, false);
+  document.addEventListener('visibilitychange', resumeConnection, false);
+  document.addEventListener('webkitvisibilitychange', resumeConnection, false);
+
   function online() {
     setStatus('Подключено', true);
-    show('pair', false); show('modes', true); show('strips', true); show('muteAll', true);
-    clearInterval(ping);
-    ping = setInterval(function () { send({ type: 'ping' }); }, 10000);
+    show('pair', false); show('modes', true); show('consoleBody', true); show('strips', true); show('muteAll', true); show('actionPads', true);
+    if (miniMeter) miniMeter.resize();
+    send({type:'internet_get'});
+    send({ type: 'subscribe', streams: ['vu'] });
+    if (saverOn) send({ type: 'subscribe', streams: ['metrics'] });
   }
 
   function handle(msg) {
+    recoverSaverClock();
     if (msg.type === 'welcome') {
       agentName = msg.agent && msg.agent.name ? msg.agent.name : '';
       $('title').textContent = agentName || 'DeckPanel';
       if (msg.paired) online();
-      else { setStatus('Нужен PIN', false); show('pair', true); show('modes', false); show('strips', false); show('muteAll', false); }
+      else { setStatus('Нужен PIN', false); show('pair', true); show('modes', false); show('consoleBody', false); show('mainOutput', false); show('strips', false); show('muteAll', false); }
     } else if (msg.type === 'paired') {
       lsSet('dp.token.' + host, msg.token);
       $('err').textContent = '';
       online();
       send({ type: 'get_snapshot' });
+    } else if (msg.type === 'snapshot') {
+      snapshot = msg; if (!saverOn) renderActions();
+    } else if (msg.type === 'state' && snapshot) {
+      snapshot.activeProfileId = msg.activeProfileId; snapshot.activePageId = msg.activePageId; if (!saverOn) renderActions();
+    } else if (msg.type === 'vu') {
+      var master = msg.levels && msg.levels.master;
+      var value = typeof master === 'number' ? Math.max(0, Math.min(100, master)) : 0;
+      masterLevel = typeof master === 'number' ? value : null;
+      if (miniMeter) miniMeter.setLevel(masterLevel);
+      if (!saverOn && Date.now() - lastReadingAt >= 200) {
+        lastReadingAt = Date.now();
+        setText($('meterReading'), typeof master !== 'number' ? 'Нет данных' : value === 0 ? '≤ −60 dBFS' : (value * .6 - 60).toFixed(1) + ' dBFS');
+      }
+      if (saverOn) drawAudioSaver();
     } else if (msg.type === 'weather') {
       weather = msg;
+      if (voice) voice.setWeather(msg);
+    } else if (msg.type === 'internet') {
+      paintInternet(msg.state);
     } else if (msg.type === 'metrics') {
       metrics = msg.v || {};
     } else if (msg.type === 'mixer') {
+      mergeVolumes(msg);
       mixer = msg;
-      render();
+      if (!saverOn) render(); else renderMain();
     } else if (msg.type === 'error' && msg.code && msg.code.indexOf('pin_') === 0) {
       $('err').textContent = msg.message || 'PIN не подошёл';
     }
@@ -139,17 +631,44 @@
 
   function label(id) { return NAMES[id] || (id.charAt(0).toUpperCase() + id.slice(1)); }
 
+  function renderActions() {
+    var box = $('actionPads'); box.innerHTML = '';
+    if (!snapshot) return;
+    var profiles = snapshot.profiles || [], page = null;
+    profiles.forEach(function (p) {
+      if (p.id === snapshot.activeProfileId) (p.pages || []).forEach(function (v) { if (v.id === snapshot.activePageId) page = v; });
+    });
+    if (!page) return;
+    (page.actions || []).forEach(function (a) {
+      var b = document.createElement('button');
+      b.textContent = a.name || 'Не назначено'; b.disabled = !a.actionType;
+      b.addEventListener('click', function () { send({ type: 'run_action', slotIndex: a.index }); }, false);
+      box.appendChild(b);
+    });
+  }
+
   function render() {
     if (!mixer) return;
+    renderMain();
     var aud = mixer.activeMix === 'audience';
-    $('mCreator').className = aud ? '' : 'on';
-    $('mAudience').className = aud ? 'on' : '';
-    $('muteAll').className = 'danger' + (mixer.muteAll ? ' on' : '');
+    setClass($('mCreator'), aud ? '' : 'on');
+    setClass($('mAudience'), aud ? 'on' : '');
+    setClass($('muteAll'), 'danger' + (mixer.muteAll ? ' on' : ''));
     var box = $('strips');
-    var chans = mixer.channels || [];
+    var size = sliderTheme ? 6 : 4;
+    var all = mixer.channels || [], count = Math.max(1, Math.ceil(all.length / size));
+    bank = Math.min(bank, count - 1);
+    var chans = all.slice(bank * size, bank * size + size);
+    setText($('bankLabel'), (bank + 1) + ' / ' + count);
+    setClass($('bankControls'), count > 1 ? '' : 'hide');
+    if ($('prevBank').disabled !== (bank === 0)) $('prevBank').disabled = bank === 0;
+    if ($('nextBank').disabled !== (bank === count - 1)) $('nextBank').disabled = bank === count - 1;
+    setClass($('linkBtn'), mixer.link ? 'on' : '');
     // перестраиваем полосы только при смене набора каналов, иначе при каждом обновлении палец срывало бы с ползунка
     var sig = chans.map(function (c) { return c.id; }).join(',');
     if (box.getAttribute('data-sig') !== sig) {
+      for (var held in dragging) if (dragging.hasOwnProperty(held)) flushVolume(held);
+      dragging = {};
       box.setAttribute('data-sig', sig);
       box.innerHTML = '';
       chans.forEach(function (c) { box.appendChild(buildStrip(c.id)); });
@@ -159,18 +678,25 @@
       if (!el) return;
       var value = aud ? c.audience : c.creator;
       var muted = aud ? c.audienceMuted : c.creatorMuted;
-      el.className = 'strip' + (c.available === false ? ' off' : '');
-      if (dragging !== c.id) paint(el, value);
+      setClass(el, 'strip' + (c.available === false ? ' off' : ''));
+      if (!dragging[c.id]) paint(el, value);
       var mb = el.getElementsByTagName('button')[0];
-      mb.className = muted ? 'on danger' : '';
-      mb.textContent = muted ? 'Выкл' : 'Mute';
+      setStyle(el.querySelector('.creator-level'), 'height', (c.creatorMuted ? 0 : c.creator) + '%');
+      setStyle(el.querySelector('.audience-level'), 'height', (c.audienceMuted ? 0 : c.audience) + '%');
+      setClass(mb, muted ? 'on danger' : '');
+      setAttr(mb, 'aria-label', (muted ? 'Включить звук ' : 'Выключить звук ') + label(c.id));
+      setAttr(mb, 'aria-pressed', muted ? 'true' : 'false');
     });
   }
 
   function paint(el, value) {
     var pct = Math.max(0, Math.min(100, value));
+    if (el.deckValue === pct && el.deckSliders === sliderTheme) return;
+    el.deckValue = pct; el.deckSliders = sliderTheme;
     el.querySelector('.fill').style.height = pct + '%';
-    el.querySelector('.knob').style.bottom = pct + '%';
+    el.querySelector('.knob').style.bottom = sliderTheme ? pct + '%' : 'auto';
+    el.querySelector('.knob').style.webkitTransform = 'rotate(' + (-135 + pct * 2.7) + 'deg)';
+    el.querySelector('.knob').style.transform = 'rotate(' + (-135 + pct * 2.7) + 'deg)';
     el.querySelector('.val').textContent = Math.round(pct);
   }
 
@@ -178,20 +704,55 @@
     var el = document.createElement('div');
     el.id = 's-' + id;
     el.className = 'strip';
-    el.innerHTML = '<div class="name"></div><div class="val">0</div><div class="track"><div class="rail"><div class="fill"></div></div><div class="knob"></div></div><button>Mute</button>';
+    el.innerHTML = '<div class="name"></div><div class="dual-levels"><div><i class="creator-level"></i><span>C</span></div><div><i class="audience-level"></i><span>A</span></div></div><div class="val">0</div><div class="track"><div class="rail"><div class="fill"></div></div><div class="knob"></div></div><button><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></button>';
     el.querySelector('.name').textContent = label(id);
     var track = el.querySelector('.track');
+    var scale = document.createElement('div'); scale.className = 'fader-scale'; scale.setAttribute('aria-hidden', 'true');
+    for (var mark = 0; mark <= 100; mark += 5) {
+      var tick = document.createElement('i'); tick.style.bottom = mark + '%';
+      if (mark % 25 === 0) { tick.className = 'major'; var number = document.createElement('span'); number.style.bottom = mark + '%'; number.textContent = mark; scale.appendChild(number); }
+      scale.appendChild(tick);
+    }
+    track.appendChild(scale);
+    var originY = 0, originValue = 0, dragMix = 'creator';
     function fromTouch(clientY) {
       var r = track.getBoundingClientRect();
-      var v = 100 - ((clientY - r.top) / r.height) * 100;
-      v = Math.max(0, Math.min(100, Math.round(v)));
+      var v = sliderTheme ? 100 - (clientY - r.top) / Math.max(1, r.height) * 100 : originValue + (originY - clientY) / 1.5;
+      v = Math.max(0, Math.min(100, v));
+      originValue = v; originY = clientY;
+      v = Math.round(v);
       paint(el, v);
-      setVolume(id, v);
+      setVolume(id, v, dragMix);
     }
-    track.addEventListener('touchstart', function (e) { e.preventDefault(); dragging = id; fromTouch(e.touches[0].clientY); }, false);
-    track.addEventListener('touchmove', function (e) { e.preventDefault(); fromTouch(e.touches[0].clientY); }, false);
-    track.addEventListener('touchend', function () { dragging = null; }, false);
-    track.addEventListener('touchcancel', function () { dragging = null; }, false);
+    var touchId = null;
+    function ownTouch(list) {
+      for (var i = 0; i < list.length; i++) if (list[i].identifier === touchId) return list[i];
+      return null;
+    }
+    track.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      if (touchId !== null) return;
+      var touch = e.changedTouches[0];
+      touchId = touch.identifier; dragging[id] = true;
+      var c = findChannel(id);
+      dragMix = mixer.activeMix;
+      originValue = c ? c[dragMix] : 0;
+      originY = touch.clientY;
+      if (sliderTheme) fromTouch(touch.clientY);
+    }, false);
+    track.addEventListener('touchmove', function (e) {
+      var touch = ownTouch(e.changedTouches);
+      if (touch) { e.preventDefault(); fromTouch(touch.clientY); }
+    }, false);
+    function endTouch(e) {
+      if (ownTouch(e.changedTouches)) {
+        touchId = null; delete dragging[id];
+        flushVolume(id);
+        for (var key in volumeIntents) if (volumeIntents[key].id === id) volumeIntents[key].until = Date.now() + 2000;
+      }
+    }
+    track.addEventListener('touchend', endTouch, false);
+    track.addEventListener('touchcancel', endTouch, false);
     el.getElementsByTagName('button')[0].addEventListener('click', function () {
       var aud = mixer && mixer.activeMix === 'audience';
       var c = findChannel(id);
@@ -210,25 +771,160 @@
     return null;
   }
 
+  function mainDevice() {
+    var devices = mixer && mixer.devices || [];
+    for (var i = 0; i < devices.length; i++) if (devices[i].flow === 'render' && devices[i].isDefault) return devices[i];
+    return null;
+  }
+  function renderMain() {
+    var device = mainDevice(), box = $('mainOutput');
+    setClass(box, device ? '' : 'hide');
+    if (!device) { endMainGesture(); return; }
+    if (mainGestureId && mainGestureId !== device.id) endMainGesture();
+    var picker = $('mainDevice'), devices = mixer.devices || [];
+    var signature = devices.filter(function (d) { return d.flow === 'render'; }).map(function (d) { return d.id + ':' + d.name; }).join('|');
+    if (picker.getAttribute('data-devices') !== signature) {
+      picker.innerHTML = ''; setAttr(picker, 'data-devices', signature);
+      devices.forEach(function (d) {
+        if (d.flow !== 'render') return;
+        var option = document.createElement('option'); option.value = d.id; option.textContent = d.name; picker.appendChild(option);
+      });
+    }
+    if (picker.value !== device.id) picker.value = device.id;
+    var value = String(Math.round(device.volume * 100)), range = $('mainVolume');
+    var available = device.volumeAvailable !== false;
+    if (range.disabled !== !available) range.disabled = !available;
+    if ($('mainMute').disabled !== !available) $('mainMute').disabled = !available;
+    setAttr(range, 'title', available ? device.volumeSource === 'sinilink' ? 'Внутренняя громкость усилителя' : 'Громкость Windows' : 'Нет связи с усилителем');
+    if (!dragging['device:' + device.id] && range.value !== value) range.value = value;
+    setText($('mainValue'), available ? value + '%' : '—');
+    setClass($('mainMute'), device.muted ? 'on danger' : '');
+    setAttr($('mainMute'), 'aria-pressed', device.muted ? 'true' : 'false');
+    setAttr($('mainMute'), 'aria-label', device.muted ? 'Включить основной звук' : 'Выключить основной звук');
+  }
+  function beginMainGesture() {
+    var device = mainDevice();
+    if (device) { mainGestureId = device.id; dragging['device:' + device.id] = true; }
+  }
+  function endMainGesture() {
+    if (!mainGestureId) return;
+    var key = 'device:' + mainGestureId;
+    delete dragging[key]; flushVolume(key);
+    if (volumeIntents[key]) volumeIntents[key].until = Date.now() + 2000;
+    mainGestureId = null;
+  }
+  $('mainVolume').addEventListener('touchstart', beginMainGesture, false);
+  $('mainVolume').addEventListener('mousedown', beginMainGesture, false);
+  document.addEventListener('touchend', endMainGesture, false);
+  document.addEventListener('touchcancel', endMainGesture, false);
+  document.addEventListener('mouseup', endMainGesture, false);
+  $('mainVolume').addEventListener('change', endMainGesture, false);
+  $('mainVolume').addEventListener('input', function () {
+    var device = mainDevice();
+    if (!device || device.volumeAvailable === false || (mainGestureId && mainGestureId !== device.id)) return;
+    var value = Math.max(0, Math.min(100, Math.round(Number(this.value)))), key = 'device:' + device.id;
+    if (device.volumeSource === 'sinilink') { value = Math.round(Math.round(value * 30 / 100) * 100 / 30); this.value = String(value); }
+    device.volume = value / 100;
+    volumeIntents[key] = { id: key, value: value, until: Date.now() + 2000 };
+    setText($('mainValue'), value + '%');
+    queueVolumeCommand(key, key, { type: 'set_device_volume', deviceId: device.id, value: value });
+  }, false);
+  $('mainMute').addEventListener('click', function () {
+    var device = mainDevice();
+    if (!device || device.volumeAvailable === false) return;
+    flushVolume('device:' + device.id);
+    delete volumeIntents['device:' + device.id];
+    device.muted = !device.muted;
+    send({ type: 'set_device_volume', deviceId: device.id, muted: device.muted });
+    renderMain();
+  }, false);
+  $('outputSettings').addEventListener('click', function () {
+    if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'audio' }, location.origin); return; }
+    var open = this.getAttribute('aria-expanded') !== 'true';
+    setAttr(this, 'aria-expanded', open ? 'true' : 'false'); show('outputPicker', open);
+  }, false);
+  $('mainDevice').addEventListener('change', function () {
+    var id = this.value, devices = mixer && mixer.devices || [], exists = false;
+    for (var i = 0; i < devices.length; i++) if (devices[i].id === id && devices[i].flow === 'render') exists = true;
+    if (!exists) return;
+    endMainGesture();
+    send({ type: 'set_default_device', deviceId: id });
+    for (var j = 0; j < devices.length; j++) devices[j].isDefault = devices[j].id === id;
+    show('outputPicker', false); setAttr($('outputSettings'), 'aria-expanded', 'false'); renderMain();
+  }, false);
+
   // не чаще раза в 70 мс на канал, последнее значение уходит обязательно
-  function setVolume(id, v) {
-    var aud = mixer && mixer.activeMix === 'audience';
+  function setVolume(id, v, chosenMix) {
+    var aud = (chosenMix || (mixer && mixer.activeMix)) === 'audience';
     var c = findChannel(id);
     if (c) { if (aud) c.audience = v; else c.creator = v; }
-    var slot = sendTimers[id];
-    if (slot) { slot.pending = v; return; }
     var mix = aud ? 'audience' : 'creator';
-    send({ type: 'set_volume', channel: id, mix: mix, value: v });
-    slot = sendTimers[id] = { pending: null };
+    var key = mix + ':' + id;
+    volumeIntents[key] = { id: id, mix: mix, value: v, until: Date.now() + 2000 };
+    queueVolumeCommand(id, key, { type: 'set_volume', channel: id, mix: mix, value: v });
+  }
+
+  function queueVolumeCommand(id, key, message) {
+    var slot = sendTimers[key];
+    if (slot) { slot.pending = message; return; }
+    send(message);
+    slot = sendTimers[key] = { id: id, pending: null };
     slot.timer = setInterval(function () {
-      if (slot.pending === null) { clearInterval(slot.timer); delete sendTimers[id]; return; }
+      if (slot.pending === null) { clearInterval(slot.timer); delete sendTimers[key]; return; }
       var next = slot.pending; slot.pending = null;
-      send({ type: 'set_volume', channel: id, mix: mix, value: next });
+      send(next);
     }, 70);
   }
 
+  function mergeVolumes(msg) {
+    var devices = msg.devices || [];
+    for (var d = 0; d < devices.length; d++) {
+      var device = devices[d], deviceKey = 'device:' + device.id, pending = volumeIntents[deviceKey];
+      if (!pending) continue;
+      if (!dragging[deviceKey] && (Math.abs(device.volume * 100 - pending.value) < 1 || Date.now() >= pending.until)) delete volumeIntents[deviceKey];
+      else device.volume = pending.value / 100;
+    }
+    var channels = msg.channels || [];
+    for (var i = 0; i < channels.length; i++) {
+      var c = channels[i];
+      for (var j = 0; j < 2; j++) {
+        var mix = j ? 'audience' : 'creator', key = mix + ':' + c.id, intent = volumeIntents[key];
+        if (!intent) continue;
+        if (!dragging[c.id] && (c[mix] === intent.value || Date.now() >= intent.until)) delete volumeIntents[key];
+        else c[mix] = intent.value;
+      }
+    }
+  }
+
+  function flushVolume(id) {
+    for (var key in sendTimers) {
+      var slot = sendTimers[key];
+      if (slot.id !== id) continue;
+      clearInterval(slot.timer); delete sendTimers[key];
+      if (slot.pending !== null) send(slot.pending);
+    }
+  }
+
+  function clearVolumeTimers() {
+    for (var key in sendTimers) if (sendTimers.hasOwnProperty(key)) clearInterval(sendTimers[key].timer);
+    sendTimers = {}; volumeIntents = {}; mainGestureId = null;
+  }
+
   $('mCreator').addEventListener('click', function () { send({ type: 'set_mix', mix: 'creator' }); }, false);
+  $('themeBtn').addEventListener('click', function () { sliderTheme = !sliderTheme; lsSet('dp.sliderTheme', sliderTheme ? '1' : '0'); applyTheme(); }, false);
   $('mAudience').addEventListener('click', function () { send({ type: 'set_mix', mix: 'audience' }); }, false);
+  $('linkBtn').addEventListener('click', function () { send({ type: 'set_link', link: !(mixer && mixer.link) }); }, false);
+  function moveBank(direction) {
+    if (!mixer) return;
+    var size = sliderTheme ? 6 : 4;
+    var last = Math.max(0, Math.ceil((mixer.channels || []).length / size) - 1);
+    var target = Math.max(0, Math.min(last, bank + direction));
+    if (target === bank) return;
+    bank = target; render();
+    $('strips').scrollLeft = 0;
+  }
+  bindVoice($('prevBank'), function () { moveBank(-1); });
+  bindVoice($('nextBank'), function () { moveBank(1); });
   $('muteAll').addEventListener('click', function () { send({ type: 'set_mute_all', muted: !(mixer && mixer.muteAll) }); }, false);
   $('pairBtn').addEventListener('click', function () {
     $('err').textContent = '';
@@ -236,8 +932,9 @@
   }, false);
 
   // ---- заставка в стиле «точечной матрицы»: тёмные плитки, белые точки, красный акцент ----
-  var IDLE_SEC = parseInt((location.search.match(/saver=(\d+)/) || [])[1], 10) || 60;
-  var idleAt = Date.now(), saverOn = false, clockTimer = null, metrics = {}, weather = null;
+  var saverOn = false, clockTimer = null, clockFrame = null, clockWatch = null, clockSecond = null, metrics = {}, weather = null;
+  var requestClockFrame = window.requestAnimationFrame || window.webkitRequestAnimationFrame;
+  var cancelClockFrame = window.cancelAnimationFrame || window.webkitCancelAnimationFrame;
   var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -276,7 +973,7 @@
     return w - pitch;
   }
   // рисует текст точками; x, y: левый верхний угол; возвращает ширину
-  function dotText(ctx, text, x, y, pitch, color) {
+  function dotText(ctx, text, x, y, pitch, color, weight) {
     ctx.fillStyle = color || '#fff';
     var cx = x;
     for (var i = 0; i < text.length; i++) {
@@ -285,7 +982,7 @@
         for (var c = 0; c < g[r].length; c++)
           if (g[r].charAt(c) === '1') {
             ctx.beginPath();
-            ctx.arc(cx + c * pitch + pitch / 2, y + r * pitch + pitch / 2, pitch * 0.4, 0, 6.2832);
+            ctx.arc(cx + c * pitch + pitch / 2, y + r * pitch + pitch / 2, pitch * (weight || 0.4), 0, 6.2832);
             ctx.fill();
           }
       cx += (g[0].length + 1) * pitch;
@@ -294,144 +991,399 @@
   }
 
   var RED = '#ff3b3b', DIM = '#7d828d';
-  // макеты в условных пикселях: [x, y, ширина, высота]; плитки: время, дата, аналоговые часы, ЦП, ГП, ОЗУ
+  // Крупные часы; погода и узкая колонка показателей ПК; стрелочный индикатор звука.
   var LAYOUTS = {
-    land: { w: 960, h: 600, time: [0, 0, 620, 250], date: [640, 0, 320, 250], analog: [0, 270, 300, 330], cpu: [320, 270, 300, 330], gpu: [640, 270, 320, 150], ram: [640, 450, 320, 150] },
-    port: { w: 640, h: 900, time: [0, 0, 640, 240], date: [0, 260, 640, 170], analog: [0, 450, 310, 300], cpu: [330, 450, 310, 300], gpu: [0, 770, 310, 130], ram: [330, 770, 310, 130] }
+    land: { w: 1200, h: 760, analog: [0, 0, 740, 760], weather: [760, 0, 440, 390], audio: [760, 410, 440, 350] },
+    port: { w: 640, h: 1430, analog: [0, 0, 640, 640], weather: [0, 660, 640, 400], audio: [0, 1080, 640, 350] }
   };
-  var tiles = {};
+  var tiles = {}, weatherPaintKey = null, statsPaintKeys = [];
 
   function buildTiles() {
     var box = $('sbox');
     box.innerHTML = '';
     tiles = {};
-    ['time', 'date', 'analog', 'cpu', 'gpu', 'ram'].forEach(function (name) {
+    ['analog', 'weather', 'audio'].forEach(function (name) {
       var d = document.createElement('div');
       d.className = 'tile';
+      d.setAttribute('data-tile', name);
       var cv = document.createElement('canvas');
       d.appendChild(cv);
+      var motion = null;
+      if (name === 'analog') {
+        motion = document.createElement('canvas'); motion.setAttribute('data-clock-motion', ''); motion.setAttribute('aria-hidden', 'true');
+        motion.style.position = 'absolute'; motion.style.left = '0'; motion.style.top = '0'; motion.style.pointerEvents = 'none'; d.appendChild(motion);
+        var tools = document.createElement('div'); tools.id = 'clockActions'; tools.className = 'clock-tools-panel hide'; tools.setAttribute('data-saver-control', 'tools'); d.appendChild(tools);
+        var disclosure = document.createElement('button'); disclosure.id = 'clockToolsToggle'; disclosure.type = 'button'; disclosure.className = 'clock-tools-toggle';
+        disclosure.setAttribute('data-saver-control', 'tools'); disclosure.setAttribute('aria-label', 'Показать кнопки часов'); disclosure.setAttribute('aria-expanded', 'false'); disclosure.setAttribute('aria-controls', 'clockActions');
+        disclosure.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        bindVoice(disclosure, function () {
+          setClockToolsOpen(disclosure.getAttribute('aria-expanded') !== 'true');
+        }); d.appendChild(disclosure);
+        var controls = document.createElement('div'); controls.className = 'clock-voice-controls';
+        ['toggle'].forEach(function (action) {
+          var button = document.createElement('button'); button.type = 'button'; button.setAttribute('data-clock-voice', action);
+          button.setAttribute('data-icon-button', '1');
+          button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5"/><path d="M13 17h2l3-2v7l-3-2h-2z"/><path d="M20 16.5a3 3 0 0 1 0 4"/></svg>';
+          button.setAttribute('aria-label', action === 'toggle' ? 'Озвучка часов' : 'Пример озвучки часов');
+          bindVoice(button, action); controls.appendChild(button);
+        });
+        var voiceError = document.createElement('span'); voiceError.setAttribute('data-clock-voice-status', '1'); voiceError.setAttribute('role', 'status'); voiceError.className = 'hide'; controls.appendChild(voiceError);
+        tools.appendChild(controls);
+      }
+      if (name === 'analog') {
+        var unlock = document.createElement('button');
+        unlock.type = 'button'; unlock.className = 'clock-unlock';
+        unlock.setAttribute('data-saver-control', 'unlock');
+        unlock.setAttribute('aria-label', 'Выключить заставку'); unlock.setAttribute('aria-pressed', 'true');
+        unlock.title = 'Вернуться к панели';
+        unlock.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>';
+        unlock.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (lockedSaver) window.parent.postMessage({ type: 'deckpanel:saver-unlock' }, location.origin);
+          else stopSaver();
+        }, false);
+        tools.appendChild(unlock);
+      }
       box.appendChild(d);
-      tiles[name] = { el: d, cv: cv };
+      tiles[name] = { el: d, cv: cv, motion: motion };
     });
+    paintVoice(voiceState);
+    buildInternet(tiles.analog.el);
+    buildRadio(tiles.analog.el);
+    $('clockActions').appendChild($('radioToggle').parentNode.parentNode);
+  }
+
+  function setClockToolsOpen(expanded) {
+    if(expanded && $('internetPanel')){show('internetPanel',false);setAttr($('clockInternet'),'aria-expanded','false');}
+    setClass($('clockActions'), expanded ? 'clock-tools-panel' : 'clock-tools-panel hide');
+    setAttr($('clockToolsToggle'), 'aria-expanded', expanded ? 'true' : 'false');
+    setAttr($('clockToolsToggle'), 'aria-label', expanded ? 'Скрыть кнопки часов' : 'Показать кнопки часов');
+    if (!expanded) { show('radioSchedule', false); setAttr($('radioSettings'), 'aria-expanded', 'false'); }
   }
 
   function layoutTiles() {
     var L = LAYOUTS[window.innerWidth >= window.innerHeight ? 'land' : 'port'];
     var box = $('sbox');
-    box.style.width = L.w + 'px';
-    box.style.height = L.h + 'px';
     var scale = Math.min((window.innerWidth - 24) / L.w, (window.innerHeight - 24) / L.h);
-    var t = 'translate(-50%,-50%) scale(' + scale + ')';
+    // Fill the available screen rather than letterboxing a fixed-aspect scene.
+    var stretchX = (window.innerWidth - 24) / (L.w * scale), stretchY = (window.innerHeight - 24) / (L.h * scale);
+    var sceneWidth = L.w * stretchX, sceneHeight = L.h * stretchY;
+    var factor = legacyHome ? scale : 1;
+    box.style.width = sceneWidth * factor + 'px'; box.style.height = sceneHeight * factor + 'px';
+    box.style.left = legacyHome ? '12px' : '50%';
+    box.style.top = legacyHome ? '12px' : '50%';
+    var t = legacyHome ? 'none' : 'translate(-50%,-50%) scale(' + scale + ')';
     box.style.webkitTransform = t; box.style.transform = t;
     for (var name in tiles) if (tiles.hasOwnProperty(name)) {
-      var r = L[name], tile = tiles[name];
-      tile.el.style.left = r[0] + 'px'; tile.el.style.top = r[1] + 'px';
-      tile.el.style.width = r[2] + 'px'; tile.el.style.height = r[3] + 'px';
-      // холст вдвое плотнее макета, чтобы точки были чёткими после масштабирования
-      tile.cv.width = r[2] * 2; tile.cv.height = r[3] * 2;
-      tile.cv.style.width = r[2] + 'px'; tile.cv.style.height = r[3] + 'px';
+      var base = L[name], r = [base[0] * stretchX, base[1] * stretchY, base[2] * stretchX, base[3] * stretchY], tile = tiles[name];
+      tile.el.style.left = r[0] * factor + 'px'; tile.el.style.top = r[1] * factor + 'px';
+      tile.el.style.width = r[2] * factor + 'px'; tile.el.style.height = r[3] * factor + 'px';
+      // Old standalone WebKit paints native-size canvases without a transformed ancestor.
+      var density = legacyHome ? factor * Math.min(window.devicePixelRatio || 1, 1) : 2;
+      var canvasHeight = name === 'audio' ? r[3] - 138 / factor : r[3];
+      tile.cv.width = Math.max(1, Math.round(r[2] * density)); tile.cv.height = Math.max(1, Math.round(canvasHeight * density));
+      tile.cv.style.width = r[2] * factor + 'px'; tile.cv.style.height = canvasHeight * factor + 'px';
       tile.w = r[2]; tile.h = r[3];
+      if (tile.motion) {
+        tile.motion.width = tile.cv.width; tile.motion.height = tile.cv.height;
+        tile.motion.style.width = tile.cv.style.width; tile.motion.style.height = tile.cv.style.height;
+      }
     }
+    weatherPaintKey = null; drawClockFace();
+    if (saverMeter) saverMeter.resize();
   }
 
   function ctxOf(name) {
-    var t = tiles[name], c = t.cv.getContext('2d');
-    c.setTransform(2, 0, 0, 2, 0, 0);
+    var t = tiles[name], cv = t.motion || t.cv, c = cv.getContext('2d');
+    c.setTransform(cv.width / t.w, 0, 0, cv.height / t.h, 0, 0);
     c.clearRect(0, 0, t.w, t.h);
     return { c: c, w: t.w, h: t.h };
   }
 
   function fmtNum(v, digits) { return v === undefined || v === null ? '--' : (digits ? v.toFixed(digits) : String(Math.round(v))); }
 
+  function drawClockFace() {
+    if (!tiles.analog) return;
+    var tile = tiles.analog, c = tile.cv.getContext('2d'), k = {w:tile.w, h:tile.h};
+    c.setTransform(tile.cv.width / tile.w, 0, 0, tile.cv.height / tile.h, 0, 0); c.clearRect(0,0,tile.w,tile.h);
+    var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
+    c.fillStyle = '#25262b'; c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fill();
+    // Статичная секундная шкала: красные риски остаются на базовом слое.
+    c.strokeStyle = '#ff555e'; c.lineWidth = Math.max(1, R * .004); c.lineCap = 'round';
+    for (var secondTick = 0; secondTick < 60; secondTick++) {
+      var secondAngle = secondTick / 60 * 6.2832 - 1.5708;
+      c.beginPath(); c.moveTo(cx + Math.cos(secondAngle) * R * .96, cy + Math.sin(secondAngle) * R * .96);
+      c.lineTo(cx + Math.cos(secondAngle) * R * .985, cy + Math.sin(secondAngle) * R * .985); c.stroke();
+    }
+    for (var tick = 0; tick < 12; tick++) {
+      if (tick % 3 === 0) continue;
+      var ta = tick / 12 * 6.2832 - 1.5708;
+      c.strokeStyle = '#a4a7b1'; c.lineWidth = R * .02; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx + Math.cos(ta) * R * .88, cy + Math.sin(ta) * R * .88);
+      c.lineTo(cx + Math.cos(ta) * R * .95, cy + Math.sin(ta) * R * .95); c.stroke();
+    }
+    c.save(); c.fillStyle = '#fff'; c.font = '500 ' + Math.round(R * .36) + 'px Helvetica, Arial, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('12', cx, cy - R * .72); c.fillText('3', cx + R * .72, cy);
+    c.fillText('6', cx, cy + R * .72); c.fillText('9', cx - R * .72, cy);
+    c.restore();
+  }
+
   function drawClock() {
-    if (!tiles.time) return;
-    var d = new Date(), k = ctxOf('time'), c = k.c;
-    // время: HH:MM крупно, секунды мельче справа от них
-    var hhmm = two(d.getHours()) + ':' + two(d.getMinutes()), sec = two(d.getSeconds());
-    var p = 1;
-    while (textWidth(hhmm, p + 1) + 14 + textWidth('00', Math.max(2, Math.round((p + 1) * 0.42))) <= k.w - 56 && (p + 1) * 7 <= k.h - 50) p++;
-    var sp = Math.max(2, Math.round(p * 0.42));
-    var total = textWidth(hhmm, p) + 14 + textWidth(sec, sp);
-    var x0 = (k.w - total) / 2, y0 = (k.h - p * 7) / 2;
-    var w1 = dotText(c, hhmm, x0, y0, p, '#fff');
-    dotText(c, sec, x0 + w1 + 14, y0 + p * 7 - sp * 7, sp, DIM);
-
-    // дата: день недели, число и месяц, имя ПК
-    k = ctxOf('date'); c = k.c;
-    var pitch = Math.max(3, Math.floor((k.w - 48) / 36));
-    var lines = [DAYS[d.getDay()], d.getDate() + ' ' + MONTHS[d.getMonth()]];
-    var yy = 24;
-    for (var i = 0; i < lines.length; i++) { dotText(c, lines[i], 24, yy, pitch, '#fff'); yy += pitch * 9; }
-    if (weather) {
-      var temp = Math.round(weather.temperature);
-      var tline = (temp > 0 ? '+' : '') + temp + '°';
-      var tp = Math.max(4, pitch - 2);
-      var wy = k.h - 24 - tp * 7;
-      dotText(c, tline, 24, wy, tp, '#fff');
-      var cond = String(weather.condition || '');
-      var cp = 3;
-      while (textWidth(cond, cp) > k.w - 48 - textWidth(tline, tp) - 20 && cp > 2) cp--;
-      dotText(c, cond, 24 + textWidth(tline, tp) + 20, wy + tp * 7 - cp * 7, cp, DIM);
-    } else dotText(c, (agentName || 'PC').toUpperCase().replace(/[^A-Z0-9 \-]/g, '').substr(0, 11), 24, k.h - 24 - 21, 3, DIM);
-
+    if (!tiles.analog) return;
+    var d = new Date(), k, c;
     // аналоговые часы: толстая часовая стрелка, тонкая минутная, красная точка бежит по ободу секундами
     k = ctxOf('analog'); c = k.c;
-    var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 18;
-    c.fillStyle = '#25262b'; c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fill();
+    var cx = k.w / 2, cy = k.h / 2, R = Math.min(k.w, k.h) / 2 - 30;
+    var seconds = ('0' + d.getSeconds()).slice(-2), secondsPitch = Math.max(5, Math.round(R * .026));
+    var windowX = cx + R * .18, windowY = cy - R * .17, windowW = R * .40, windowH = R * .34;
+    c.save();
+    dotText(c, seconds, windowX + (windowW - textWidth(seconds, secondsPitch)) / 2, windowY + (windowH - 7 * secondsPitch) / 2, secondsPitch, '#fff', .48);
+    c.restore();
     var ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * 6.2832 - 1.5708;
     var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * 6.2832 - 1.5708;
     c.lineCap = 'round';
-    c.strokeStyle = '#8a8d96'; c.lineWidth = 6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ma) * R * 0.78, cy + Math.sin(ma) * R * 0.78); c.stroke();
-    c.strokeStyle = '#fff'; c.lineWidth = R * 0.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ha) * R * 0.5, cy + Math.sin(ha) * R * 0.5); c.stroke();
+    c.strokeStyle = '#8a8d96'; c.lineWidth = R * .025; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ma) * R * 0.78, cy + Math.sin(ma) * R * 0.78); c.stroke();
+    c.strokeStyle = '#fff'; c.lineWidth = R * 0.13; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ha) * R * 0.5, cy + Math.sin(ha) * R * 0.5); c.stroke();
     var sa = d.getSeconds() / 60 * 6.2832 - 1.5708;
-    c.fillStyle = RED; c.beginPath(); c.arc(cx + Math.cos(sa) * (R - 14), cy + Math.sin(sa) * (R - 14), 7, 0, 6.2832); c.fill();
-
-    // метрики ПК
-    var temp = metrics['cpu.temp'];
-    metricTile('cpu', 'CPU', fmtNum(metrics['cpu.load']) + '%', temp !== undefined && temp !== null ? fmtNum(temp) + '°' : '', metrics['cpu.load'] > 90 || temp > 85, true);
-    metricTile('gpu', 'GPU', fmtNum(metrics['gpu.load']) + '%', '', metrics['gpu.load'] > 95, false);
-    metricTile('ram', 'RAM', fmtNum(metrics['ram.used'], 1) + 'G', '', false, false);
+    c.fillStyle = RED; c.beginPath(); c.arc(cx + Math.cos(sa) * R * .98, cy + Math.sin(sa) * R * .98, R * .065, 0, 6.2832); c.fill();
+    drawWeather(d);
   }
 
-  function metricTile(name, label, value, sub, hot, big) {
-    var k = ctxOf(name), c = k.c;
-    dotText(c, label, 24, 24, 4, DIM);
-    var p = big ? 12 : 8;
-    while (textWidth(value, p) > k.w - 48 && p > 2) p--;
-    var vw = textWidth(value, p);
-    dotText(c, value, (k.w - vw) / 2, big ? (k.h - p * 7) / 2 : k.h - 24 - p * 7, p, '#fff');
-    if (sub) { var sw = textWidth(sub, 5); dotText(c, sub, (k.w - sw) / 2, k.h - 24 - 35, 5, DIM); }
-    if (hot) { c.fillStyle = RED; c.beginPath(); c.arc(k.w - 28, 30, 8, 0, 6.2832); c.fill(); }
+  function drawAudioSaver() {
+    if (!tiles.audio || !saverOn || !window.DeckPanelMeter) return;
+    if (!saverMeter) saverMeter = window.DeckPanelMeter.create(tiles.audio.cv);
+    saverMeter.setLevel(masterLevel);
+  }
+
+  // Плавная шкала термометра: мороз — синий, прохлада — голубой, тепло — янтарный, жара — красный.
+  function temperatureColor(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '#a4a7b1';
+    var stops = [
+      [-30, [75, 105, 255]], [-10, [65, 165, 255]], [0, [95, 210, 255]],
+      [10, [195, 229, 230]], [20, [255, 207, 110]], [30, [255, 125, 70]], [40, [255, 65, 75]]
+    ];
+    var color = stops[0][1];
+    if (value >= stops[stops.length - 1][0]) color = stops[stops.length - 1][1];
+    else for (var i = 1; i < stops.length; i++) {
+      if (value <= stops[i][0]) {
+        var low = stops[i - 1], high = stops[i], fraction = Math.max(0, (value - low[0]) / (high[0] - low[0]));
+        color = [0, 1, 2].map(function (j) { return Math.round(low[1][j] + (high[1][j] - low[1][j]) * fraction); });
+        break;
+      }
+    }
+    return 'rgb(' + color.join(',') + ')';
+  }
+
+  function drawWeather(d) {
+    var tile = tiles.weather, weatherWidth = tile.w - (tile.w >= 600 ? 188 : 164), wide = weatherWidth >= 600;
+    var outdated = weather && weather.updatedAt && d.getTime() - new Date(weather.updatedAt).getTime() > 45 * 60000;
+    var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ':' + JSON.stringify(weather) + ':' + !!outdated;
+    if (weatherPaintKey === key) {
+      var statsContext = tile.cv.getContext('2d'); statsContext.setTransform(tile.cv.width / tile.w,0,0,tile.cv.height / tile.h,0,0);
+      drawSystemStats(statsContext,weatherWidth,tile.w,tile.h,false); return;
+    }
+    weatherPaintKey = key;
+    var k = ctxOf('weather'), c = k.c;
+    drawSystemStats(c, weatherWidth, k.w, k.h, true);
+    dotText(c, DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()], 24, 24, 3, '#fff');
+    function line(text, x, y, maxWidth, color) {
+      var size = 18; c.font = size + 'px Helvetica, Arial, sans-serif';
+      while (c.measureText(text).width > maxWidth && size > 10) { size--; c.font = size + 'px Helvetica, Arial, sans-serif'; }
+      c.fillStyle = color || '#a4a7b1'; c.fillText(text, x, y, maxWidth);
+    }
+    if (!weather) { line('Погода недоступна', 24, 90, weatherWidth - 48); line('Ожидание данных от ПК', 24, 122, weatherWidth - 48); return; }
+    line(weather.city || '', 24, 77, weatherWidth - 48, '#c9cbd2');
+    var t = Math.round(weather.temperature), tempText = (t < 0 ? '-' : '') + Math.abs(t) + '°', tempColor = temperatureColor(weather.temperature);
+    var pitch = 12;
+    while (textWidth(tempText, pitch) > (wide ? 250 : weatherWidth - 48)) pitch--;
+    dotText(c, tempText, 24, 103, pitch, tempColor);
+    var conditions = { CLEAR: 'Ясно', 'MOSTLY CLEAR': 'Малооблачно', CLOUDY: 'Облачно', OVERCAST: 'Пасмурно', FOG: 'Туман', DRIZZLE: 'Морось', RAIN: 'Дождь', SNOW: 'Снег', SHOWERS: 'Ливни', STORM: 'Гроза' };
+    line(weather.condition === 'UNKNOWN' ? 'Нет описания' : conditions[weather.condition] || weather.condition || '', 24, wide ? 219 : 214, wide ? 250 : weatherWidth - 48, tempColor);
+    var x = wide ? 320 : 24, y = wide ? 112 : 252, width = wide ? weatherWidth - 344 : weatherWidth - 48;
+    var details = [
+      'Ощущается: ' + fmtNum(weather.feelsLike) + '°',
+      'Ветер: ' + fmtNum(weather.windSpeed, 1) + ' м/с',
+      'Влажность: ' + fmtNum(weather.humidity) + '%',
+      'Осадки: ' + fmtNum(weather.precipitation, 1) + ' мм'
+    ];
+    if (typeof weather.pressureMmHg === 'number') details.push('Давление: ' + fmtNum(weather.pressureMmHg) + ' мм рт. ст.');
+    details.forEach(function (text, i) { line(text, x, y + i * 23, width, i === 0 ? temperatureColor(weather.feelsLike) : tempColor); });
+    function weatherTime(value) {
+      var date = value ? new Date(value) : null;
+      if (!date || !isFinite(date.getTime())) return '';
+      var otherDay = date.getFullYear() !== d.getFullYear() || date.getMonth() !== d.getMonth() || date.getDate() !== d.getDate();
+      return (otherDay ? date.getDate() + '.' + (date.getMonth() + 1) + ' ' : '') + ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+    }
+    var forecastTime = weatherTime(weather.forecastAt), updatedTime = weatherTime(weather.updatedAt);
+    c.font = '11px Helvetica, Arial, sans-serif'; c.fillStyle = '#9692a0';
+    c.fillText((weather.source || 'Open-Meteo') + (forecastTime ? ' · прогноз ' + forecastTime : ''), 24, k.h - 26, weatherWidth - 48);
+    if (updatedTime) { c.fillStyle = outdated ? '#ff9a85' : '#9692a0'; c.fillText((outdated ? 'Устарело · ' : 'Обновлено ') + updatedTime, 24, k.h - 12, weatherWidth - 48); }
+  }
+
+  function drawSystemStats(c, left, width, height, force) {
+    var columnWidth = width - left - 36, x = left + 18, rowHeight = (height - 48) / 4;
+    var rows = [
+      { label: 'CPU', value: metrics['cpu.load'], unit: '%', hot: 90 },
+      { label: 'RAM', value: metrics['ram.used'], unit: 'ГБ', digits: 1 },
+      { label: 'HDD', value: metrics['disk.activity'], unit: '%', hot: 90 },
+      { label: '°C', temperatures: true }
+    ];
+    c.save();
+    if (force) {
+      c.strokeStyle = '#49434f'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(left, 24); c.lineTo(left, height - 24); c.stroke();
+    }
+    rows.forEach(function (row, index) {
+      var y = 24 + index * rowHeight, value = fmtNum(row.value, row.digits), pitch = Math.min(6, Math.max(3, Math.floor((rowHeight - 48) / 7)));
+      var key = row.temperatures
+        ? JSON.stringify([fmtNum(metrics['cpu.temp']),fmtNum(metrics['disk.temp']),metrics['cpu.temp'] >= 85,metrics['disk.temp'] >= 60])
+        : JSON.stringify([value,row.value === undefined || row.value === null,!!row.hot && row.value >= row.hot]);
+      if (!force && statsPaintKeys[index] === key) return;
+      statsPaintKeys[index] = key;
+      if (!force) c.clearRect(x,y+24,columnWidth,rowHeight-24);
+      while (textWidth(value, pitch) > columnWidth && pitch > 2) pitch--;
+      if (force) dotText(c, row.label, x, y, 2.5, DIM);
+      if (row.temperatures) {
+        drawTemperature(c, 'cpu', metrics['cpu.temp'], x, y + 27, columnWidth, rowHeight, 85);
+        drawTemperature(c, 'disk', metrics['disk.temp'], x, y + 27 + (rowHeight - 30) / 2, columnWidth, rowHeight, 60);
+        return;
+      }
+      var missing = row.value === undefined || row.value === null;
+      dotText(c, value, x, y + 27, pitch, missing ? DIM : row.hot && row.value >= row.hot ? RED : '#fff');
+      c.font = '13px Helvetica, Arial, sans-serif'; c.fillStyle = DIM;
+      c.fillText(missing ? 'нет данных' : row.unit, x, y + 27 + pitch * 7 + 17, columnWidth);
+    });
+    c.restore();
+  }
+
+  function drawTemperature(c, kind, value, x, y, width, rowHeight, hot) {
+    c.save(); c.translate(x, y + 2); c.lineWidth = 1.5; c.strokeStyle = '#a4a7b1';
+    if (kind === 'cpu') {
+      c.strokeRect(3, 3, 12, 12); c.strokeRect(6, 6, 6, 6);
+      for (var pin = 5; pin <= 13; pin += 4) {
+        c.beginPath(); c.moveTo(pin, 0); c.lineTo(pin, 3); c.moveTo(pin, 15); c.lineTo(pin, 18);
+        c.moveTo(0, pin); c.lineTo(3, pin); c.moveTo(15, pin); c.lineTo(18, pin); c.stroke();
+      }
+    } else {
+      c.strokeRect(1, 1, 16, 18); c.beginPath(); c.arc(9, 8, 4.5, 0, 6.2832); c.stroke();
+      c.beginPath(); c.moveTo(5, 15); c.lineTo(13, 15); c.stroke();
+    }
+    c.restore();
+    var text = fmtNum(value) + (value === undefined || value === null ? '' : '°');
+    var pitch = Math.min(4, Math.max(2.5, (rowHeight - 34) / 14));
+    while (textWidth(text, pitch) > width - 27 && pitch > 2) pitch -= .25;
+    dotText(c, text, x + 27, y, pitch, value === undefined || value === null ? DIM : value >= hot ? RED : '#fff');
+  }
+
+  function refreshSaverClock() {
+    clearTimeout(clockTimer);
+    if (!saverOn) return;
+    // Следующий тик привязан к началу секунды, а после задержки берётся актуальное время.
+    // Планируем до отрисовки: сбой стороннего датчика не останавливает часы навсегда.
+    clockTimer = setTimeout(refreshSaverClock, 1020 - Date.now() % 1000);
+    stopClockFrames(); startClockFrames();
+    clockSecond = Math.floor(Date.now() / 1000);
+    drawClock(); paintHealth();
+    var m = new Date().getMinutes(), box = $('sbox');
+    box.style.marginLeft = ((m % 5) - 2) * 3 + 'px'; box.style.marginTop = (((m * 3) % 5) - 2) * 3 + 'px';
+  }
+
+  // Home-screen WebKit may resume rendering/network events without resuming a pending timeout.
+  // Either source repairs the timer, but the canvas is still painted only once per wall-clock second.
+  function recoverSaverClock() {
+    if (!saverOn) return;
+    startClockFrames();
+    if (clockSecond !== Math.floor(Date.now() / 1000)) refreshSaverClock();
+  }
+  function clockFrameTick() {
+    clockFrame = null;
+    recoverSaverClock();
+  }
+  function startClockFrames() {
+    if (legacyHome) {
+      if (saverOn && clockWatch === null) clockWatch = setInterval(recoverSaverClock, 1000);
+      return;
+    }
+    if (saverOn && clockFrame === null && requestClockFrame) clockFrame = requestClockFrame.call(window, clockFrameTick);
+  }
+  function stopClockFrames() {
+    clearInterval(clockWatch); clockWatch = null;
+    if (clockFrame !== null && cancelClockFrame) cancelClockFrame.call(window, clockFrame);
+    clockFrame = null;
   }
 
   function startSaver() {
-    saverOn = true; show('saver', true);
-    if (!tiles.time) buildTiles();
-    layoutTiles(); drawClock();
+    saverOn = true; document.body.setAttribute('data-saver', '1'); show('saver', true);
+    if (miniMeter) { miniMeter.destroy(); miniMeter = null; }
+    if (!tiles.analog) buildTiles();
+    setClockToolsOpen(false);
+    tiles.audio.el.appendChild($('mainOutput'));
+    $('mainOutput').setAttribute('data-saver-control', 'main'); renderMain();
+    layoutTiles(); startClockFrames(); refreshSaverClock(); drawAudioSaver();
     send({ type: 'subscribe', streams: ['metrics'] });
-    clearInterval(clockTimer);
-    clockTimer = setInterval(function () {
-      drawClock();
-      // сдвигаем картинку на пару точек: защита экрана от выгорания
-      var m = new Date().getMinutes(), box = $('sbox');
-      box.style.marginLeft = ((m % 5) - 2) * 3 + 'px'; box.style.marginTop = (((m * 3) % 5) - 2) * 3 + 'px';
-    }, 1000);
   }
   function stopSaver() {
-    saverOn = false; show('saver', false); clearInterval(clockTimer); idleAt = Date.now();
+    if (lockedSaver) return;
+    if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:saver-dismiss' }, location.origin); return; }
+    if (idleControl && idleControl.isActive()) { idleControl.wake(); return; }
+    saverOn = false; document.body.setAttribute('data-saver', '0'); show('saver', false); clearTimeout(clockTimer);
+    clockTimer = null; clockSecond = null; stopClockFrames();
+    if (saverMeter) { saverMeter.destroy(); saverMeter = null; }
+    endMainGesture(); $('liteAnalog').appendChild($('mainOutput'));
+    $('mainOutput').removeAttribute('data-saver-control');
+    if (!miniMeter && window.DeckPanelMeter) { miniMeter = window.DeckPanelMeter.create($('miniMeter')); miniMeter.setLevel(masterLevel); }
+    render(); renderActions();
     send({ type: 'unsubscribe', streams: ['metrics'] });
   }
   window.addEventListener('resize', function () { if (saverOn) { layoutTiles(); drawClock(); } }, false);
   window.addEventListener('orientationchange', function () { if (saverOn) setTimeout(function () { layoutTiles(); drawClock(); }, 300); }, false);
-  function touched() { idleAt = Date.now(); }
-  document.addEventListener('touchstart', touched, true);
-  document.addEventListener('mousedown', touched, true);
-  $('saver').addEventListener('click', stopSaver, false);
-  $('saver').addEventListener('touchstart', function (e) { e.preventDefault(); stopSaver(); }, false);
-  $('saverBtn').addEventListener('click', startSaver, false);
-  setInterval(function () { if (!saverOn && Date.now() - idleAt > IDLE_SEC * 1000) startSaver(); }, 2000);
+  function wakeClock() {
+    if (saverOn && !document.hidden && !document.webkitHidden) {
+      // Recreate the frame request as well: iOS may have discarded the old one during suspension.
+      stopClockFrames(); startClockFrames(); layoutTiles(); refreshSaverClock();
+    }
+  }
+  document.addEventListener('visibilitychange', wakeClock, false);
+  document.addEventListener('webkitvisibilitychange', wakeClock, false);
+  window.addEventListener('pageshow', wakeClock, false);
+  window.addEventListener('focus', wakeClock, false);
+  $('saver').addEventListener('click', function (e) { if (!voiceTarget(e.target)) stopSaver(); }, false);
+  $('saver').addEventListener('touchstart', function (e) { if (!lockedSaver && !voiceTarget(e.target)) { e.preventDefault(); stopSaver(); } }, false);
+  $('saverBtn').addEventListener('click', function () { if (idleControl) idleControl.show(); else startSaver(); }, false);
 
-  connect();
+  window.addEventListener('message', function (event) {
+    if (!embeddedSaver || event.source !== window.parent || event.origin !== location.origin) return;
+    var data = event.data;
+    if (!data || data.type !== 'deckpanel:saver-state') return;
+    metrics = data.metrics || {}; weather = data.weather || null;
+    mixer = { devices: data.devices || [], channels: [] }; mergeVolumes(mixer); renderMain();
+    if (data.voice) paintVoice(data.voice);
+    if (data.radio) paintRadio(data.radio);
+    if (data.internet) paintInternet(data.internet);
+    masterLevel = typeof data.master === 'number' && isFinite(data.master) ? Math.max(0, Math.min(100, data.master)) : null;
+    recoverSaverClock();
+    drawAudioSaver();
+  }, false);
+
+  applyTheme();
+  if (embeddedSaver) {
+    show('saverHealth', false);
+    startSaver();
+    if (!lockedSaver) ['mousemove', 'mousedown', 'touchstart', 'keydown', 'wheel'].forEach(function (name) {
+      document.addEventListener(name, function (event) { if (voiceTarget(event.target)) return; if (event.cancelable) event.preventDefault(); event.stopImmediatePropagation(); stopSaver(); }, true);
+    });
+    window.parent.postMessage({ type: 'deckpanel:saver-ready' }, location.origin);
+  } else {
+    if (window.DeckPanelLiteBoot) window.DeckPanelLiteBoot.stage('Запуск радио и часов');
+    if (window.DeckPanelRadio) radio = window.DeckPanelRadio.create({ onChange: paintRadio });
+    if (window.DeckPanelSpeakingClock) voice = window.DeckPanelSpeakingClock.create({ onChange: paintVoice });
+    configureIdle();
+    window.addEventListener('storage', configureIdle, false);
+    window.addEventListener('deckpanel:saver-settings', configureIdle, false);
+    connect();
+  }
+  if (window.DeckPanelLiteBoot) window.DeckPanelLiteBoot.ready();
 })();
 </script>
 </body>

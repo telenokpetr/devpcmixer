@@ -47,6 +47,7 @@ internal static class Endpoints
         }));
 
         WidgetApi.Map(app);
+        RadioStream.Map(app);
 
         app.Map("/ws", async ctx =>
         {
@@ -65,7 +66,15 @@ internal static class Endpoints
         if (Directory.Exists(app.Environment.WebRootPath))
         {
             app.UseDefaultFiles();
-            app.UseStaticFiles();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = context =>
+                {
+                    // Home Screen clients must revalidate the entry document after an upgrade.
+                    if (context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || context.File.Name == "saver-settings.js")
+                        context.Context.Response.Headers.CacheControl = "no-cache";
+                },
+            });
             // SPA fallback: любые пути без расширения отдают index.html
             app.MapFallbackToFile("index.html");
         }

@@ -1,0 +1,9 @@
+Package: app.deckpanel.frodomictest
+Name: Frodo Mic Test
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Отдельный тест микрофона iPad для локального помощника; запись по кнопке и передача WAV на ПК.
+Maintainer: DeckPanel
+Author: DeckPanel
+Section: Utilities
+Depends: firmware (>= 9.0)

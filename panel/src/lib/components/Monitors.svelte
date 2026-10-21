@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { ui } from '../ui.svelte'
+  let { settings = false }: { settings?: boolean } = $props()
   import { client } from '../client.svelte'
+  import { faderRange } from '../faderRange'
 
   const monitors = $derived(client.monitors)
   const profiles = $derived(client.displayProfiles)
@@ -70,6 +73,8 @@
     </div>
   {/if}
 
+  {#if !settings}
+  <button type="button" onclick={() => ui.openSettings('monitors')}>Профили и настройки дисплеев →</button>
   <!-- Топология дисплеев Windows -->
   <article class="card topology-card">
     <header>
@@ -106,10 +111,12 @@
       </header>
       <div class="slider-row">
         <input
+          use:faderRange={avgBrightness}
           type="range"
           min="0"
           max="100"
           value={avgBrightness}
+          aria-label="Яркость всех мониторов"
           oninput={e => client.setAllBrightness(Number((e.target as HTMLInputElement).value))}
         />
         <div class="presets">
@@ -175,7 +182,7 @@
                   <span class="label">Затемнение</span>
                   <span class="num">{m.dim ?? 0}%</span>
                 </div>
-                <input type="range" min="0" max="100" step="5" value={m.dim ?? 0}
+                <input use:faderRange={m.dim ?? 0} type="range" min="0" max="100" step="5" value={m.dim ?? 0}
                   aria-label="Затемнение {m.name}"
                   oninput={e => client.monitorDim(m.id, Number((e.target as HTMLInputElement).value))} />
               </div>
@@ -191,10 +198,12 @@
               </div>
               <div class="slider-row">
                 <input
+                  use:faderRange={m.brightness}
                   type="range"
                   min="0"
                   max="100"
                   value={m.brightness}
+                  aria-label="Яркость {m.name}"
                   oninput={e => client.setBrightness(m.id, Number((e.target as HTMLInputElement).value))}
                 />
                 <div class="presets">
@@ -215,10 +224,12 @@
               </div>
               <div class="slider-row">
                 <input
+                  use:faderRange={m.contrast}
                   type="range"
                   min="0"
                   max="100"
                   value={m.contrast}
+                  aria-label="Контраст {m.name}"
                   oninput={e => client.setContrast(m.id, Number((e.target as HTMLInputElement).value))}
                 />
                 <div class="presets">
@@ -261,6 +272,7 @@
     {/if}
   </div>
 
+  {:else}
   <!-- Профили дисплеев -->
   <article class="card profiles-card">
     <header>
@@ -310,6 +322,7 @@
       </ul>
     {/if}
   </article>
+  {/if}
 </section>
 
 <style>

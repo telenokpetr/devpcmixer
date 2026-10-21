@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Settings from './Settings.svelte'
+  import LockIcon from './LockIcon.svelte'
   import { client } from '../client.svelte'
   import { ui, type View } from '../ui.svelte'
   import type { ActionSlot as ActionSlotType, TrackSlot as TrackSlotType } from '../protocol'
@@ -6,8 +8,6 @@
   import ActionSlot from './ActionSlot.svelte'
   import ActionEditorModal from './ActionEditorModal.svelte'
   import TrackEditorModal from './TrackEditorModal.svelte'
-  import ObsModal from './ObsModal.svelte'
-  import DeviceSelectorModal from './DeviceSelectorModal.svelte'
   import Metrics from './Metrics.svelte'
   import Apps from './Apps.svelte'
   import QuickMix from './QuickMix.svelte'
@@ -16,9 +16,6 @@
   import MicFx from './MicFx.svelte'
   import UpdateBanner from './UpdateBanner.svelte'
   import MetricsBlock from './MetricsBlock.svelte'
-  import ProfileManagerModal from './ProfileManagerModal.svelte'
-  import PairInfoModal from './PairInfoModal.svelte'
-  import DesignModal from './DesignModal.svelte'
   import { design, BLOCK_NAMES, MIN_COLS, MIN_BLOCK_H, type BlockId } from '../design.svelte'
 
   const VIEWS: { id: View; label: string; icon: string }[] = [
@@ -28,17 +25,13 @@
     { id: 'monitors', label: 'Мониторы', icon: '🖥️' },
     { id: 'tools', label: 'Инструменты', icon: '⚡' },
     { id: 'system', label: 'Система', icon: '📊' },
+    { id: 'settings', label: 'Настройки', icon: '⚙' },
   ]
 
   const view = $derived(ui.view)
 
   let editingSlot = $state<ActionSlotType | null>(null)
   let editingTrack = $state<TrackSlotType | null>(null)
-  let showObsModal = $state(false)
-  let showDeviceModal = $state(false)
-  let showProfileModal = $state(false)
-  let showPairModal = $state(false)
-  let showDesignModal = $state(false)
 
   let board = $state<HTMLElement>()
   let dragId = $state<BlockId | null>(null)
@@ -119,7 +112,7 @@
         class:connected={obs?.connected}
         class:streaming={obs?.streaming}
         class:recording={obs?.recording}
-        onclick={() => (showObsModal = true)}
+        onclick={() => ui.openSettings('obs')}
         title="Настройки OBS Studio"
       >
         {#if obs?.recording}
@@ -162,6 +155,8 @@
     {/each}
   </div>
   <div class="profile-box">
+
+    <button type="button" class="profile-manage-btn" aria-label="Включить заставку" title="Включить и закрепить часы" aria-pressed={false} onclick={() => (ui.saverActive = true)}><LockIcon /></button>
     {#if client.snapshot && client.snapshot.profiles.length > 1}
       <select value={client.snapshot.activeProfileId} onchange={e => client.setProfile((e.target as HTMLSelectElement).value)}>
         {#each client.snapshot.profiles as p}<option value={p.id}>{p.name}</option>{/each}
@@ -172,33 +167,18 @@
     {#if view === 'deck'}
       <button type="button" class="profile-manage-btn" class:on={ui.editLayout} onclick={() => (ui.editLayout = !ui.editLayout)} title="Раскладка: переставить и растянуть блоки" aria-label="Раскладка" aria-pressed={ui.editLayout}>✥</button>
     {/if}
-    <button type="button" class="profile-manage-btn" onclick={() => (showDesignModal = true)} title="Оформление: тема, цвета, размер" aria-label="Оформление">🎨</button>
-    <a class="profile-manage-btn help-link" href="/help.html" target="_blank" rel="noopener" title="Руководство пользователя" aria-label="Руководство пользователя">?</a>
-    <button
-      type="button"
-      class="profile-manage-btn"
-      onclick={() => (showPairModal = true)}
-      title="Подключить телефон или планшет: PIN и адрес"
-    >
-      📱
-    </button>
-    <button
-      type="button"
-      class="profile-manage-btn"
-      onclick={() => (showProfileModal = true)}
-      title="Управление профилями и страницами"
-    >
-      ⚙
-    </button>
+    <button type="button" class="profile-manage-btn" onclick={() => ui.openSettings()} aria-label="Настройки" title="Все настройки панели">⚙</button>
   </div>
 </header>
 
 <UpdateBanner />
 
-{#if view === 'system'}
+{#if view === 'settings'}
+  <Settings />
+{:else if view === 'system'}
   <div class="system"><Metrics />
     <p class="muted updline">Версия агента {client.update?.current ?? client.agentVersion}. {client.update?.status ?? ''}
-      <button type="button" onclick={() => client.updateCheck()}>Проверить обновления</button></p>
+      <button type="button" onclick={() => ui.openSettings('general')}>Версия и обновления</button></p>
   </div>
 {:else if view === 'apps'}
   <Apps />
@@ -207,7 +187,7 @@
 {:else if view === 'tools'}
   <Tools />
 {:else if view === 'mic'}
-  <MicFx />
+  <MicFx compact />
 {:else if profile && page}
   <nav class="pages">
     {#each profile.pages as p, i}
@@ -229,7 +209,7 @@
     <button
       type="button"
       class="device-pill"
-      onclick={() => (showDeviceModal = true)}
+      onclick={() => ui.openSettings('audio')}
       title="Настройка аудиоустройств и выхода Audience"
     >
       <span class="dev-main">🔊 {mixer?.device ?? 'Аудио'}</span>
@@ -307,12 +287,12 @@
     {#if audienceDevice}
       <p class="note ok-note">
         Audience: микс зрителей выводится на <strong>{audienceDevice.name}</strong>. В OBS укажите это устройство источником звука.
-        <button type="button" class="link-btn" onclick={() => (showDeviceModal = true)}>Сменить</button>
+        <button type="button" class="link-btn" onclick={() => ui.openSettings('audio')}>Сменить</button>
       </p>
     {:else}
       <p class="note muted">
         Audience: отдельный аудиовыход не выбран (уровни сохраняются).
-        <button type="button" class="link-btn" onclick={() => (showDeviceModal = true)}>Выбрать устройство (например, VB-Cable)</button>
+        <button type="button" class="link-btn" onclick={() => ui.openSettings('audio')}>Выбрать устройство (например, VB-Cable)</button>
       </p>
     {/if}
   {/if}
@@ -334,29 +314,14 @@
   />
 {/if}
 
-{#if showObsModal}
-  <ObsModal onclose={() => (showObsModal = false)} />
-{/if}
 
-{#if showDeviceModal}
-  <DeviceSelectorModal onclose={() => (showDeviceModal = false)} />
-{/if}
 
-{#if showDesignModal}
-  <DesignModal onclose={() => (showDesignModal = false)} />
-{/if}
 
-{#if showPairModal}
-  <PairInfoModal onclose={() => (showPairModal = false)} />
-{/if}
 
-{#if showProfileModal}
-  <ProfileManagerModal onclose={() => (showProfileModal = false)} />
-{/if}
 
 <style>
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  .profile-box { display: flex; align-items: center; gap: 6px; }
+  .profile-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .profile-name { font-size: 13px; font-weight: 500; }
   .help-link { text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; }
   .profile-manage-btn {

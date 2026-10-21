@@ -19,6 +19,8 @@ public sealed class AgentConfig
     public Security.SecurityConfig Security { get; set; } = new();
     public Tools.ToolsConfig Tools { get; set; } = new();
     public WidgetConfig Widget { get; set; } = new();
+    public ScreensaverConfig Screensaver { get; set; } = new();
+    public Network.InternetConfig Internet { get; set; } = new();
     public Mic.MicConfig Mic { get; set; } = new();
     public Weather.WeatherConfig Weather { get; set; } = new();
     public Updates.UpdateConfig Update { get; set; } = new();

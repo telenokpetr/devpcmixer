@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   /**
    * Вертикальный фейдер для пальца и мыши. Значение 0..100. Тянуть можно в любом месте дорожки:
    * положение пальца сразу становится значением, как на аппаратном микшере с сенсорным слайдером.
@@ -25,6 +26,10 @@
 
   let track: HTMLDivElement | undefined = $state()
   let active = $state(false)
+  const marks = Array.from({ length: 21 }, (_, i) => i * 5)
+  const labels = [0, 25, 50, 75, 100]
+  let pointer: number | null = null
+  onDestroy(() => { if (pointer !== null) { pointer = null; onend?.() } })
 
   function valueAt(clientY: number): number {
     if (!track) return value
@@ -34,7 +39,9 @@
   }
 
   function down(e: PointerEvent) {
-    if (disabled) return
+    if (disabled || pointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return
+    e.preventDefault()
+    pointer = e.pointerId
     active = true
     track?.setPointerCapture(e.pointerId)
     onstart?.()
@@ -42,11 +49,12 @@
   }
 
   function move(e: PointerEvent) {
-    if (active) onchange(valueAt(e.clientY))
+    if (pointer === e.pointerId) onchange(valueAt(e.clientY))
   }
 
   function up(e: PointerEvent) {
-    if (!active) return
+    if (pointer !== e.pointerId) return
+    pointer = null
     active = false
     if (track?.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId)
     onend?.()
@@ -84,24 +92,33 @@
   onpointermove={move}
   onpointerup={up}
   onpointercancel={up}
+  onlostpointercapture={up}
   onkeydown={key}
   style:--c={color}
 >
   <div class="fill" style:height="{value}%"></div>
   <div class="thumb" style:bottom="calc({value}% - 3px)"></div>
+  <div class="fader-scale" aria-hidden="true">
+    {#each marks as mark}<i class:major={mark % 25 === 0} style:bottom={`${mark}%`}></i>{/each}
+    {#each labels as mark}<span style:bottom={`${mark}%`}>{mark}</span>{/each}
+  </div>
 </div>
 
 <style>
   .fader {
-    position: relative; flex: 1; min-width: 44px; border-radius: 10px; background: var(--well);
-    border: 1px solid var(--line); touch-action: none; cursor: ns-resize; overflow: hidden; outline: none;
+    position: relative; flex: 1; min-width: 80px; border-radius: 8px; background: transparent;
+    border: 0; touch-action: none; cursor: ns-resize; overflow: visible; outline: none;
   }
+  .fader:before { content: ''; position: absolute; left: calc(30% - 6px); top: 0; bottom: 0; width: 12px; border-radius: 6px; background: linear-gradient(90deg, #c9c9d0, #fafafd 40%, #eeeef2 65%, #d4d4dd); border: 1px solid #f8f8fc; box-shadow: 0 1px 0 #ffffff1f; }
   .fader:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
   .fader.disabled { opacity: 0.35; cursor: not-allowed; }
-  .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c); opacity: 0.28; transition: height 60ms linear; }
+  .fill { display: none; }
   .fader.active .fill { transition: none; }
   .fader.muted .fill { background: var(--danger); opacity: 0.25; }
-  .thumb { position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); transition: bottom 60ms linear; }
+  .thumb { position: absolute; left: calc(30% - 22px); width: 44px; height: 30px; margin-bottom: -12px; border-radius: 5px; background: linear-gradient(transparent 45%, #fff7f1 46%, #fff7f1 53%, transparent 54%), linear-gradient(110deg, #ff9c9e, #f35e66 12%, #c82b3c 23%, #e84a56 40%, #d63544 75%, #941d2c); border: 1px solid #ff848b; border-bottom: 3px solid #771a28; border-right: 3px solid #a01f2d; box-shadow: inset 2px 2px 1px #ffffff73, inset -2px -2px 2px #48040d59, 0 3px 2px #000a, 0 6px 7px #0005; transition: bottom 60ms linear; z-index: 1; }
   .fader.active .thumb { transition: none; }
-  .fader.muted .thumb { background: var(--danger); }
+  .fader-scale { position: absolute; left: calc(30% + 28px); top: 0; bottom: 0; width: 28px; pointer-events: none; color: #fff; }
+  .fader-scale i { position: absolute; left: 0; width: 5px; height: 1px; background: #fffc; }
+  .fader-scale i.major { width: 8px; height: 2px; background: #fff; }
+  .fader-scale span { position: absolute; left: 11px; font: 600 10px Helvetica, Arial, sans-serif; transform: translateY(50%); }
 </style>

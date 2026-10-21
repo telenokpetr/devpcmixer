@@ -1,7 +1,7 @@
 <script lang="ts">
   import { client } from '../client.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { onclose, embedded = false }: { onclose: () => void; embedded?: boolean } = $props()
 
   const snapshot = $derived(client.snapshot)
   const profiles = $derived(snapshot?.profiles ?? [])
@@ -64,9 +64,9 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="overlay" onclick={onclose} role="presentation">
+<div class="overlay" class:embedded onclick={() => { if (!embedded) onclose() }} role="presentation">
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div class="modal" onclick={e => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1">
+  <div class="modal" onclick={e => e.stopPropagation()} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} tabindex="-1">
     <header class="modal-header">
       <div class="header-title">
         <h3>Управление профилями и страницами</h3>

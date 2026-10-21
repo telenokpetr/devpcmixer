@@ -22,6 +22,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeckPanel.Core\DeckPanel.Core.csproj" />
+    <Compile Include="..\DeckPanel.Agent\Server\WsSession.cs" Link="Server\WsSession.cs" />
+    <Compile Include="..\DeckPanel.Agent\Server\RadioStream.cs" Link="Server\RadioStream.cs" />
+    <Compile Include="..\DeckPanel.Agent\Server\ScreensaverFeed.cs" Link="Server\ScreensaverFeed.cs" />
+    <Compile Include="..\DeckPanel.Agent\Network\GoogleInternetProbe.cs" Link="Network\GoogleInternetProbe.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

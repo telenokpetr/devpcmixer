@@ -1,8 +1,9 @@
 <script lang="ts">
   import { client } from '../client.svelte'
+  import { faderRange } from '../faderRange'
   import type { AudioDeviceDef } from '../protocol'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { onclose, embedded = false }: { onclose: () => void; embedded?: boolean } = $props()
 
   const devices = $derived(client.devices)
   const audienceDeviceId = $derived(client.audienceDeviceId)
@@ -29,9 +30,9 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="overlay" onclick={onclose} role="presentation">
+<div class="overlay" class:embedded onclick={() => { if (!embedded) onclose() }} role="presentation">
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div class="modal" onclick={e => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1">
+  <div class="modal" onclick={e => e.stopPropagation()} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} tabindex="-1">
     <header class="modal-header">
       <div class="header-title">
         <h3>Аудиоустройства и маршрутизация</h3>
@@ -40,6 +41,7 @@
     </header>
 
     <div class="modal-body">
+      <label class="audience-label">Основной вывод ПК<select aria-label="Основной вывод ПК" value={defaultDevice?.id ?? ''} onchange={e => client.setDefaultDevice(e.currentTarget.value)}>{#each devices.filter(d => d.flow === 'render') as d}<option value={d.id}>{d.name}</option>{/each}</select></label>
       <!-- 1. Основное устройство вывода (Creator) -->
       <section class="device-section">
         <div class="section-head">
@@ -65,10 +67,12 @@
                   <div class="vol-row">
                     <span class="vol-label muted">Громкость: {Math.round(d.volume * 100)}%</span>
                     <input
+                      use:faderRange={Math.round(d.volume * 100)}
                       type="range"
                       min="0"
                       max="100"
                       value={Math.round(d.volume * 100)}
+                      aria-label="Громкость {d.name}"
                       oninput={e => client.setDeviceVolume(d.id, Number((e.target as HTMLInputElement).value))}
                     />
                   </div>

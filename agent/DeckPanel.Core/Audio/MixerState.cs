@@ -42,7 +42,9 @@ public sealed record AudioDeviceDef(
     bool IsDefaultCommunications,
     string Flow = "render",
     float Volume = 1.0f,
-    bool Muted = false);
+    bool Muted = false,
+    bool VolumeAvailable = true,
+    string VolumeSource = "windows");
 
 public sealed record MixerState(
     string ActiveMix,

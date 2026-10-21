@@ -57,6 +57,7 @@ public class WidgetSetupActivity extends Activity {
         final Button connect = new Button(this);
         connect.setText("Подключить");
         root.addView(connect);
+        ConsoleTheme.apply(root);
         setContentView(root);
 
         connect.setOnClickListener(new View.OnClickListener() {

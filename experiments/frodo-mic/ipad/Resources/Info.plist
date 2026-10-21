@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>ru</string>
+<key>CFBundleDisplayName</key><string>Frodo Mic Test</string>
+<key>CFBundleName</key><string>FrodoMicTest</string>
+<key>CFBundleExecutable</key><string>FrodoMicTest</string>
+<key>CFBundleIdentifier</key><string>app.deckpanel.frodomictest</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>100</string>
+<key>CFBundleIconFiles</key><array><string>AppIcon60</string><string>AppIcon120</string><string>AppIcon72</string><string>AppIcon144</string><string>AppIcon76</string><string>AppIcon152</string></array>
+<key>MinimumOSVersion</key><string>9.0</string>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UIRequiredDeviceCapabilities</key><array><string>armv7</string><string>microphone</string></array>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>UIRequiresFullScreen</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Запись фразы по кнопке для проверки микрофона и передачи на ваш ПК. Фонового прослушивания нет.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+</dict></plist>

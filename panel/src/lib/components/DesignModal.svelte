@@ -1,14 +1,14 @@
 <script lang="ts">
   import { design, SCHEMES, ACCENTS } from '../design.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { onclose, embedded = false }: { onclose: () => void; embedded?: boolean } = $props()
 
   const d = $derived(design.value)
   const ZOOMS = [{ v: 0.9, label: 'Компактный' }, { v: 1, label: 'Обычный' }, { v: 1.12, label: 'Крупный' }]
 </script>
 
-<div class="overlay" role="presentation" onclick={onclose}>
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Оформление" tabindex="-1" onclick={e => e.stopPropagation()} onkeydown={e => e.key === 'Escape' && onclose()}>
+<div class="overlay" class:embedded role="presentation" onclick={() => { if (!embedded) onclose() }}>
+  <div class="modal" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-label="Оформление" tabindex="-1" onclick={e => e.stopPropagation()} onkeydown={e => e.key === 'Escape' && onclose()}>
     <header>
       <h2>Оформление</h2>
       <button type="button" class="x" onclick={onclose} aria-label="Закрыть">✕</button>
@@ -20,14 +20,23 @@
       <div class="schemes">
         {#each SCHEMES as s}
           <button type="button" class="scheme" class:on={d.scheme === s.id} onclick={() => design.update({ scheme: s.id })} aria-pressed={d.scheme === s.id}>
-            <span class="preview" style:background={s.bg} style:border-color={s.panel}>
+            <span class="preview" class:fader-preview={s.id === 'sliders'} style:background={s.bg} style:border-color={s.panel}>
               <span class="bar" style:background={s.panel}></span>
-              <span class="dot" style:background={s.accent}></span>
+              {#if s.id === 'sliders'}
+                <span class="mini-fader" style="--mini-color:#39d4df;--mini-position:25%;left:20%"></span>
+                <span class="mini-fader" style="--mini-color:#b279fa;--mini-position:60%;left:48%"></span>
+                <span class="mini-fader" style="--mini-color:#f4bf45;--mini-position:40%;left:76%"></span>
+              {:else}
+                <span class="dot" style:background={s.accent}></span>
+              {/if}
             </span>
             <span>{s.name}</span>
           </button>
         {/each}
       </div>
+      {#if d.scheme === 'sliders'}
+        <p class="muted small theme-note">Фейдеры во всей панели: каналы, приложения, устройства, эффекты микрофона и мониторы.</p>
+      {/if}
     </section>
 
     <section>
@@ -84,6 +93,10 @@
   .preview { width: 100%; height: 44px; border-radius: 8px; border: 2px solid; position: relative; overflow: hidden; }
   .preview .bar { position: absolute; left: 6px; right: 6px; top: 6px; height: 10px; border-radius: 4px; }
   .preview .dot { position: absolute; left: 6px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; }
+  .preview.fader-preview .bar { display: none; }
+  .mini-fader { position: absolute; top: 5px; bottom: 5px; width: 3px; background: var(--mini-color); border-radius: 2px; }
+  .mini-fader:after { content: ''; position: absolute; top: var(--mini-position); left: -5px; width: 13px; height: 7px; background: #eeeadd; border-radius: 2px; box-shadow: 0 1px 2px #0008; }
+  .theme-note { margin: 0; line-height: 1.5; }
   .accents { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .swatch { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
   .swatch.on { border-color: var(--fg); }

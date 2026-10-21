@@ -15,8 +15,8 @@
             android:id="@+id/widget_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="DeckPanel"
-            android:textColor="#A78BFA"
+            android:text="DECKPANEL"
+            android:textColor="#CD9AFA"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -46,11 +46,11 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/btn_vol_down" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔉" android:textColor="#FFFFFF" android:textSize="15sp" />
-        <Button android:id="@+id/btn_vol_up" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔊" android:textColor="#FFFFFF" android:textSize="15sp" />
-        <Button android:id="@+id/btn_mute_all" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔇" android:textColor="#FFFFFF" android:textSize="15sp" />
-        <Button android:id="@+id/btn_mic" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🎙" android:textColor="#FFFFFF" android:textSize="15sp" />
-        <Button android:id="@+id/btn_play" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⏯" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_vol_down" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔉" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_vol_up" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔊" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_mute_all" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🔇" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_mic" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="🎙" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_play" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⏯" android:textColor="#FFFFFF" android:textSize="15sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -58,11 +58,11 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
-        <Button android:id="@+id/btn_mon1" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 1" android:textColor="#FFFFFF" android:textSize="13sp" />
-        <Button android:id="@+id/btn_mon2" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 2" android:textColor="#FFFFFF" android:textSize="13sp" />
-        <Button android:id="@+id/btn_mon3" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 3" android:textColor="#FFFFFF" android:textSize="13sp" android:visibility="gone" />
-        <Button android:id="@+id/btn_release" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="☀" android:textColor="#FFFFFF" android:textSize="15sp" />
-        <Button android:id="@+id/btn_app" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="2.2" android:background="@drawable/widget_button" android:ellipsize="end" android:maxLines="1" android:padding="4dp" android:text="🚀 Выбрать" android:textColor="#FFFFFF" android:textSize="12sp" />
-        <Button android:id="@+id/btn_pick" android:layout_width="0dp" android:layout_height="38dp" android:layout_margin="2dp" android:layout_weight="0.7" android:background="@drawable/widget_button" android:padding="0dp" android:text="▾" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_mon1" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 1" android:textColor="#FFFFFF" android:textSize="13sp" />
+        <Button android:id="@+id/btn_mon2" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 2" android:textColor="#FFFFFF" android:textSize="13sp" />
+        <Button android:id="@+id/btn_mon3" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="⬛ 3" android:textColor="#FFFFFF" android:textSize="13sp" android:visibility="gone" />
+        <Button android:id="@+id/btn_release" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="1" android:background="@drawable/widget_button" android:padding="0dp" android:text="☀" android:textColor="#FFFFFF" android:textSize="15sp" />
+        <Button android:id="@+id/btn_app" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="2.2" android:background="@drawable/widget_button" android:ellipsize="end" android:maxLines="1" android:padding="4dp" android:text="🚀 Выбрать" android:textColor="#FFFFFF" android:textSize="12sp" />
+        <Button android:id="@+id/btn_pick" android:layout_width="0dp" android:layout_height="48dp" android:layout_margin="2dp" android:layout_weight="0.7" android:background="@drawable/widget_button" android:padding="0dp" android:text="▾" android:textColor="#FFFFFF" android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>
