@@ -60,17 +60,25 @@
 
 // ----------------------------------------------------------------------------
 // Микрофон I2S (INMP441): 16 кГц, моно. Агент включает поток командой MIC_ON и выключает MIC_OFF.
-// Звук уходит строками "MIC <base64 из 320 отсчётов int16>" каждые 20 мс. Только для ESP32-S3: на классическом ESP32 нет
-// свободных выходных GPIO под BCLK и WS. Подключение INMP441: SCK -> BCLK, WS -> WS, SD -> SD, L/R -> GND, VDD -> 3V3, GND -> GND.
+// Звук уходит строками "MIC <base64 из 320 отсчётов int16>" каждые 20 мс (около 43 КБ/с), поэтому на классическом ESP32 через
+// UART-мост нужна скорость 921600 (окружение esp32mic). Подключение INMP441: SCK -> BCLK, WS -> WS, SD -> SD, L/R -> GND, VDD -> 3V3, GND -> GND.
 // ----------------------------------------------------------------------------
 #if ENABLE_MIC_I2S
-  #if !CONFIG_IDF_TARGET_ESP32S3
-    #error "ENABLE_MIC_I2S поддерживается только на ESP32-S3"
-  #endif
   #include "driver/i2s.h"
-  #define PIN_MIC_BCLK 17
-  #define PIN_MIC_WS   18
-  #define PIN_MIC_SD   21
+  #if CONFIG_IDF_TARGET_ESP32S3
+    #define PIN_MIC_BCLK 17
+    #define PIN_MIC_WS   18
+    #define PIN_MIC_SD   21
+  #else
+    // Классический ESP32: свободны только GPIO 0, 2 и входные 34-39. SD на 34 (только вход), BCLK на 2, WS на 0.
+    // GPIO 0 и 2 ножки загрузки: микрофон INMP441 на этих линиях только слушает, поэтому загрузку не мешает. Подсветка WS2812B на GPIO 2 несовместима.
+    #if ENABLE_NEOPIXEL_LEDS
+      #error "С микрофоном на классическом ESP32 отключите ENABLE_NEOPIXEL_LEDS: GPIO 2 занят под BCLK"
+    #endif
+    #define PIN_MIC_BCLK 2
+    #define PIN_MIC_WS   0
+    #define PIN_MIC_SD   34
+  #endif
   #define MIC_PORT     I2S_NUM_0
   #define MIC_FRAME    320               // отсчётов в кадре (20 мс при 16 кГц)
   bool micStreaming = false;
@@ -539,8 +547,12 @@ void scanButtons() {
 // ----------------------------------------------------------------------------
 // Setup & Loop
 // ----------------------------------------------------------------------------
+#ifndef DECKPANEL_BAUD
+  #define DECKPANEL_BAUD 115200
+#endif
+
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(DECKPANEL_BAUD);
   delay(100);
 #if ENABLE_MIC_I2S
   micInit();
