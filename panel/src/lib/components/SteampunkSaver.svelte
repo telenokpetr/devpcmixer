@@ -60,7 +60,9 @@
     <div class="digital num">{p2(now.getHours())}:{p2(now.getMinutes())}</div>
     <div class="date">{now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
   </div>
-  <div class="side"><InfoWidgets show={['weather', 'system', 'fact']} /></div>
+  <div class="side tl"><InfoWidgets show={['weather']} /></div>
+  <div class="side bl"><InfoWidgets show={['system']} /></div>
+  <div class="side r"><InfoWidgets show={['fact']} /></div>
   {#if locked}
     <button class="unlock" onclick={() => { if (confirm('Выйти из заставки?')) ui.saverActive = false }}>🔒</button>
   {/if}
@@ -73,7 +75,10 @@
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform 4s ease; }
   .digital { font-size: 40px; color: var(--color-accent-500); font-family: var(--font-heading, Georgia, serif); }
   .date { color: var(--color-neutral-600); text-transform: capitalize; }
-  .side { position: absolute; left: 16px; bottom: 16px; width: 260px; display: flex; flex-direction: column; gap: 8px; opacity: .85; }
+  .side { position: absolute; width: 260px; opacity: .85; }
+  .side.tl { left: 16px; top: 16px; }
+  .side.bl { left: 16px; bottom: 16px; }
+  .side.r { right: 16px; bottom: 16px; }
   .unlock { position: absolute; right: 16px; top: 16px; background: transparent; border: 1px solid var(--color-divider); border-radius: 10px; color: inherit; font-size: 20px; padding: 6px 10px; cursor: pointer; }
   @media (max-width: 900px) { .side { display: none; } }
 </style>

@@ -54,7 +54,7 @@
   const start = (m: number) => { timerTotal = timerLeft = m * 60; running = true; ringing = false }
   const mmss = (s: number) => `${p2(Math.floor(s / 60))}:${p2(s % 60)}`
   const dateTxt = $derived(now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }))
-  const world = $derived(WORLD_CLOCKS.map(([n, tz]) => { const [h, m] = hms(tz, now.getTime()); return { n, t: `${p2(h)}:${p2(m)}` } }))
+  const world = $derived(WORLD_CLOCKS.map(([n, tz]) => { const [h, m] = hms(tz, now.getTime()); return { n, tz, t: `${p2(h)}:${p2(m)}` } }))
 </script>
 
 <div class="clock-block">
@@ -88,7 +88,11 @@
 
   <section class="card">
     <h4>Мировое время</h4>
-    {#each world as w}<div class="wc"><span>{w.n}</span><b class="num">{w.t}</b></div>{/each}
+    <div class="worlds">
+      {#each world as w}
+        <div class="wc"><SkeletonWatch theme={design.value.scheme} {numerals} tz={w.tz} size={96} seconds={false} /><span>{w.n}</span><b class="num">{w.t}</b></div>
+      {/each}
+    </div>
   </section>
 
   <InfoWidgets />
@@ -109,5 +113,6 @@
   .prog { height: 6px; background: var(--well); border-radius: 3px; overflow: hidden; }
   .prog i { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
   .ring { background: var(--danger); color: #fff; border-color: var(--danger); }
-  .wc { display: flex; justify-content: space-between; font-size: 14px; }
+  .worlds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .wc { display: flex; flex-direction: column; align-items: center; font-size: 14px; }
 </style>
