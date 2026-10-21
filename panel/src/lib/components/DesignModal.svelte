@@ -71,6 +71,12 @@
       <label class="check"><input type="checkbox" checked={d.animatedBg} onchange={e => design.update({ animatedBg: (e.target as HTMLInputElement).checked })} /> Анимированный фон тем (шестерни, звёзды, частицы)</label>
       <label class="check"><input type="checkbox" checked={d.showMetrics} onchange={e => design.update({ showMetrics: (e.target as HTMLInputElement).checked })} /> Показатели ПК: загрузка CPU и GPU, память, сеть</label>
       <label class="check"><input type="checkbox" checked={d.showDevices} onchange={e => design.update({ showDevices: (e.target as HTMLInputElement).checked })} /> Другие устройства вывода</label>
+      <label class="check"><input type="checkbox" checked={d.showClock} onchange={e => design.update({ showClock: (e.target as HTMLInputElement).checked })} /> Часы и виджеты: скелетон, Nixie, будильник, таймер, погода, факт дня</label>
+      <div class="caps">Заставка и циферблат</div>
+      <label class="check"><input type="checkbox" checked={d.saverStyle === 'steampunk'} onchange={e => design.update({ saverStyle: (e.target as HTMLInputElement).checked ? 'steampunk' : 'classic' })} /> Заставка Steampunk (часы-скелетон и виджеты)</label>
+      <label class="check"><input type="checkbox" checked={d.saverMode === 'gears'} onchange={e => design.update({ saverMode: (e.target as HTMLInputElement).checked ? 'gears' : 'center' })} /> Режим «часы + шестерни»</label>
+      <label class="check"><input type="checkbox" checked={d.saverDim} onchange={e => design.update({ saverDim: (e.target as HTMLInputElement).checked })} /> Затемнять заставку через минуту</label>
+      <label class="check"><input type="checkbox" checked={d.numerals === 'arabic'} onchange={e => design.update({ numerals: (e.target as HTMLInputElement).checked ? 'arabic' : 'roman' })} /> Арабские цифры на циферблате (иначе римские)</label>
     </section>
 
     <footer>

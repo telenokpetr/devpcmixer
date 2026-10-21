@@ -16,6 +16,7 @@
   import MicFx from './MicFx.svelte'
   import UpdateBanner from './UpdateBanner.svelte'
   import MetricsBlock from './MetricsBlock.svelte'
+  import ClockWidgets from './ClockWidgets.svelte'
   import { design, BLOCK_NAMES, MIN_COLS, MIN_BLOCK_H, type BlockId } from '../design.svelte'
 
   const VIEWS: { id: View; label: string; icon: string }[] = [
@@ -220,7 +221,7 @@
   </nav>
 
   <div class="board" class:editing={ui.editLayout} bind:this={board}>
-    {#each design.blocks.filter(b => b !== 'metrics' || design.value.showMetrics) as id (id)}
+    {#each design.blocks.filter(b => (b !== 'metrics' || design.value.showMetrics) && (b !== 'clock' || design.value.showClock)) as id (id)}
       {@const l = design.value.layout[id]}
       <div
         class="block block-{id}"
@@ -233,6 +234,8 @@
           <QuickMix />
         {:else if id === 'metrics'}
           <MetricsBlock />
+        {:else if id === 'clock'}
+          <ClockWidgets />
         {:else if id === 'tracks'}
           <div class="tracks">
             {#each page.tracks as t (t.index)}
