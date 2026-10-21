@@ -116,7 +116,7 @@
     var g = el('g', S, svg), k, q, d;
     el('rect', { x: 288, y: -20, width: 22, height: 40, fill: P.wf }, g);
     el('path', { d: 'M296 -14 V14 M302 -14 V14', 'stroke-width': 1 }, g);
-    el('circle', { r: 292, fill: P.wf }, g);
+    el('circle', { r: 292, fill: P.wf, 'fill-opacity': 0.3 }, g);
     el('circle', { r: 272 }, g);
     var riv = el('g', { fill: P.wa, 'stroke-width': 1 }, g);
     for (k = 0; k < 24; k++) { q = pol(281, k * Math.PI / 12); el('circle', { cx: f(q[0]), cy: f(q[1]), r: 3.5 }, riv); }
@@ -291,9 +291,9 @@
     svg.setAttribute('viewBox', '-310 -310 620 620');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke-linejoin', 'round');
-    el('path', { d: oct(300), fill: G.gb, stroke: G.gbs, 'stroke-width': 3 }, svg);
-    el('path', { d: oct(262), fill: G.gb2, stroke: G.gbs, 'stroke-width': 1.5 }, svg);
-    el('circle', { r: 232, fill: G.gd, stroke: G.gbs, 'stroke-width': 2 }, svg);
+    el('path', { d: oct(300), fill: 'none', stroke: G.gbs, 'stroke-width': 3 }, svg);
+    el('path', { d: oct(262), fill: 'none', stroke: G.gbs, 'stroke-width': 1.5 }, svg);
+    el('circle', { r: 232, fill: 'none', stroke: G.gbs, 'stroke-width': 2 }, svg);
     if (rain) for (k = 0; k < 70; k++) { var r = 20 + rnd(k, 1) * 150, an = rnd(k, 2) * 6.283; el('circle', { cx: f(r * Math.cos(an)), cy: f(r * Math.sin(an)), r: f(1.2 + rnd(k, 3) * 3.4), fill: RAINBOW[Math.floor(rnd(k, 4) * 12)], stroke: 'none' }, svg); }
     function deco(d, st, w, op, fl) { el('path', { d: d, stroke: st, 'stroke-width': w, opacity: op, fill: fl || 'none' }, svg); }
     function txt(t, x, y, ang, z, col, ls) { var e = el('text', { x: 0, y: 0, 'text-anchor': 'middle', fill: col, stroke: 'none', 'font-size': z, 'letter-spacing': ls, 'font-weight': 600, 'font-family': P.font, transform: 'translate(' + f(x) + ' ' + f(y) + ') rotate(' + ang + ')' }, svg); e.textContent = t; }
