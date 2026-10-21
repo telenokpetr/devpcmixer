@@ -30,3 +30,8 @@ android/android/
 tests/**/bin/
 tests/**/obj/
 docs/design/hercules-manual.pdf
+
+# Ключи и токены Google Календаря (не коммитить)
+google_client_secret.json
+google_token.json
+client_secret_*.json

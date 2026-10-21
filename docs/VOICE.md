@@ -69,7 +69,7 @@
 2. Включите API: [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) → «Включить».
 3. [Экран согласия OAuth](https://console.cloud.google.com/apis/credentials/consent): тип «Внешний», название любое, ваш e-mail; в «Тестовых пользователях» добавьте свой адрес Google
    (пока приложение в тестовом режиме, токен живёт 7 дней, потом вход повторяется; чтобы не повторять, нажмите «Опубликовать приложение»).
-4. [Учётные данные](https://console.cloud.google.com/apis/credentials) → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип **«Приложение для ПК»**.
+4. [Учётные данные](https://console.cloud.google.com/apis/credentials) (если клиент создан как «Веб-приложение», в «Authorized redirect URIs» добавьте `http://127.0.0.1:8765`; у типа «Приложение для ПК» этого не нужно) → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип **«Приложение для ПК»**.
    Скачайте JSON и сохраните как `Irene-Voice-Assistant\google_client_secret.json` (рядом с `planner.json`).
 5. В папке `plugins` выполните `python zgcal.py setup` (Python Ирины: `installer_files\env\python.exe`). Откроется браузер: войдите, разрешите доступ к событиям
    календаря. Токен сохранится в `google_token.json`, дальше вход не нужен. Ключи и токен никуда не отправляются, кроме Google.

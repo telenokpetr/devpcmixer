@@ -85,10 +85,18 @@ class GoogleCalendar:
         client = self._client()
         verifier, challenge = _pkce()
         state = secrets.token_urlsafe(16)
-        sock = socket.socket()
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-        sock.close()
+        # Постоянный порт нужен клиентам типа «Веб-приложение»: их адрес перенаправления надо заранее вписать в консоли Google.
+        # Для клиента «Приложение для ПК» подойдёт любой порт: если 8765 занят, берём свободный.
+        port = 8765
+        probe = socket.socket()
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            probe.close()
+            probe = socket.socket()
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        probe.close()
         redirect = "http://127.0.0.1:%d" % port
         result = {}
 
