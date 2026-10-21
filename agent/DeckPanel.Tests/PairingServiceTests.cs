@@ -27,15 +27,44 @@ public class PairingServiceTests
     public void Wrong_pin_fails_and_locks_after_limit()
     {
         var cfg = ConfigStore.CreateDefault();
-        var svc = new PairingService { MaxFailedAttempts = 3 };
+        var svc = new PairingService();
         var pin = svc.IssuePin();
         var wrong = pin == "000000" ? "111111" : "000000";
 
-        Assert.Equal("pin_invalid", svc.TryPair(cfg, wrong, "x").ErrorCode);
+        Assert.Equal(3, svc.MaxFailedAttempts);
+        Assert.Contains("2", svc.TryPair(cfg, wrong, "x").ErrorMessage);
         Assert.Equal("pin_invalid", svc.TryPair(cfg, wrong, "x").ErrorCode);
         Assert.Equal("pin_locked", svc.TryPair(cfg, wrong, "x").ErrorCode);
-        Assert.Equal("pin_expired", svc.TryPair(cfg, pin, "x").ErrorCode);
+        // Верный PIN после блокировки тоже не принимается
+        Assert.Equal("pin_locked", svc.TryPair(cfg, pin, "x").ErrorCode);
+        Assert.Null(svc.CurrentPin);
         Assert.Empty(cfg.PairedDevices);
+    }
+
+    [Fact]
+    public void Correct_pin_on_third_attempt_still_works()
+    {
+        var cfg = ConfigStore.CreateDefault();
+        var svc = new PairingService();
+        var pin = svc.IssuePin();
+        var wrong = pin == "000000" ? "111111" : "000000";
+
+        svc.TryPair(cfg, wrong, "x");
+        svc.TryPair(cfg, wrong, "x");
+        Assert.True(svc.TryPair(cfg, pin, "x").Success);
+    }
+
+    [Fact]
+    public void New_pin_after_lock_resets_attempts()
+    {
+        var cfg = ConfigStore.CreateDefault();
+        var svc = new PairingService();
+        var pin = svc.IssuePin();
+        var wrong = pin == "000000" ? "111111" : "000000";
+        for (var i = 0; i < 3; i++) svc.TryPair(cfg, wrong, "x");
+
+        var fresh = svc.IssuePin();
+        Assert.True(svc.TryPair(cfg, fresh, "x").Success);
     }
 
     [Fact]

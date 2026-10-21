@@ -3,6 +3,9 @@
 
   let pin = $state('')
 
+  // После блокировки старый PIN бесполезен: очищаем поле, чтобы ввести новый
+  $effect(() => { if (client.pinLocked) pin = '' })
+
   function submit(e: Event) {
     e.preventDefault()
     if (pin.length === 6) client.pair(pin)

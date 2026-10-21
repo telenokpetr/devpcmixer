@@ -15,9 +15,15 @@ public sealed class PairingService
     private string? _pin;
     private DateTimeOffset _pinExpires;
     private int _failedAttempts;
+    private bool _locked;
+
+    private const string LockedMessage =
+        "PIN заблокирован после 3 неверных попыток. Запросите новый: в трее агента «Подключить планшет».";
 
     public TimeSpan PinLifetime { get; init; } = TimeSpan.FromMinutes(5);
-    public int MaxFailedAttempts { get; init; } = 5;
+
+    /// <summary>Неверных попыток на один PIN; после последней PIN недействителен до выдачи нового.</summary>
+    public int MaxFailedAttempts { get; init; } = 3;
 
     public PairingService(Func<DateTimeOffset>? clock = null) => _clock = clock ?? (() => DateTimeOffset.UtcNow);
 
@@ -40,6 +46,7 @@ public sealed class PairingService
             _pin = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             _pinExpires = _clock() + PinLifetime;
             _failedAttempts = 0;
+            _locked = false;
             return _pin;
         }
     }
@@ -48,6 +55,9 @@ public sealed class PairingService
     {
         lock (_lock)
         {
+            // Заблокированный PIN не принимается даже верный, пока не выдан новый
+            if (_locked) return PairResult.Fail("pin_locked", LockedMessage);
+
             if (_pin is null || _clock() >= _pinExpires)
                 return PairResult.Fail("pin_expired", "PIN не выдан или истёк. Запросите новый в трее агента.");
 
@@ -56,9 +66,11 @@ public sealed class PairingService
                 if (++_failedAttempts >= MaxFailedAttempts)
                 {
                     _pin = null;
-                    return PairResult.Fail("pin_locked", "Слишком много неверных попыток. PIN сброшен.");
+                    _locked = true;
+                    return PairResult.Fail("pin_locked", LockedMessage);
                 }
-                return PairResult.Fail("pin_invalid", "Неверный PIN.");
+                var left = MaxFailedAttempts - _failedAttempts;
+                return PairResult.Fail("pin_invalid", $"Неверный PIN. Осталось попыток: {left}.");
             }
 
             var token = GenerateToken();
