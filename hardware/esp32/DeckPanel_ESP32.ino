@@ -76,6 +76,7 @@
     #define PIN_MIC_SD   21
   #else
     // Классический ESP32: SCK -> GPIO 32, WS -> GPIO 25, SD -> GPIO 33. Эти линии занимали вращение энкодеров 2 и 3 (см. ENCODER_PIN_TABLE).
+    // Если микрофон подключён иначе, найдите выводы утилитой tools/micscan (окружение micscan).
     #define PIN_MIC_BCLK 32
     #define PIN_MIC_WS   25
     #define PIN_MIC_SD   33
@@ -91,7 +92,7 @@
     cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
     cfg.sample_rate = 16000;
     cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
-    cfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+    cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;   // читаем оба слота, берём левый (L/R на GND): так же найден микрофон утилитой micscan
     cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
     cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
     cfg.dma_buf_count = 6;
@@ -137,7 +138,7 @@
     size_t got = 0;
     while (i2s_read(MIC_PORT, chunk, sizeof(chunk), &got, 0) == ESP_OK && got > 0) {
       int count = got / sizeof(int32_t);
-      for (int i = 0; i < count; i++) {
+      for (int i = 0; i + 1 < count; i += 2) {   // слоты чередуются: левый, правый
         // INMP441 отдаёт 24 бита в старших разрядах 32-битного слова; >>14 даёт 16 бит с запасом усиления
         int32_t v = chunk[i] >> 14;
         if (v > 32767) v = 32767;
