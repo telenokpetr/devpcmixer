@@ -25,5 +25,14 @@
 | 19 | Лондон после полуночи | 1927 | Public domain | [London_After_Midnight_Poster_1927_MGM.jpg](https://commons.wikimedia.org/wiki/File:London_After_Midnight_Poster_1927_MGM.jpg) |
 | 20 | Мозг, который не мог умереть | 1958 | Public domain | [Brainthatwouldntdie_film_poster.jpg](https://commons.wikimedia.org/wiki/File:Brainthatwouldntdie_film_poster.jpg) |
 | 21 | Белый зомби | 1932 | Public domain | [Poster_-_White_Zombie_01.jpg](https://commons.wikimedia.org/wiki/File:Poster_-_White_Zombie_01.jpg) |
+| 22 | Летучая мышь шепчет | 1930 | Public domain | [Batwhispers.jpg](https://commons.wikimedia.org/wiki/File:Batwhispers.jpg) |
+| 23 | Мумия | 1932 | Public domain | [The_Mummy_(1932_poster_-_three-sheet).jpg](https://commons.wikimedia.org/wiki/File:The_Mummy_(1932_poster_-_three-sheet).jpg) |
+| 24 | Человек-невидимка | 1933 | Public domain | [The_Invisible_Man_(1933_poster_-_Style_B).jpg](https://commons.wikimedia.org/wiki/File:The_Invisible_Man_(1933_poster_-_Style_B).jpg) |
+| 25 | Студент из Праги | 1913 | Public domain | [Paul_Wegener_als_Student_von_Prag,_Filmplakat_1913.jpg](https://commons.wikimedia.org/wiki/File:Paul_Wegener_als_Student_von_Prag,_Filmplakat_1913.jpg) |
+| 26 | Тарантул | 1955 | Public domain | [Tarantula_1955.jpg](https://commons.wikimedia.org/wiki/File:Tarantula_1955.jpg) |
+| 27 | Сын Дракулы | 1943 | Public domain | [Son_of_Dracula_1943_poster_1.jpg](https://commons.wikimedia.org/wiki/File:Son_of_Dracula_1943_poster_1.jpg) |
+| 28 | Вампиры | 1915 | Public domain | [Les_Vampires_-_Tamagno.jpg](https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Tamagno.jpg) |
+| 29 | Кинг-Конг | 1933 | Public domain | [King_Kong_1933_Danish_movie_poster.jpg](https://commons.wikimedia.org/wiki/File:King_Kong_1933_Danish_movie_poster.jpg) |
+| 30 | Старый тёмный дом | 1932 | Public domain | [The_Old_Dark_House_(1932_poster).jpeg](https://commons.wikimedia.org/wiki/File:The_Old_Dark_House_(1932_poster).jpeg) |
 
 Современные афиши (защищены авторским правом) не используются. Чтобы добавить свои картинки, положите их в `panel/public/halloween/` и допишите в `manifest.json`: `file`, `title`, `year`.

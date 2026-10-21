@@ -6,9 +6,11 @@
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value || '')) return null;
     return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   }
-  function validate(value) {
-    return !!value && typeof value.enabled === 'boolean' && typeof value.stopEnabled === 'boolean' &&
-      minutes(value.start) !== null && minutes(value.stop) !== null && (!value.stopEnabled || value.start !== value.stop);
+  var DURATION = 60; // радио играет ровно час с времени включения
+  function validate(value) { return !!value && typeof value.enabled === 'boolean' && minutes(value.start) !== null; }
+  function normalize(value) {
+    var end = (minutes(value.start) + DURATION) % 1440, pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return { enabled: value.enabled, start: value.start, stopEnabled: true, stop: pad(Math.floor(end / 60)) + ':' + pad(end % 60) };
   }
   function phase(date, config) {
     var m = date.getHours() * 60 + date.getMinutes(), start = minutes(config.start), stop = minutes(config.stop);
@@ -20,8 +22,8 @@
   function create(options) {
     options = options || {};
     var storage; try { storage = options.storage || global.localStorage; } catch (e) {}
-    var config = { enabled: true, start: '08:00', stopEnabled: false, stop: '22:00' };
-    try { var saved = JSON.parse(storage.getItem(KEY)); if (validate(saved)) config = saved; } catch (e) {}
+    var config = normalize({ enabled: true, start: '08:00' });
+    try { var saved = JSON.parse(storage.getItem(KEY)); if (validate(saved)) config = normalize(saved); } catch (e) {}
     var audio = options.audio || global.document.createElement('audio');
     var legacySafari = /iP(?:ad|hone|od).*OS [5-9]_/.test((global.navigator && global.navigator.userAgent) || '');
     // Direct Icecast MP3 is confirmed smooth on the real iPad 2; the HLS
@@ -109,6 +111,9 @@
       if (source && audio.paused && !priming && !speaking && !audio.ended && !destroyed) { wanted = false; release(); notify(); }
     });
     var timer = global.setInterval(tick, 1000);
+    // Звук разрешается первым касанием экрана: после перезапуска страницы расписание снова может включить радио само
+    function unlock() { if (destroyed || ready || !config.enabled) return; activate(); }
+    ['touchend', 'click', 'keydown'].forEach(function (name) { global.document.addEventListener(name, unlock, true); });
     function resume() { tick(); }
     global.addEventListener('pageshow', resume, false);
     global.document.addEventListener('visibilitychange', resume, false);
@@ -121,7 +126,7 @@
       },
       configure: function (value) {
         if (!validate(value)) return false;
-        config = { enabled: value.enabled, start: value.start, stopEnabled: value.stopEnabled, stop: value.stop };
+        config = normalize(value);
         try { storage.setItem(KEY, JSON.stringify(config)); } catch (e) {}
         previous = phase(now(), config).key;
         // Enabling an alarm does not start yesterday's broadcast. Prime the same
@@ -137,6 +142,7 @@
         destroyed = true; release(); global.clearInterval(timer);
         listeners.forEach(function (pair) { audio.removeEventListener(pair[0], pair[1], false); });
         if (!options.audio && audio.parentNode) audio.parentNode.removeChild(audio);
+        ['touchend', 'click', 'keydown'].forEach(function (name) { global.document.removeEventListener(name, unlock, true); });
         global.removeEventListener('pageshow', resume, false); global.document.removeEventListener('visibilitychange', resume, false);
       }
     };

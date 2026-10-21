@@ -79,8 +79,7 @@
         <form class="settings-card" onsubmit={e=>{e.preventDefault();saveRadio()}}><h3>Радио Sputnik</h3><button type="button" onclick={()=>deviceRadio.toggle()} aria-pressed={deviceRadio.state.wanted}>{deviceRadio.state.wanted?'Остановить радио':'Включить радио'}</button><p role="status">{deviceRadio.state.error || (deviceRadio.state.playing?'В эфире':deviceRadio.state.waiting?'Подключение к эфиру…':'Звук на этом устройстве')}</p>
           <label class="check"><input type="checkbox" bind:checked={schedule.enabled} /> Включать ежедневно</label>
           <label>Время включения<input type="time" bind:value={schedule.start} required /></label>
-          <label class="check"><input type="checkbox" bind:checked={schedule.stopEnabled} /> Выключать по времени</label>
-          <label>Время выключения<input type="time" bind:value={schedule.stop} disabled={!schedule.stopEnabled} /></label>
+          <p>Радио играет один час с этого времени и потом выключается.</p>
           <button type="submit">Сохранить и разрешить звук</button>{#if radioError}<p class="error" role="status">{radioError}</p>{/if}<p>Местное время устройства. После перезапуска страницы нужен жест для разрешения звука. Во время доклада часов эфир приостанавливается.</p>
         </form>
       {:else if ui.settingsSection==='weather'}

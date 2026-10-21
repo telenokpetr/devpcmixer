@@ -16,6 +16,7 @@ API = "https://commons.wikimedia.org/w/api.php"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "panel", "public", "halloween")
 UA = "DeckPanel-posters/1.0 (personal project; contact via GitHub)"
 WIDTH = 360
+LIMIT = 30
 
 # (название на экране, год, запрос для поиска)
 FILMS = [
@@ -49,8 +50,33 @@ FILMS = [
     ("МОНСТР", 1925, "The Monster 1925 poster Lon Chaney"),
     ("ЛОНДОН ПОСЛЕ ПОЛУНОЧИ", 1927, "London After Midnight 1927 poster"),
     ("ДЕМОН ИЗ ГЛУБИН", 1958, "The Brain That Wouldn't Die 1962 poster"),
-    ("СТРАШНЫЙ СУД", 1932, "White Zombie 1932 poster"),
-    ("ЖИВОЙ МЁРТВЕЦ", 1932, "White Zombie 1932 one sheet"),
+    ("БЕЛЫЙ ЗОМБИ", 1932, "White Zombie 1932 poster"),
+    # дополнительные запросы: дозаполняют набор, уже скачанные названия пропускаются
+    ("НОСФЕРАТУ", 1922, "Nosferatu Murnau film poster Prana"),
+    ("ХЭКСАН", 1922, "Haxan Witchcraft Through the Ages poster"),
+    ("ВАМПИР", 1932, "Vampyr Dreyer film poster"),
+    ("ДЕМЕНЦИЯ 13", 1963, "Dementia 13 1963 poster"),
+    ("УЖАС", 1963, "The Terror 1963 Roger Corman poster"),
+    ("ТАИНСТВЕННЫЙ ДОКТОР КЛИТТЕРХАУС", 1927, "The Bat Whispers poster"),
+    ("МУМИЯ", 1932, "The Mummy 1932 poster"),
+    ("ЧЕЛОВЕК-НЕВИДИМКА", 1933, "The Invisible Man 1933 poster"),
+    ("ТАНЕЦ СМЕРТИ", 1920, "Der Müde Tod Destiny 1921 poster"),
+    ("СТУДЕНТ ИЗ ПРАГИ", 1913, "Der Student von Prag 1913 poster"),
+    ("ЖЕНЩИНА НА ЛУНЕ", 1929, "Frau im Mond 1929 poster"),
+    ("НЕВЕРОЯТНЫЙ ЧЕЛОВЕК-ТАРАНТУЛ", 1957, "Tarantula 1955 poster"),
+    ("КОШМАР ДРАКУЛЫ", 1958, "Horror of Dracula poster"),
+    ("ВАМПИРЫ", 1915, "Les Vampires 1915 poster Feuillade"),
+    ("БЕЛАЯ ДЬЯВОЛИЦА", 1920, "silent horror film poster 1920s lithograph"),
+    ("ПРИЗРАК", 1925, "Phantom of the Opera Lon Chaney poster lobby card"),
+    ("ВОЗВРАЩЕНИЕ ГОРБУНА", 1923, "Hunchback Notre Dame Lon Chaney one sheet"),
+    ("КИНГ-КОНГ", 1933, "King Kong 1933 poster"),
+    ("ДОМ ПРИЗРАКОВ", 1932, "The Old Dark House 1932 poster"),
+    ("ЗОМБИ", 1936, "Revolt of the Zombies 1936 poster"),
+    ("ЧУДОВИЩЕ ИЗ ГЛУБИН", 1953, "The Beast from 20000 Fathoms poster"),
+    ("ЛЮДИ-КОШКИ", 1942, "Cat People 1942 poster"),
+    ("ДОКТОР ИКС", 1932, "Doctor X 1932 poster"),
+    ("ПРИЗРАЧНЫЙ ПОЕЗД", 1927, "The Ghost Train 1927 poster"),
+    ("ТЕНИ", 1923, "Schatten Eine nächtliche Halluzination poster"),
 ]
 
 PD_HINTS = ("public domain", "pd-", "pd ", "cc0", "no known copyright", "pd-us", "pd-old", "pd-art")
@@ -113,18 +139,27 @@ def slug(text):
 def main():
     os.makedirs(OUT, exist_ok=True)
     manifest, seen = [], set()
+    manifest_path = os.path.join(OUT, "manifest.json")
+    if os.path.exists(manifest_path):                             # дозаполняем: уже скачанные афиши остаются
+        with open(manifest_path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        seen = {m["commons"] for m in manifest}
+    have = {m["title"] for m in manifest}
     for index, (title, year, query) in enumerate(FILMS):
+        if title in have or len(manifest) >= LIMIT:
+            continue
         words = [w.lower() for w in re.findall(r"[A-Za-zÄäÖöÜüß]{4,}", query) if w.lower() not in ("poster", "sheet", "one")][:2]
         try:
             found = find(query, words)
         except Exception as error:                                  # сеть или API недоступны: идём дальше
             print("  сбой запроса:", error)
             found = None
-        if not found or found[1] in seen:
+        if not found or found[2].get("descriptionurl") in seen:
             print("[-] %-34s не найдено" % title)
             continue
         _, page_title, ii, meta = found
-        seen.add(page_title)
+        seen.add(ii.get("descriptionurl"))
+        have.add(title)
         file_name = "%02d-%s.jpg" % (len(manifest) + 1, slug(query.split(" poster")[0]))
         try:
             req = urllib.request.Request(ii.get("thumburl") or ii["url"], headers={"User-Agent": UA})

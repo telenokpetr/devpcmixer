@@ -41,7 +41,7 @@
     posters.loading = true;
     try {
       var x = new XMLHttpRequest();
-      x.open('GET', '/halloween/manifest.json?v=1', true);
+      x.open('GET', '/halloween/manifest.json?v=2', true);
       x.onreadystatechange = function () {
         if (x.readyState !== 4) return;
         try { posters.list = x.status === 200 ? JSON.parse(x.responseText) : []; } catch (e) { posters.list = []; }

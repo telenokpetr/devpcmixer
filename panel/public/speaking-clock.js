@@ -174,6 +174,9 @@
     events.forEach(function (name) { global.addEventListener(name, tick, false); });
     doc.addEventListener('visibilitychange', tick, false); doc.addEventListener('webkitvisibilitychange', tick, false);
     global.addEventListener('storage', storageChanged, false);
+    // Озвучка включена по умолчанию: звук разрешается первым касанием экрана
+    function unlock() { if (destroyed || !enabled || ready()) return; activate(); }
+    ['touchend', 'click', 'keydown'].forEach(function (name) { doc.addEventListener(name, unlock, true); });
     tick();
     return { toggle: toggle, preview: preview, state: state, setWeather: updateWeather,
       destroy: function () {
@@ -181,6 +184,7 @@
         events.forEach(function (name) { global.removeEventListener(name, tick, false); });
         doc.removeEventListener('visibilitychange', tick, false); doc.removeEventListener('webkitvisibilitychange', tick, false);
         global.removeEventListener('storage', storageChanged, false);
+        ['touchend', 'click', 'keydown'].forEach(function (name) { doc.removeEventListener(name, unlock, true); });
         if (context && context.close) context.close(); cache = {}; pending = {};
       }
     };

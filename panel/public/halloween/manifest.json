@@ -187,5 +187,86 @@
   "license": "Public domain",
   "author": "Unknown, possibly employee(s) of United Artists",
   "bytes": 114543
+ },
+ {
+  "file": "22-the-bat-whispers.jpg",
+  "title": "Летучая мышь шепчет",
+  "year": 1930,
+  "commons": "https://commons.wikimedia.org/wiki/File:Batwhispers.jpg",
+  "license": "Public domain",
+  "author": "Hap Hadley",
+  "bytes": 103161
+ },
+ {
+  "file": "23-the-mummy-1932.jpg",
+  "title": "Мумия",
+  "year": 1932,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Mummy_(1932_poster_-_three-sheet).jpg",
+  "license": "Public domain",
+  "author": "Karoly Grosz",
+  "bytes": 164482
+ },
+ {
+  "file": "24-the-invisible-man-1933.jpg",
+  "title": "Человек-невидимка",
+  "year": 1933,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Invisible_Man_(1933_poster_-_Style_B).jpg",
+  "license": "Public domain",
+  "author": "Karoly Grosz",
+  "bytes": 177716
+ },
+ {
+  "file": "25-der-student-von-prag-1913.jpg",
+  "title": "Студент из Праги",
+  "year": 1913,
+  "commons": "https://commons.wikimedia.org/wiki/File:Paul_Wegener_als_Student_von_Prag,_Filmplakat_1913.jpg",
+  "license": "Public domain",
+  "author": "Zajac/Zajak (?-?). According to Deutsches Historisches Museum, who owns this poster too, the family name and the live da",
+  "bytes": 108608
+ },
+ {
+  "file": "26-tarantula-1955.jpg",
+  "title": "Тарантул",
+  "year": 1955,
+  "commons": "https://commons.wikimedia.org/wiki/File:Tarantula_1955.jpg",
+  "license": "Public domain",
+  "author": "Reynold Brown",
+  "bytes": 142760
+ },
+ {
+  "file": "27-horror-of-dracula.jpg",
+  "title": "Сын Дракулы",
+  "year": 1943,
+  "commons": "https://commons.wikimedia.org/wiki/File:Son_of_Dracula_1943_poster_1.jpg",
+  "license": "Public domain",
+  "author": "Universal Pictures",
+  "bytes": 128379
+ },
+ {
+  "file": "28-les-vampires-1915.jpg",
+  "title": "Вампиры",
+  "year": 1915,
+  "commons": "https://commons.wikimedia.org/wiki/File:Les_Vampires_-_Tamagno.jpg",
+  "license": "Public domain",
+  "author": "Francisco Tamagno",
+  "bytes": 79973
+ },
+ {
+  "file": "29-king-kong-1933.jpg",
+  "title": "Кинг-Конг",
+  "year": 1933,
+  "commons": "https://commons.wikimedia.org/wiki/File:King_Kong_1933_Danish_movie_poster.jpg",
+  "license": "Public domain",
+  "author": "RKO Radio Pictures",
+  "bytes": 102583
+ },
+ {
+  "file": "30-the-old-dark-house-1932.jpg",
+  "title": "Старый тёмный дом",
+  "year": 1932,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Old_Dark_House_(1932_poster).jpeg",
+  "license": "Public domain",
+  "author": "Karoly Grosz",
+  "bytes": 172168
  }
 ]
