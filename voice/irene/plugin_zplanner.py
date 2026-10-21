@@ -399,10 +399,10 @@ def _say(text):
 def cmd_remind(core, phrase, kind="reminder"):
     parsed = parse_when(phrase)
     if parsed is None:
-        _say("Не поняла когда. Скажите, например: напомни через двадцать минут выпить воду")
+        _say("Не понял когда. Скажите, например: напомни через двадцать минут выпить воду")
         return
     if not parsed.text:
-        _say("Не поняла, о чём напомнить" if kind == "reminder" else "Не поняла, что выполнить")
+        _say("Не понял, о чём напомнить" if kind == "reminder" else "Не понял, что выполнить")
         return
     now = datetime.now()
     if parsed.due <= now:
@@ -445,12 +445,12 @@ def cmd_next(core, phrase):
 
 def cmd_clear(core, phrase):
     count = store.clear()
-    _say("Удалила %d" % count if count else "Нечего удалять")
+    _say("Удалил %d" % count if count else "Нечего удалять")
 
 
 def cmd_remove_last(core, phrase):
     item = store.remove_last()
-    _say("Отменила: %s" % item["text"] if item else "Нечего отменять")
+    _say("Отменил: %s" % item["text"] if item else "Нечего отменять")
 
 
 def _loop(options):

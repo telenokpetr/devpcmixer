@@ -27,7 +27,7 @@ public sealed class VoiceExecutor
         switch (intent.Kind)
         {
             case VoiceIntentKind.None:
-                return new VoiceResult(false, "Не поняла команду");
+                return new VoiceResult(false, "Не понял команду");
 
             case VoiceIntentKind.SetVolume:
                 return SetVolume(intent.Channel, intent.Value);
@@ -36,7 +36,7 @@ public sealed class VoiceExecutor
             {
                 var delta = intent.Kind == VoiceIntentKind.Louder ? intent.Value : -intent.Value;
                 var current = CurrentVolume(intent.Channel);
-                if (current is null) return new VoiceResult(false, "Не нашла этот канал");
+                if (current is null) return new VoiceResult(false, "Не нашёл этот канал");
                 return SetVolume(intent.Channel, (int)Math.Clamp(current.Value + delta, 0, 100));
             }
 
@@ -46,13 +46,13 @@ public sealed class VoiceExecutor
                 if (intent.Channel is null)
                 {
                     var device = _mixer.GetState().Devices?.FirstOrDefault(d => d.Flow == "render" && d.IsDefault);
-                    if (device is null) return new VoiceResult(false, "Не нашла основное устройство вывода");
+                    if (device is null) return new VoiceResult(false, "Не нашёл основное устройство вывода");
                     _mixer.SetDeviceVolume(device.Id, null, muted);
                     return new VoiceResult(true, muted ? "Звук выключен" : "Звук включён");
                 }
-                if (!ChannelExists(intent.Channel)) return new VoiceResult(false, "Не нашла этот канал");
+                if (!ChannelExists(intent.Channel)) return new VoiceResult(false, "Не нашёл этот канал");
                 _mixer.SetMute(intent.Channel, ActiveMix(), muted);
-                return new VoiceResult(true, $"{(muted ? "Выключила" : "Включила")} звук {VoiceCommands.ChannelTitle(intent.Channel)}");
+                return new VoiceResult(true, $"{(muted ? "Выключил" : "Включил")} звук {VoiceCommands.ChannelTitle(intent.Channel)}");
             }
 
             case VoiceIntentKind.MuteAll or VoiceIntentKind.UnmuteAll:
@@ -90,7 +90,7 @@ public sealed class VoiceExecutor
             case VoiceIntentKind.NextDisplay:
                 return await Action("monitor.cursor_next", "Курсор перенесён", ct);
         }
-        return new VoiceResult(false, "Не поняла команду");
+        return new VoiceResult(false, "Не понял команду");
     }
 
     private VoiceResult SetVolume(string? channel, int value)
@@ -98,11 +98,11 @@ public sealed class VoiceExecutor
         if (channel is null)
         {
             var device = _mixer.GetState().Devices?.FirstOrDefault(d => d.Flow == "render" && d.IsDefault);
-            if (device is null) return new VoiceResult(false, "Не нашла основное устройство вывода");
+            if (device is null) return new VoiceResult(false, "Не нашёл основное устройство вывода");
             _mixer.SetDeviceVolume(device.Id, value / 100f, false);
             return new VoiceResult(true, $"Громкость {value} процентов");
         }
-        if (!ChannelExists(channel)) return new VoiceResult(false, "Не нашла этот канал");
+        if (!ChannelExists(channel)) return new VoiceResult(false, "Не нашёл этот канал");
         _mixer.SetVolume(channel, ActiveMix(), value);
         return new VoiceResult(true, $"Громкость {VoiceCommands.ChannelTitle(channel)} {value} процентов");
     }
