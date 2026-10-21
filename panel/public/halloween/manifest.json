@@ -1,0 +1,191 @@
+[
+ {
+  "file": "01-cabinet-of-dr-caligari-1920.jpg",
+  "title": "КАБИНЕТ ДОКТОРА КАЛИГАРИ",
+  "year": 1920,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Cabinet_of_Doctor_Caligari_Movie_poster.jpg",
+  "license": "Public domain",
+  "author": "Lionel S. Reiss",
+  "bytes": 117585
+ },
+ {
+  "file": "02-phantom-of-the-opera-1925.jpg",
+  "title": "ПРИЗРАК ОПЕРЫ",
+  "year": 1925,
+  "commons": "https://commons.wikimedia.org/wiki/File:Phantom_of_the_opera_1925_poster.jpg",
+  "license": "Public domain",
+  "author": "Universal Pictures",
+  "bytes": 175034
+ },
+ {
+  "file": "03-night-of-the-living-dead-1968.jpg",
+  "title": "НОЧЬ ЖИВЫХ МЕРТВЕЦОВ",
+  "year": 1968,
+  "commons": "https://commons.wikimedia.org/wiki/File:Night_Of_The_Living_Dead_(1968)_-_Poster.jpg",
+  "license": "Public domain",
+  "author": "Unknown authorUnknown author",
+  "bytes": 158724
+ },
+ {
+  "file": "04-der-golem-1920.jpg",
+  "title": "ГОЛЕМ",
+  "year": 1920,
+  "commons": "https://commons.wikimedia.org/wiki/File:Golem_1920_Poster.jpg",
+  "license": "Public domain",
+  "author": "Hans Poelzig",
+  "bytes": 18055
+ },
+ {
+  "file": "05-dr-jekyll-and-mr-hyde-1920.jpg",
+  "title": "ДОКТОР ДЖЕКИЛЛ И МИСТЕР ХАЙД",
+  "year": 1920,
+  "commons": "https://commons.wikimedia.org/wiki/File:Dr_Jekyll_and_Mr_Hyde_1920_poster.jpg",
+  "license": "Public domain",
+  "author": "Unknown authorUnknown author (illustration)",
+  "bytes": 113873
+ },
+ {
+  "file": "06-the-cat-and-the-canary-1927.jpg",
+  "title": "КОТ И КАНАРЕЙКА",
+  "year": 1927,
+  "commons": "https://commons.wikimedia.org/wiki/File:Poster_for_The_Cat_and_the_Canary_(1927)_01.jpg",
+  "license": "Public domain",
+  "author": "Employee(s) of Universal Pictures",
+  "bytes": 142094
+ },
+ {
+  "file": "07-hunchback-of-notre-dame-1923.jpg",
+  "title": "ГОРБУН ИЗ НОТР-ДАМА",
+  "year": 1923,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Hunchback_of_Notre_Dame_-_poster_1923.jpg",
+  "license": "Public domain",
+  "author": "Universal Pictures",
+  "bytes": 163014
+ },
+ {
+  "file": "08-the-man-who-laughs-1928.jpg",
+  "title": "ЧЕЛОВЕК, КОТОРЫЙ СМЕЁТСЯ",
+  "year": 1928,
+  "commons": "https://commons.wikimedia.org/wiki/File:The-man-who-laughs-movie-poster-1928.jpg",
+  "license": "Public domain",
+  "author": "Universal Pictures",
+  "bytes": 154661
+ },
+ {
+  "file": "09-the-lost-world-1925.jpg",
+  "title": "ПОТЕРЯННЫЙ МИР",
+  "year": 1925,
+  "commons": "https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925)_-_film_poster.jpg",
+  "license": "Public domain",
+  "author": "First National Pictures",
+  "bytes": 116857
+ },
+ {
+  "file": "10-faust-1926.jpg",
+  "title": "ФАУСТ",
+  "year": 1926,
+  "commons": "https://commons.wikimedia.org/wiki/File:Faust-1926-Poster-MGM.jpg",
+  "license": "Public domain",
+  "author": "Metro-Goldwyn-Mayer, UFA",
+  "bytes": 123425
+ },
+ {
+  "file": "11-metropolis-1927.jpg",
+  "title": "МЕТРОПОЛИС",
+  "year": 1927,
+  "commons": "https://commons.wikimedia.org/wiki/File:Boris_Bilinski_-_Filmplakat_f%C3%BCr_Metropolis_restored.jpg",
+  "license": "Public domain",
+  "author": "Boris Bilinsky",
+  "bytes": 135447
+ },
+ {
+  "file": "12-waxworks-1924.jpg",
+  "title": "КАБИНЕТ ВОСКОВЫХ ФИГУР",
+  "year": 1924,
+  "commons": "https://commons.wikimedia.org/wiki/File:Waxworks,_German_release_poster,_1924.jpg",
+  "license": "Public domain",
+  "author": "Universum Film AG (UFA)",
+  "bytes": 49844
+ },
+ {
+  "file": "13-orlacs-h-nde-1924.jpg",
+  "title": "РУКИ ОРЛАКА",
+  "year": 1924,
+  "commons": "https://commons.wikimedia.org/wiki/File:Orlacs_H%C3%A4nde_poster.jpg",
+  "license": "Public domain",
+  "author": "Unknown authorUnknown author",
+  "bytes": 99343
+ },
+ {
+  "file": "14-dr-mabuse-der-spieler-1922.jpg",
+  "title": "ДОКТОР МАБУЗЕ",
+  "year": 1922,
+  "commons": "https://commons.wikimedia.org/wiki/File:Dr._Mabuse,_der_Spieler.jpg",
+  "license": "Public domain",
+  "author": "Theo Matejko",
+  "bytes": 118643
+ },
+ {
+  "file": "15-the-unholy-three-1925.jpg",
+  "title": "ТРОЕ НЕЧЕСТИВЫХ",
+  "year": 1925,
+  "commons": "https://commons.wikimedia.org/wiki/File:Poster_-_Unholy_Three,_The_(1925)_02.jpg",
+  "license": "Public domain",
+  "author": "Employee(s) of MGM",
+  "bytes": 117678
+ },
+ {
+  "file": "16-alraune-1928.jpg",
+  "title": "АЛРАУНЕ",
+  "year": 1928,
+  "commons": "https://commons.wikimedia.org/wiki/File:Alraune_poster_(Eric_Rohman,_1928).jpg",
+  "license": "Public domain",
+  "author": "Eric Rohman",
+  "bytes": 141554
+ },
+ {
+  "file": "17-carnival-of-souls-1962.jpg",
+  "title": "КАРНАВАЛ ДУШ",
+  "year": 1962,
+  "commons": "https://commons.wikimedia.org/wiki/File:Carnival_of_Souls_(1962_one-sheet_poster).jpg",
+  "license": "Public domain",
+  "author": "Illustration by F. Germain. Published by Herts-Lion International Corp.",
+  "bytes": 154729
+ },
+ {
+  "file": "18-plan-9-from-outer-space-1959.jpg",
+  "title": "ПЛАН 9 ИЗ ОТКРЫТОГО КОСМОСА",
+  "year": 1959,
+  "commons": "https://commons.wikimedia.org/wiki/File:Plan_9_Alternative_poster.jpg",
+  "license": "Public domain",
+  "author": "Distributors Corporation of America",
+  "bytes": 140931
+ },
+ {
+  "file": "19-london-after-midnight-1927.jpg",
+  "title": "ЛОНДОН ПОСЛЕ ПОЛУНОЧИ",
+  "year": 1927,
+  "commons": "https://commons.wikimedia.org/wiki/File:London_After_Midnight_Poster_1927_MGM.jpg",
+  "license": "Public domain",
+  "author": "Metro-Goldwyn-Mayer",
+  "bytes": 140452
+ },
+ {
+  "file": "20-the-brain-that-wouldn-t-die-1962.jpg",
+  "title": "МОЗГ, КОТОРЫЙ НЕ МОГ УМЕРЕТЬ",
+  "year": 1958,
+  "commons": "https://commons.wikimedia.org/wiki/File:Brainthatwouldntdie_film_poster.jpg",
+  "license": "Public domain",
+  "author": "Reynold Brown",
+  "bytes": 114891
+ },
+ {
+  "file": "21-white-zombie-1932.jpg",
+  "title": "БЕЛЫЙ ЗОМБИ",
+  "year": 1932,
+  "commons": "https://commons.wikimedia.org/wiki/File:Poster_-_White_Zombie_01.jpg",
+  "license": "Public domain",
+  "author": "Unknown, possibly employee(s) of United Artists",
+  "bytes": 114543
+ }
+]

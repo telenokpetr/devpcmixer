@@ -32,6 +32,30 @@
   };
   var RAINBOW = ['#ff4d4d', '#ff7a1a', '#ffb81a', '#e6e61a', '#8ce61a', '#2ee65a', '#1ae6b8', '#1ab8e6', '#1a6ee6', '#6a4de6', '#a64de6', '#e64da6'];
 
+  // афиши старых фильмов (общественное достояние): список подгружается один раз, на циферблате Хэллоуин меняются каждый час
+  var posters = { list: null, loading: false, waiters: [] };
+  function loadPosters(done) {
+    if (posters.list) { done(); return; }
+    posters.waiters.push(done);
+    if (posters.loading) return;
+    posters.loading = true;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', '/halloween/manifest.json?v=1', true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        try { posters.list = x.status === 200 ? JSON.parse(x.responseText) : []; } catch (e) { posters.list = []; }
+        var w = posters.waiters.splice(0); for (var i = 0; i < w.length; i++) w[i]();
+      };
+      x.send();
+    } catch (e) { posters.list = []; }
+  }
+  function posterFor(date) {
+    if (!posters.list || !posters.list.length) return null;
+    var start = new Date(date.getFullYear(), 0, 0), day = Math.floor((date - start) / 86400000);
+    return posters.list[(day * 24 + date.getHours()) % posters.list.length];
+  }
+
   function palette(theme) {
     var base = RAMPS[theme] || RAMPS.brass, r = base.ramp;
     var dark = theme !== 'blueprint';
@@ -97,7 +121,15 @@
     var riv = el('g', { fill: P.wa, 'stroke-width': 1 }, g);
     for (k = 0; k < 24; k++) { q = pol(281, k * Math.PI / 12); el('circle', { cx: f(q[0]), cy: f(q[1]), r: 3.5 }, riv); }
 
-    if (P.moon) buildMoonScene(g, P);
+    var posterLayer = null;
+    if (P.moon) {
+      buildMoonScene(g, P);
+      var pclip = el('clipPath', { id: 'dppclip' }, el('defs', null, g)); el('circle', { r: 238 }, pclip);
+      var pg = el('g', { 'clip-path': 'url(#dppclip)' }, g);
+      var pimg = el('image', { x: -238, y: -238, width: 476, height: 476, preserveAspectRatio: 'xMidYMid slice', opacity: 0 }, pg);
+      posterLayer = { img: pimg, hour: -1 };
+      loadPosters(function () { posterLayer.hour = -1; });
+    }
 
     el('circle', { r: 258 }, g);
     el('circle', { r: 236, 'stroke-width': 1 }, g);
@@ -197,6 +229,17 @@
         hourG.setAttribute('transform', 'rotate(' + f(hh * 30) + ')');
         minG.setAttribute('transform', 'rotate(' + f(m * 6) + ')');
         secG.setAttribute('transform', 'rotate(' + f(S * 6) + ')');
+        if (posterLayer) {
+          var now = new Date(), key = now.getDate() * 100 + now.getHours();
+          if (posterLayer.hour !== key && posters.list) {
+            posterLayer.hour = key;
+            var pst = posterFor(now);
+            if (pst) {
+              posterLayer.img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '/halloween/' + pst.file);
+              posterLayer.img.setAttribute('opacity', 1);          // только афиша, без подписей
+            }
+          }
+        }
       }
     };
   }
