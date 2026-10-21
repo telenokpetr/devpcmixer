@@ -6,6 +6,7 @@
   import { spokenClock } from '../spokenClock.svelte'
   import { deviceRadio } from '../radio.svelte'
   import ClockVoice from './ClockVoice.svelte'
+  import AssistantTest from './AssistantTest.svelte'
   import DesignModal from './DesignModal.svelte'
   import DeviceSelectorModal from './DeviceSelectorModal.svelte'
   import ProfileManagerModal from './ProfileManagerModal.svelte'
@@ -72,6 +73,7 @@
           {#if client.internet?.report}<p>Google: {client.internet.report.googlePingMs ?? '—'} мс · Провайдер: {client.internet.report.providerPingMs ?? '—'} мс · Скачивание: {client.internet.report.downloadMbps ?? '—'} Мбит/с</p>{/if}
         </form><PairInfoModal embedded onclose={leave} />
       {:else if ui.settingsSection==='voice'}
+        <article class="settings-card"><h3>Тест голосового помощника</h3><AssistantTest /><p>Фраза выполняется так же, как команда от Ирины (например, «громкость игры тридцать»), ответ показывается и озвучивается.</p></article>
         <article class="settings-card"><h3>Почасовая озвучка</h3><ClockVoice /><p>Местное время каждый час ровно с 08:00 до 22:00. Английский и испанский чередуются по чётности часа и меняются местами каждый день.</p><p>В 08:00 и 20:00 после времени — прогноз погоды. Скорость речи уменьшена.</p><p>После открытия страницы разрешите звук нажатием кнопки. Расписание действует, пока страница открыта.</p>{#if spokenClock.state.error}<p class="error" role="status">{spokenClock.state.error}</p>{/if}</article>
       {:else if ui.settingsSection==='radio'}
         <form class="settings-card" onsubmit={e=>{e.preventDefault();saveRadio()}}><h3>Радио Sputnik</h3><button type="button" onclick={()=>deviceRadio.toggle()} aria-pressed={deviceRadio.state.wanted}>{deviceRadio.state.wanted?'Остановить радио':'Включить радио'}</button><p role="status">{deviceRadio.state.error || (deviceRadio.state.playing?'В эфире':deviceRadio.state.waiting?'Подключение к эфиру…':'Звук на этом устройстве')}</p>
