@@ -38,6 +38,21 @@
       <circle r="300" fill="var(--color-accent-300)" stroke="var(--color-accent-600)" stroke-width="3" />
       {#each geo.rivets as r}<circle cx={r.x} cy={r.y} r="4" fill="var(--color-accent-600)" />{/each}
       <circle r="270" fill="var(--wf, var(--color-bg))" stroke="var(--color-accent-500)" stroke-width="2" />
+      {#if id === 'halloween'}
+        <g aria-hidden="true">
+          <circle cx="70" cy="-70" r="78" fill="#ffd24a" opacity=".16" />
+          <circle cx="70" cy="-70" r="58" fill="#ffd24a" opacity=".88" />
+          <path d="M-190 120 V40 L-175 20 V-30 L-160 -60 L-145 -30 V20 L-130 40 V120Z" fill="#0b1416" />
+          <path d="M-175 40h8v10h-8ZM-150 40h8v10h-8Z" fill="#ffb347" />
+          <path d="M-262 190 C-150 150 -60 170 0 160 C70 150 150 175 262 190 V270 H-262Z" fill="#07100f" />
+          {#each [[-120, 170, 14], [-30, 178, 10], [120, 172, 12], [190, 150, 9]] as p}
+            <circle cx={p[0]} cy={p[1]} r={p[2]} fill="#ff7a1a" /><path d="M{p[0] - 4} {p[1] - 3}l3 3l-3 0ZM{p[0] + 4} {p[1] - 3}l-3 3l3 0Z" fill="#1b0c02" />
+          {/each}
+          {#each [[-60, -150, 1], [-20, -110, 0.7], [150, -150, 0.9], [110, -20, 0.6]] as b}
+            <path transform="translate({b[0]} {b[1]}) scale({b[2]})" d="M-18 0 Q-9 -14 0 -2 Q9 -14 18 0 Q9 -4 0 6 Q-9 -4 -18 0Z" fill="#0b1416" />
+          {/each}
+        </g>
+      {/if}
       {#each skin.sd as s}<path d={s.d} stroke={s.s} stroke-width={s.w} opacity={s.o} fill={s.f} />{/each}
       {#each geo.defs as g, i}
         <g transform="translate({g.x} {g.y}) rotate({rots[i]})" fill="var(--color-accent-600)" opacity=".75">
