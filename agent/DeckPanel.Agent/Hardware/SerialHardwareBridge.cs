@@ -26,6 +26,10 @@ public sealed class SerialHardwareBridge : BackgroundService
 
     private SerialPort? _port;
     private DeckPanel.Core.Hardware.IHardwareMicSink? _micSink;
+    private DateTimeOffset _lastMicFrame = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastMicOn = DateTimeOffset.MinValue;
+    private long _micFrames;
+    private DateTimeOffset _micReport = DateTimeOffset.UtcNow;
     private readonly object _writeLock = new();
     private DateTimeOffset _lastVuSent = DateTimeOffset.MinValue;
     private static readonly TimeSpan VuThrottle = TimeSpan.FromMilliseconds(40); // 25 Гц
@@ -80,6 +84,14 @@ public sealed class SerialHardwareBridge : BackgroundService
                             var cmd = HardwareProtocol.ParseLine(line);
                             if (cmd.Type == HardwareCommandType.MicFrame)
                             {
+                                _lastMicFrame = DateTimeOffset.UtcNow;
+                                _micFrames++;
+                                if (_lastMicFrame - _micReport >= TimeSpan.FromSeconds(10))
+                                {
+                                    _log.LogDebug("Микрофон консоли: {Frames} кадров за {Seconds:F0} с", _micFrames, (_lastMicFrame - _micReport).TotalSeconds);
+                                    _micFrames = 0;
+                                    _micReport = _lastMicFrame;
+                                }
                                 if (hwCfg.Mic.Enabled && cmd.Samples is { } samples) _micSink?.Write(samples);
                                 continue;
                             }
@@ -95,6 +107,7 @@ public sealed class SerialHardwareBridge : BackgroundService
                     catch (TimeoutException)
                     {
                         // Обычный таймаут при чтении порта, продолжаем
+                        EnsureMicStream();
                     }
                     catch (OperationCanceledException)
                     {
@@ -176,6 +189,21 @@ public sealed class SerialHardwareBridge : BackgroundService
         {
             sp?.Dispose(); // не удалось открыть: освобождаем, чтобы порт не оставался занятым
         }
+    }
+
+    /// <summary>
+    /// Плата перезагружается при открытии порта и теряет команды, посланные сразу после подключения. Пока кадры звука не идут,
+    /// повторяем MIC_ON (и пересылаем состояние треков) раз в две секунды.
+    /// </summary>
+    private void EnsureMicStream()
+    {
+        var mic = _state.Config.Hardware.Mic;
+        if (!mic.Enabled || _port is null || !_port.IsOpen) return;
+        var now = DateTimeOffset.UtcNow;
+        if (now - _lastMicFrame < TimeSpan.FromSeconds(3) || now - _lastMicOn < TimeSpan.FromSeconds(2)) return;
+        _lastMicOn = now;
+        SendLine(DeckPanel.Core.Hardware.HardwareMic.StartCommand);
+        SyncAllTracks();
     }
 
     private bool _vuSubscribed;

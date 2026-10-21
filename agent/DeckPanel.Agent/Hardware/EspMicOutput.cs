@@ -66,7 +66,9 @@ internal sealed class EspMicOutput : IHardwareMicSink
             };
             _output = new WasapiOut(device, AudioClientShareMode.Shared, true, 60);
             _output.Init(_buffer);
+            // Windows помнит громкость приложения для устройства: если раньше она была занижена, голос на кабеле будет тихим или беззвучным
             _output.Play();
+            DeckPanel.Agent.Audio.OwnSessionVolume.Reset(device);
             _openedFor = id;
             _log.LogInformation("Микрофон консоли ESP32 → «{Device}»", device.FriendlyName);
             return true;

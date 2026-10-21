@@ -124,6 +124,22 @@ public class MixerServiceTests
     }
 
     [Fact]
+    public void The_agents_own_audio_sessions_are_never_controlled_by_faders()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(Session("own", "deckpanel.agent", 0.9f));      // вывод Audience, обработка микрофона, микрофон консоли
+        rig.Backend.Sessions.Add(Session("g1", "game", 0.4f));
+        rig.Tick();
+
+        rig.Mixer.SetVolume(Channels.System, MixNames.Creator, 0);
+        rig.Mixer.SetVolume(Channels.Game, MixNames.Creator, 30);
+        rig.Mixer.Step();
+
+        Assert.DoesNotContain(rig.Backend.Calls, c => c.Id == "own");
+        Assert.Equal(0.9f, rig.Backend.Sessions.First(x => x.Id == "own").Volume, 3);
+    }
+
+    [Fact]
     public void Moving_a_fader_engages_the_channel_and_sets_every_app_in_it()
     {
         using var rig = new Rig();

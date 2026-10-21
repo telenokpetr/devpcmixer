@@ -741,6 +741,9 @@ public sealed class MixerService : IDisposable
             var audienceOn = _cfg.AudienceDeviceId is not null;
             foreach (var s in _sessions)
             {
+                // Собственные выводы агента (Audience, обработка микрофона, микрофон консоли) фейдерами не управляются:
+                // иначе голос на виртуальном кабеле заглушался бы громкостью канала
+                if (IsSelf(s)) continue;
                 var channel = ChannelOf(s);
                 var level = _cfg.Channels.GetValueOrDefault(channel);
                 var engaged = level?.Engaged == true;

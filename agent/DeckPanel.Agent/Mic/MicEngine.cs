@@ -189,7 +189,9 @@ internal sealed class MicEngine : IMicEngine
                 _broken = true;
                 _wake.Release();
             };
+            // Windows помнит громкость приложения для устройства: если раньше она была занижена, голос на кабеле будет тихим или беззвучным
             wasapiOut.Play();
+            DeckPanel.Agent.Audio.OwnSessionVolume.Reset(output);
             capture.StartRecording();
             _startedKey = key;
             _log.LogInformation("Обработка микрофона: «{In}» → «{Out}», формат захвата {Format}", input.FriendlyName, output.FriendlyName, _sourceFormat);
