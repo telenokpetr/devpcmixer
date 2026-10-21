@@ -54,7 +54,12 @@
   #define PIN_I2C_SDA       21
   #define PIN_I2C_SCL       22
   #define PIN_NEOPIXEL       2
-  #define ENCODER_PIN_TABLE { {18, 19, 23}, {25, 26, 27}, {32, 33, 14}, {16, 17, 13} }   // {A, B, кнопка}
+  #if ENABLE_MIC_I2S
+    // С микрофоном INMP441 линии I2S занимают GPIO 25, 32 и 33: у энкодеров 2 и 3 вращение отключено (255), кнопки остаются.
+    #define ENCODER_PIN_TABLE { {18, 19, 23}, {255, 255, 27}, {255, 255, 14}, {16, 17, 13} }   // {A, B, кнопка}
+  #else
+    #define ENCODER_PIN_TABLE { {18, 19, 23}, {25, 26, 27}, {32, 33, 14}, {16, 17, 13} }   // {A, B, кнопка}
+  #endif
   #define ACTION_PIN_TABLE  { 4, 5, 15, 12 }
 #endif
 
@@ -70,14 +75,10 @@
     #define PIN_MIC_WS   18
     #define PIN_MIC_SD   21
   #else
-    // Классический ESP32: свободны только GPIO 0, 2 и входные 34-39. SD на 34 (только вход), BCLK на 2, WS на 0.
-    // GPIO 0 и 2 ножки загрузки: микрофон INMP441 на этих линиях только слушает, поэтому загрузку не мешает. Подсветка WS2812B на GPIO 2 несовместима.
-    #if ENABLE_NEOPIXEL_LEDS
-      #error "С микрофоном на классическом ESP32 отключите ENABLE_NEOPIXEL_LEDS: GPIO 2 занят под BCLK"
-    #endif
-    #define PIN_MIC_BCLK 2
-    #define PIN_MIC_WS   0
-    #define PIN_MIC_SD   34
+    // Классический ESP32: SCK -> GPIO 32, WS -> GPIO 25, SD -> GPIO 33. Эти линии занимали вращение энкодеров 2 и 3 (см. ENCODER_PIN_TABLE).
+    #define PIN_MIC_BCLK 32
+    #define PIN_MIC_WS   25
+    #define PIN_MIC_SD   33
   #endif
   #define MIC_PORT     I2S_NUM_0
   #define MIC_FRAME    320               // отсчётов в кадре (20 мс при 16 кГц)
@@ -437,6 +438,7 @@ void scanEncoders() {
   unsigned long now = millis();
 
   for (int i = 0; i < 4; i++) {
+    if (ENCODERS[i].pinA == 255) continue;   // вращение отключено (линии заняты микрофоном)
     uint8_t a = digitalRead(ENCODERS[i].pinA);
     uint8_t b = digitalRead(ENCODERS[i].pinB);
     uint8_t curState = (a << 1) | b;
@@ -570,9 +572,10 @@ void setup() {
 
   // Configure Encoder Pins with Internal Pullup
   for (int i = 0; i < 4; i++) {
+    pinMode(ENCODERS[i].pinBtn, INPUT_PULLUP);
+    if (ENCODERS[i].pinA == 255) continue;
     pinMode(ENCODERS[i].pinA, INPUT_PULLUP);
     pinMode(ENCODERS[i].pinB, INPUT_PULLUP);
-    pinMode(ENCODERS[i].pinBtn, INPUT_PULLUP);
     encStates[i].prevState = (digitalRead(ENCODERS[i].pinA) << 1) | digitalRead(ENCODERS[i].pinB);
   }
 
