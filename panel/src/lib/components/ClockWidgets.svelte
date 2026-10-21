@@ -28,6 +28,22 @@
     return () => clearInterval(i)
   })
 
+  let beepTimer: ReturnType<typeof setInterval> | undefined
+  function beep() {
+    try {
+      const ctx = new AudioContext(), osc = ctx.createOscillator(), gain = ctx.createGain()
+      osc.frequency.value = 880; gain.gain.value = 0.15
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.start(); osc.stop(ctx.currentTime + 0.25)
+      osc.onended = () => ctx.close()
+    } catch { /* звук недоступен: остаётся визуальный сигнал */ }
+  }
+  $effect(() => {
+    if (!ringing) return
+    beep(); beepTimer = setInterval(beep, 1000)
+    return () => clearInterval(beepTimer)
+  })
+
   const saveAlarm = () => { try { localStorage.setItem(ALARM_KEY, JSON.stringify(alarm)) } catch { /* без сохранения */ } }
   const shiftAlarm = (d: number) => { alarm.min = (alarm.min + d + 1440) % 1440; saveAlarm() }
   const toggleAlarm = () => { alarm.on = !alarm.on; saveAlarm() }
