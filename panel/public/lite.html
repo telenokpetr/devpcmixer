@@ -61,20 +61,20 @@
   #sbox { position: absolute; left: 50%; top: 50%; -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
   .tile { position: absolute; background: #1c1d21; border-radius: 34px; overflow: hidden; }
   .tile canvas { display: block; }
-  .clock-tools-toggle, .clock-unlock, .clock-voice-controls button, .radio-row button { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 8px; border-radius: 8px; color: #cd9afa; background: rgba(34,33,39,.85); border: 1px solid #49414f; }
-  .clock-tools-toggle svg, .clock-unlock svg, .clock-voice-controls svg, .radio-row svg {   display: block; width: 24px; height: 24px; pointer-events: none; }
+  .clock-tools-toggle, .clock-unlock, .clock-voice-controls button, .radio-row button { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 64px; height: 64px; min-width: 64px; min-height: 64px; padding: 10px; border-radius: 12px; color: #cd9afa; background: rgba(34,33,39,.85); border: 1px solid #49414f; }
+  .clock-tools-toggle svg, .clock-unlock svg, .clock-voice-controls svg, .radio-row svg {   display: block; width: 36px; height: 36px; pointer-events: none; }
   .clock-tools-toggle { position: absolute; right: 12px; top: 12px; z-index: 4; }
   .clock-tools-toggle[aria-expanded="true"] svg { -webkit-transform: rotate(180deg); transform: rotate(180deg); }
-  .clock-tools-panel { position: absolute; right: 12px; top: 62px; z-index: 3; width: 94px; height: 94px; }
+  .clock-tools-panel { position: absolute; right: 12px; top: 84px; z-index: 3; width: 134px; height: 134px; }
   .clock-unlock { position: absolute; left: 0; top: 0; z-index: 1; }
-  .clock-voice-controls { position: absolute; left: 50px; top: 0; z-index: 2; display: -webkit-flex; display: flex; }
+  .clock-voice-controls { position: absolute; left: 70px; top: 0; z-index: 2; display: -webkit-flex; display: flex; }
   #saver .clock-voice-controls button.on, #saver #radioToggle.on { color: #e1c2ff; background: #30213f; border-color: #8950c8; }
-  .clock-radio { position: absolute; left: 0; top: 50px; z-index: 3; width: 94px; }
+  .clock-radio { position: absolute; left: 0; top: 70px; z-index: 3; width: 134px; }
   .radio-row { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   #radioSettings { margin-left: 6px; }
   #radioStatus { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
-  .clock-radio[data-error='1'] #radioStatus { top: 50px; right: 0; width: 200px; height: auto; clip: auto; padding: 8px; color: #ff9a85; background: #222127; border: 1px solid #49414f; border-radius: 8px; font-size: 12px; }
-  #radioSchedule { position: absolute; top: 162px; right: 12px; z-index: 5; width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - 174px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; border: 1px solid #75628e; border-radius: 12px; background: #222127; box-shadow: 0 8px 24px #0008; font-size: 14px; }
+  .clock-radio[data-error='1'] #radioStatus { top: 70px; right: 0; width: 200px; height: auto; clip: auto; padding: 8px; color: #ff9a85; background: #222127; border: 1px solid #49414f; border-radius: 8px; font-size: 12px; }
+  #radioSchedule { position: absolute; top: 232px; right: 12px; z-index: 5; width: 320px; max-width: calc(100% - 24px); max-height: calc(100% - 244px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; border: 1px solid #75628e; border-radius: 12px; background: #222127; box-shadow: 0 8px 24px #0008; font-size: 14px; }
   #radioScheduleClose { float: right; min-height: 44px; min-width: 44px; margin: -8px -8px 4px 4px; padding: 6px; }
   #radioSchedule label { display: block; margin: 0 0 12px; }
   #radioSchedule input[type='time'] { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px; background: #111014; color: #fff; border: 1px solid #75628e; border-radius: 6px; font: inherit; }
@@ -145,7 +145,7 @@
     #bankControls { width: 100%; margin: 6px 0 0; -webkit-justify-content: center; justify-content: center; }
   }
   [data-clock-voice-status] { color: #ff9a85; font-size: 12px; }
-  .clock-voice-controls [data-clock-voice-status] { position: absolute; top: 100px; right: 0; width: 200px; padding: 8px; background: #222127; border: 1px solid #49414f; border-radius: 8px; }
+  .clock-voice-controls [data-clock-voice-status] { position: absolute; top: 140px; right: 0; width: 200px; padding: 8px; background: #222127; border: 1px solid #49414f; border-radius: 8px; }
   #miniMeter { margin: 0 auto; }
   #mainOutput { margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid #4b5147; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; }
   #mainOutput label { min-width: 0; text-align: left; font-size: 12px; font-weight: bold; }
@@ -221,12 +221,12 @@
   #liteSettingsClose { float:right; margin-left:12px; }
   #liteBoot { position:fixed;left:12px;right:12px;top:12px;z-index:100000;padding:16px;background:#22252a;color:#fff;border:1px solid #f0525c;border-radius:10px;font:16px Helvetica,Arial,sans-serif; }
   #liteBoot a { display:inline-block;margin-top:12px;padding:12px;color:#fff;background:#3b3745;border-radius:6px; }
-  #clockInternet { position:absolute;left:12px;top:12px;z-index:4;height:44px;min-height:44px;padding:8px 10px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;border:1px solid #49414f;background:rgba(34,33,39,.9);color:#aab2bd; }
-  #clockInternet svg { width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none; }
+  #clockInternet { position:absolute;left:12px;top:12px;z-index:4;height:64px;min-height:64px;padding:10px 14px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;border:1px solid #49414f;background:rgba(34,33,39,.9);color:#aab2bd; }
+  #clockInternet svg { width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none; }
   #internetBadge { margin-left:7px;font-size:12px;white-space:nowrap; }
   #clockInternet[data-state='ok'] { color:#75d7b4;border-color:#456257; }
   #clockInternet[data-state='error'] { color:#ff8b94;border-color:#98545e; }
-  #internetPanel { position:absolute;left:12px;top:66px;z-index:6;width:330px;max-width:calc(100% - 24px);max-height:calc(100% - 80px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#22262c;border:1px solid #484f5a;border-radius:12px;padding:20px;text-align:left;box-shadow:0 12px 35px rgba(0,0,0,.5);font:14px Helvetica,Arial,sans-serif;color:#eee; }
+  #internetPanel { position:absolute;left:12px;top:86px;z-index:6;width:330px;max-width:calc(100% - 24px);max-height:calc(100% - 100px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#22262c;border:1px solid #484f5a;border-radius:12px;padding:20px;text-align:left;box-shadow:0 12px 35px rgba(0,0,0,.5);font:14px Helvetica,Arial,sans-serif;color:#eee; }
   #internetPanel h3 { margin:0 0 18px;font-size:20px; }
   #internetPanel .net-small { font-size:11px;line-height:1.5;color:#a3abb7; }
   #internetSpeed { display:block;font-size:38px;font-weight:bold;margin:6px 0 16px; }
