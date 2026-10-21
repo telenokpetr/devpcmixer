@@ -6,7 +6,7 @@
   --ok: #53d4b0; --radius: 10px;
 }
 body { line-height: 1.45; }
-html body, .app.online .slot-wrapper, .app.online .card, .app.online .slot, .app.online .side, .app.online .tracks, .app.online > header.bar { background-image: url('/textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
+/* Фон с шестерёнками убран: анимированный фон даёт тема (ThemeBackdrop). */
 :root[data-theme='sliders'] { --bg: #16191a; --panel: #202425; --panel-2: #292e30; --well: #101313; --line: #3a4244; --fg: #f2f0e6; --fg-muted: #a3adaf; --accent: #f4bf45; --accent-hi: #ffda85; --accent-rgb: 244, 191, 69; --on-accent: #171a1b; }
 /* Shared hardware finish on every horizontal fader, in every view and theme. */
 :root .app input[type='range'] {

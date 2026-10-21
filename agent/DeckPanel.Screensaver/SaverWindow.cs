@@ -82,7 +82,7 @@ internal sealed class SaverWindow : Form
         if(ClientSize.Width<20 || ClientSize.Height<20) return;
         _background?.Dispose(); _background=new Bitmap(ClientSize.Width,ClientSize.Height);
         using var g=Graphics.FromImage(_background);g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Color.FromArgb(14,15,18));
-        if(_gears is not null) { using var pattern=new TextureBrush(_gears);g.FillRectangle(pattern,ClientRectangle); }
+        // текстура с шестерёнками убрана: фон остаётся чистым
         var cfg=_feed.Latest?.Settings ?? new ScreensaverConfig(); float pad=Math.Max(6,ClientSize.Width*.012f),gap=pad;
         var hasSide=cfg.ShowAudio || cfg.ShowWeather || cfg.ShowSystem;
         var portrait=hasSide && ClientSize.Width<ClientSize.Height;

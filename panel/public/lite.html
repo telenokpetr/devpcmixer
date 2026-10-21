@@ -191,8 +191,8 @@
   body[data-controls='sliders'] #s-aux { border-top-color: #55a9f4; } body[data-controls='sliders'] #s-aux .fill { background: #55a9f4; }
   body[data-controls='sliders'] #s-mic { border-top-color: #f47d77; } body[data-controls='sliders'] #s-mic .fill { background: #f47d77; }
   @media (max-width: 800px) { #liteAnalog { margin: 10px auto; } #strips { -webkit-flex-shrink: 0; flex-shrink: 0; min-height: 360px; } body { height: auto; min-height: 100%; } }
-  body[data-controls], .strip, header { background-image: url('textures/gears-pattern.svg'); background-size: 480px 480px; background-repeat: repeat; }
-  body[data-legacy-home='1'], body[data-legacy-home='1'] .strip, body[data-legacy-home='1'] header { background-image: url('textures/gears-pattern.png'); }
+  body[data-controls], .strip, header { background-image: none; }
+  body[data-legacy-home='1'], body[data-legacy-home='1'] .strip, body[data-legacy-home='1'] header { background-image: none; }
   #saver, #saver .tile { background-image: none !important; }
   #consoleBody { display: -webkit-flex; display: flex; -webkit-flex: 1; flex: 1; min-height: 0; margin: 0 24px 20px; }
   #consoleBody #strips { margin: 0; min-width: 0; }
@@ -211,15 +211,28 @@
     #utilityColumn #actionPads { padding: 0 0 0 12px; }
   }
   body[data-saver='1'] > header, body[data-saver='1'] > #pair, body[data-saver='1'] > #modes, body[data-saver='1'] > #consoleBody { display: none !important; }
-  .lite-settings { position: fixed; left:0; top:0; right:0; bottom:0; background:rgba(0,0,0,.8); z-index:20; overflow-y:auto; padding:20px; }
-  .lite-settings-card { width:100%; max-width:520px; margin:0 auto; padding:20px; background:#22252a; border:1px solid #3a3f48; border-radius:12px; }
-  .lite-settings-card h2 { margin:0; font-size:22px; }
-  .lite-settings-card h3 { font-size:16px; margin-top:24px; }
-  .lite-settings-card label { display:block; padding:12px 0; }
-  .lite-settings-card input[type='checkbox'] { width:20px; height:20px; vertical-align:middle; margin-right:8px; }
-  .lite-settings-card select { width:100%; margin-top:8px; min-height:44px; background:#181a1f; border:1px solid #3a3f48; border-radius:7px; color:#f4f3f5; padding:8px; }
-  .lite-settings-card p { font-size:13px; line-height:1.6; color:#a3a9b6; }
-  #liteSettingsClose { float:right; margin-left:12px; }
+  .lite-settings { position: fixed; left:0; top:0; right:0; bottom:0; background:#16181c; color:#f4f3f5; z-index:20; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:18px 20px; }
+  .ls-head { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; -webkit-align-items:center; align-items:center; margin-bottom:14px; }
+  .ls-head h1 { margin:0; font-size:26px; } .ls-head p { margin:4px 0 0; color:#a3a9b6; font-size:13px; }
+  .ls-layout { display:-webkit-flex; display:flex; -webkit-align-items:flex-start; align-items:flex-start; }
+  #liteSettingsNav { -webkit-flex:0 0 220px; flex:0 0 220px; margin-right:18px; }
+  #liteSettingsNav button { display:block; width:100%; text-align:left; margin-bottom:6px; padding:12px 14px; min-height:44px; background:#22252a; border:1px solid #3a3f48; border-radius:8px; color:#f4f3f5; font-size:15px; }
+  #liteSettingsNav button.active { background:#3b3745; border-color:#a543f5; }
+  .ls-content { -webkit-flex:1; flex:1; min-width:0; max-width:640px; }
+  .ls-content h2 { margin:0 0 12px; font-size:22px; }
+  .ls-card { margin-bottom:14px; padding:16px 18px; background:#22252a; border:1px solid #3a3f48; border-radius:12px; }
+  .ls-card h3 { font-size:16px; margin:0 0 8px; }
+  .ls-card label { display:block; padding:10px 0; }
+  .ls-card input[type='checkbox'] { width:20px; height:20px; vertical-align:middle; margin-right:8px; }
+  .ls-card input[type='text'], .ls-card input[type='number'], .ls-card input[type='url'], .ls-card select { display:block; width:100%; box-sizing:border-box; margin-top:8px; min-height:44px; background:#181a1f; border:1px solid #3a3f48; border-radius:7px; color:#f4f3f5; padding:8px; }
+  .ls-card button { margin:6px 8px 6px 0; min-height:44px; padding:8px 14px; }
+  .ls-note, .ls-card p { font-size:13px; line-height:1.6; color:#a3a9b6; }
+  .ls-range { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-top:8px; }
+  .ls-range input { -webkit-flex:1; flex:1; margin:0 12px 0 0; } .ls-val { min-width:36px; text-align:right; }
+  .ls-row { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:space-between; justify-content:space-between; padding:6px 0; }
+  .ls-pin { font-size:44px !important; letter-spacing:.2em; color:#fff !important; margin:6px 0 !important; }
+  .ls-link { display:inline-block; margin-top:10px; color:#cd9afa; }
+  @media (max-width: 800px) { .ls-layout { display:block; } #liteSettingsNav { margin:0 0 14px; } #liteSettingsNav button { display:inline-block; width:auto; margin-right:6px; } }
   #liteBoot { position:fixed;left:12px;right:12px;top:12px;z-index:100000;padding:16px;background:#22252a;color:#fff;border:1px solid #f0525c;border-radius:10px;font:16px Helvetica,Arial,sans-serif; }
   #liteBoot a { display:inline-block;margin-top:12px;padding:12px;color:#fff;background:#3b3745;border-radius:6px; }
   #clockInternet { position:absolute;left:12px;top:12px;z-index:4;height:64px;min-height:64px;padding:10px 14px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;border:1px solid #49414f;background:rgba(34,33,39,.9);color:#aab2bd; }
@@ -288,19 +301,31 @@
 </div>
 
 <div id="saver" class="hide"><div id="sbox"></div><span id="saverHealth">Lite 19</span></div>
-<div id="liteSettings" class="lite-settings hide" role="dialog" aria-modal="true" aria-label="Настройки Lite">
-  <div class="lite-settings-card"><button id="liteSettingsClose" aria-label="Закрыть настройки">✕</button><h2>Настройки Lite</h2><p>Сохраняются на этом устройстве.</p>
-    <button id="liteFullSettings" type="button">Все настройки: звук, микрофон, мониторы, погода, радио, клавиши, оформление, профили</button>
-    <p id="liteFullSettingsNote" class="hide">На этом устройстве (iOS 9 и старые браузеры) полная панель не запускается. Откройте её с ПК или телефона по тому же адресу, затем ⚙ → «Настройки».</p>
-    <h3>Тема и часы</h3>
-    <label for="liteTheme">Тема<select id="liteTheme"></select></label>
-    <label for="liteClockStyle">Вид часов на заставке<select id="liteClockStyle"><option value="theme">Из темы: скелетон или G-Shock</option><option value="steampunk">Steampunk: латунь, римские цифры</option><option value="classic">Классика: точки и стрелки</option></select></label>
-    <label for="liteNumerals">Цифры на циферблате<select id="liteNumerals"><option value="roman">Римские</option><option value="arabic">Арабские</option></select></label>
-    <h3>Часы и заставка</h3><label><input id="liteAutoSaver" type="checkbox">Часы после бездействия</label>
-    <label for="liteSaverDelay">Задержка<select id="liteSaverDelay"><option value="30">30 секунд</option><option value="60">1 минута</option><option value="180">3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="1800">30 минут</option></select></label>
-    <h3>Голос и языки</h3><button id="voiceBtn" data-clock-voice="toggle" aria-pressed="false">Включить голос</button> <button id="voicePreviewBtn" data-clock-voice="preview" aria-label="Пример озвучки часов">▶</button><p data-clock-voice-status="1" class="hide" role="status"></p><p>Местное время каждый час с 08:00 до 22:00. Английский и испанский чередуются. В 08:00 и 20:00 — погода.</p>
-    <h3>Радио</h3><button id="liteRadioSchedule" type="button">Расписание радио</button>
-    <p>Кнопка радио — рядом с часами. Общие устройства, погода и заставка Windows настраиваются в обычной панели на ПК.</p>
+<div id="liteSettings" class="lite-settings hide" role="dialog" aria-modal="true" aria-label="Настройки">
+  <div class="ls-head"><div><h1>Настройки</h1><p>Все параметры панели в одном месте</p></div><button id="liteSettingsClose" type="button" aria-label="Закрыть настройки">← Микшер</button></div>
+  <div class="ls-layout">
+    <nav id="liteSettingsNav" aria-label="Разделы настроек"></nav>
+    <div class="ls-content">
+      <h2 id="liteSettingsTitle">Основное</h2>
+      <div data-sec="general"></div><div data-sec="audio"></div><div data-sec="mic"></div><div data-sec="monitors"></div>
+      <div data-sec="clock">
+        <div class="ls-card"><h3>В браузере и на планшете</h3>
+          <label><input id="liteAutoSaver" type="checkbox">Показывать часы после бездействия</label>
+          <label for="liteSaverDelay">Задержка<select id="liteSaverDelay"><option value="30">30 секунд</option><option value="60">1 минута</option><option value="180">3 минуты</option><option value="300">5 минут</option><option value="600">10 минут</option><option value="1800">30 минут</option></select></label>
+          <p class="ls-note">Сохраняется на этом устройстве.</p></div>
+        <div class="ls-card"><h3>Заставка Windows</h3><div id="liteWinSaver"></div></div>
+      </div>
+      <div data-sec="voice"><div class="ls-card"><h3>Почасовая озвучка</h3><button id="voiceBtn" data-clock-voice="toggle" aria-pressed="false">Включить голос</button> <button id="voicePreviewBtn" data-clock-voice="preview" aria-label="Пример озвучки часов">▶</button><p data-clock-voice-status="1" class="hide" role="status"></p><p class="ls-note">Местное время каждый час с 08:00 до 22:00. Английский и испанский чередуются. В 08:00 и 20:00 — погода.</p></div></div>
+      <div data-sec="weather"></div>
+      <div data-sec="radio"><div class="ls-card"><h3>Радио</h3><button id="liteRadioSchedule" type="button">Расписание радио</button><p class="ls-note">Кнопка радио — рядом с часами.</p></div></div>
+      <div data-sec="keys"></div>
+      <div data-sec="design"><div class="ls-card"><h3>Тема и часы</h3>
+        <label for="liteTheme">Тема<select id="liteTheme"></select></label>
+        <label for="liteClockStyle">Вид часов на заставке<select id="liteClockStyle"><option value="theme">Из темы: скелетон или G-Shock</option><option value="steampunk">Steampunk: латунь, римские цифры</option><option value="classic">Классика: точки и стрелки</option></select></label>
+        <label for="liteNumerals">Цифры на циферблате<select id="liteNumerals"><option value="roman">Римские</option><option value="arabic">Арабские</option></select></label>
+        <label><input id="liteAnimatedBg" type="checkbox">Анимированный фон темы</label></div></div>
+      <div data-sec="profiles"></div><div data-sec="obs"></div><div data-sec="connect"></div>
+    </div>
   </div>
 </div>
 
@@ -308,6 +333,7 @@
 <script src="/idle-clock.js?v=2"></script>
 <script src="/saver-settings.js?v=1"></script>
 <script src="/clocks.js?v=1"></script>
+<script src="/lite-settings.js?v=1"></script>
 <script src="/backdrop.js?v=1"></script>
 <script src="/facts.js?v=1"></script>
 <script src="/saver-panels.js?v=1"></script>
@@ -480,27 +506,21 @@
     applyLiteTheme(); if (typeof refreshFace === 'function') refreshFace();
   }, false);
   $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
+  $('liteAnimatedBg').addEventListener('change', function () { writeDesign({ animatedBg: this.checked }); applyLiteTheme(); if (typeof syncBackdrop === 'function') syncBackdrop(); }, false);
   $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
-  // «Все настройки»: полная панель (раздел «Настройки»). Старые браузеры её не запускают, поэтому показываем подсказку
-  $('liteFullSettings').addEventListener('click', function () {
-    var modern = typeof window.Proxy !== 'undefined' && typeof window.fetch !== 'undefined';
-    if (!modern) { show('liteFullSettingsNote', true); return; }
-    if (embeddedSaver) { window.parent.postMessage({ type: 'deckpanel:settings-open', section: 'general' }, location.origin); return; }
-    location.href = '/?view=settings';
-  }, false);
   $('liteRadioSchedule').addEventListener('click', function () { closeLiteSettings(); var b = $('radioSettings'); if (b && b.click) b.setAttribute('data-open-schedule', '1'), b.click(); }, false);
 
   var settingsFocus = null;
+  if (window.DPLiteSettings) DPLiteSettings.init({ send: function (o) { send(o); }, getMixer: function () { return mixer; }, getSnapshot: function () { return snapshot; } });
   $('liteSettingsBtn').addEventListener('click', function () {
-    // современные браузеры: сразу полная панель настроек; старые (iOS 9) показывают упрощённое окно ниже
-    if (typeof window.Proxy !== 'undefined' && typeof window.fetch !== 'undefined' && !embeddedSaver && !/[?&]liteSettings=1/.test(location.search)) { location.href = '/?view=settings'; return; }
     var design = readDesign();
     $('liteTheme').value = design.scheme || 'studio';
     $('liteClockStyle').value = design.saverStyle === 'theme' || design.saverStyle === 'classic' ? design.saverStyle : (design.saverStyle ? 'steampunk' : 'steampunk');
     $('liteNumerals').value = design.numerals === 'arabic' ? 'arabic' : 'roman';
     var preferences = saverPreferences.get();
     $('liteAutoSaver').checked = preferences.automatic; $('liteSaverDelay').value = String(preferences.delaySeconds);
-    settingsFocus = document.activeElement; show('liteSettings', true); $('liteSettingsClose').focus();
+    $('liteAnimatedBg').checked = design.animatedBg !== false;
+    settingsFocus = document.activeElement; show('liteSettings', true); if (window.DPLiteSettings) DPLiteSettings.open('general'); $('liteSettingsClose').focus();
   }, false);
   function closeLiteSettings() { show('liteSettings', false); if (settingsFocus && settingsFocus.focus) settingsFocus.focus(); }
   $('liteSettingsClose').addEventListener('click', closeLiteSettings, false);
@@ -667,6 +687,7 @@
 
   function handle(msg) {
     recoverSaverClock();
+    if (window.DPLiteSettings) DPLiteSettings.onMessage(msg);
     if (msg.type === 'welcome') {
       agentName = msg.agent && msg.agent.name ? msg.agent.name : '';
       $('title').textContent = agentName || 'DeckPanel';
