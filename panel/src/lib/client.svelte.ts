@@ -71,6 +71,7 @@ export class PanelClient {
   snapshot = $state<SnapshotMsg | null>(null)
   lastError = $state('')
   pairError = $state('')
+  pinLocked = $state(false)
   latencyMs = $state<number | null>(null)
 
   // Метрики системы. history хранит последние HISTORY_LENGTH значений по каждой метрике для графиков.
@@ -178,6 +179,7 @@ export class PanelClient {
 
   pair(pin: string) {
     this.pairError = ''
+    this.pinLocked = false
     this.send({ type: 'pair', pin: pin.trim(), clientName: this.clientName })
   }
 
@@ -733,7 +735,10 @@ export class PanelClient {
         if (!msg.success && msg.error) this.lastError = msg.error
         break
       case 'error':
-        if (msg.code.startsWith('pin_')) this.pairError = msg.message
+        if (msg.code.startsWith('pin_')) {
+          this.pairError = msg.message
+          this.pinLocked = msg.code === 'pin_locked'
+        }
         else this.lastError = msg.message
         break
     }
