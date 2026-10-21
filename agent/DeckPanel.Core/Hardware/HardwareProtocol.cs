@@ -23,6 +23,7 @@ public enum HardwareCommandType
     Ping,
     Hello,
     Json,
+    MicFrame,
 }
 
 public sealed record HardwareCommand(
@@ -30,7 +31,8 @@ public sealed record HardwareCommand(
     int Index = -1,
     int Delta = 0,
     string? StringParam = null,
-    JsonDocument? JsonDoc = null);
+    JsonDocument? JsonDoc = null,
+    short[]? Samples = null);
 
 /// <summary>
 /// Разборщик и генератор команд компактного аппаратного протокола DeckPanel (Serial / UART / Bluetooth / Wi-Fi).
@@ -86,6 +88,14 @@ public static class HardwareProtocol
             case "PROFILE_PREV" or "PREV_PROFILE":
                 return new HardwareCommand(HardwareCommandType.ProfilePrev);
 
+            case "MIC" when parts.Length == 2:
+            {
+                var samples = HardwareMic.DecodeFrame(parts[1]);
+                return samples is null
+                    ? new HardwareCommand(HardwareCommandType.Unknown)
+                    : new HardwareCommand(HardwareCommandType.MicFrame, Samples: samples);
+            }
+
             case "PAGE" when parts.Length > 1:
                 return new HardwareCommand(HardwareCommandType.PageSet, StringParam: parts[1]);
 
@@ -129,6 +139,9 @@ public static class HardwareProtocol
     {
         switch (cmd.Type)
         {
+            case HardwareCommandType.MicFrame:
+                return null; // звук обрабатывает мост, до микшера он не доходит
+
             case HardwareCommandType.Ping:
                 return "PONG";
 

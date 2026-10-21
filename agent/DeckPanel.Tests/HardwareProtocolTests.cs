@@ -9,7 +9,7 @@ namespace DeckPanel.Tests;
 
 public class HardwareProtocolTests
 {
-    private sealed class FakeHandler : IActionHandler
+    internal sealed class FakeHandler : IActionHandler
     {
         public List<(string Type, IReadOnlyDictionary<string, string> Params)> Executions { get; } = new();
         public IReadOnlyList<ActionDescriptor> Descriptors { get; } = new[]
@@ -41,7 +41,7 @@ public class HardwareProtocolTests
         public void Dispose() { }
     }
 
-    private static (AgentState, MixerService, ActionsService, FakeHandler) CreateSetup()
+    internal static (AgentState, MixerService, ActionsService, FakeHandler) CreateSetup()
     {
         var cfg = new AgentConfig();
         var prof = new Profile

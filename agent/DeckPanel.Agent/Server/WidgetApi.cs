@@ -90,6 +90,20 @@ internal static class WidgetApi
             return Results.Json(await Snapshot(mixer, actions, metrics, monitors, tools));
         });
 
+        // Голосовой помощник (Ирина): присылает распознанную фразу, агент выполняет её и возвращает короткий ответ для озвучки.
+        // Доступ по тому же токену устройства, что и у виджета: пройдите подключение по PIN один раз.
+        var voice = new DeckPanel.Core.Voice.VoiceExecutor(state, mixer, actions);
+        app.MapPost("/api/voice", async (HttpContext ctx) =>
+        {
+            if (!Authorized(ctx, state, pairing)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+            var body = await ReadJson(ctx);
+            var phrase = body?.TryGetProperty("phrase", out var p) == true ? p.GetString() : null;
+            if (string.IsNullOrWhiteSpace(phrase) || phrase.Length > 300)
+                return Results.Json(new { error = "bad_request", message = "Нужна фраза phrase (до 300 символов)" }, statusCode: StatusCodes.Status400BadRequest);
+            var result = await voice.ExecuteAsync(phrase);
+            return Results.Json(new { ok = result.Success, reply = result.Reply });
+        });
+
         app.MapGet("/api/widget/state", async (HttpContext ctx) =>
             Authorized(ctx, state, pairing)
                 ? Results.Json(await Snapshot(mixer, actions, metrics, monitors, tools))

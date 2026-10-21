@@ -31,6 +31,9 @@
 // ----------------------------------------------------------------------------
 #define ENABLE_OLED_DISPLAY  1   // 1 = SSD1306 128x64 I2C OLED enabled, 0 = Serial only
 #define ENABLE_NEOPIXEL_LEDS 0   // 1 = WS2812B RGB LEDs enabled, 0 = disabled
+#ifndef ENABLE_MIC_I2S
+  #define ENABLE_MIC_I2S     0   // 1 = микрофон INMP441 (I2S) для голосового помощника; только ESP32-S3 (окружение esp32s3mic)
+#endif
 
 // ----------------------------------------------------------------------------
 // Карта пинов. Все назначения в одном месте, на каждой плате свои допустимые GPIO.
@@ -53,6 +56,91 @@
   #define PIN_NEOPIXEL       2
   #define ENCODER_PIN_TABLE { {18, 19, 23}, {25, 26, 27}, {32, 33, 14}, {16, 17, 13} }   // {A, B, кнопка}
   #define ACTION_PIN_TABLE  { 4, 5, 15, 12 }
+#endif
+
+// ----------------------------------------------------------------------------
+// Микрофон I2S (INMP441): 16 кГц, моно. Агент включает поток командой MIC_ON и выключает MIC_OFF.
+// Звук уходит строками "MIC <base64 из 320 отсчётов int16>" каждые 20 мс. Только для ESP32-S3: на классическом ESP32 нет
+// свободных выходных GPIO под BCLK и WS. Подключение INMP441: SCK -> BCLK, WS -> WS, SD -> SD, L/R -> GND, VDD -> 3V3, GND -> GND.
+// ----------------------------------------------------------------------------
+#if ENABLE_MIC_I2S
+  #if !CONFIG_IDF_TARGET_ESP32S3
+    #error "ENABLE_MIC_I2S поддерживается только на ESP32-S3"
+  #endif
+  #include "driver/i2s.h"
+  #define PIN_MIC_BCLK 17
+  #define PIN_MIC_WS   18
+  #define PIN_MIC_SD   21
+  #define MIC_PORT     I2S_NUM_0
+  #define MIC_FRAME    320               // отсчётов в кадре (20 мс при 16 кГц)
+  bool micStreaming = false;
+  int16_t micFrame[MIC_FRAME];
+  int micFrameFill = 0;
+
+  void micInit() {
+    i2s_config_t cfg = {};
+    cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
+    cfg.sample_rate = 16000;
+    cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
+    cfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+    cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+    cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
+    cfg.dma_buf_count = 6;
+    cfg.dma_buf_len = 160;
+    cfg.use_apll = false;
+    i2s_pin_config_t pins = {};
+    pins.mck_io_num = I2S_PIN_NO_CHANGE;
+    pins.bck_io_num = PIN_MIC_BCLK;
+    pins.ws_io_num = PIN_MIC_WS;
+    pins.data_out_num = I2S_PIN_NO_CHANGE;
+    pins.data_in_num = PIN_MIC_SD;
+    if (i2s_driver_install(MIC_PORT, &cfg, 0, NULL) == ESP_OK) {
+      i2s_set_pin(MIC_PORT, &pins);
+      i2s_zero_dma_buffer(MIC_PORT);
+    }
+  }
+
+  static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+  void micSendFrame() {
+    const uint8_t* raw = (const uint8_t*)micFrame;
+    const int n = MIC_FRAME * 2;               // 640 байт, кратно 3 не является: добиваем символами '='
+    static char out[(((MIC_FRAME * 2) + 2) / 3) * 4 + 8];
+    int o = 0;
+    for (int i = 0; i < n; i += 3) {
+      uint32_t v = (uint32_t)raw[i] << 16;
+      if (i + 1 < n) v |= (uint32_t)raw[i + 1] << 8;
+      if (i + 2 < n) v |= raw[i + 2];
+      out[o++] = B64[(v >> 18) & 63];
+      out[o++] = B64[(v >> 12) & 63];
+      out[o++] = (i + 1 < n) ? B64[(v >> 6) & 63] : '=';
+      out[o++] = (i + 2 < n) ? B64[v & 63] : '=';
+    }
+    out[o] = '\0';
+    Serial.print("MIC ");
+    Serial.println(out);
+  }
+
+  // Забирает готовые отсчёты из DMA без ожидания и отправляет полный кадр
+  void micPump() {
+    if (!micStreaming) return;
+    int32_t chunk[64];
+    size_t got = 0;
+    while (i2s_read(MIC_PORT, chunk, sizeof(chunk), &got, 0) == ESP_OK && got > 0) {
+      int count = got / sizeof(int32_t);
+      for (int i = 0; i < count; i++) {
+        // INMP441 отдаёт 24 бита в старших разрядах 32-битного слова; >>14 даёт 16 бит с запасом усиления
+        int32_t v = chunk[i] >> 14;
+        if (v > 32767) v = 32767;
+        if (v < -32768) v = -32768;
+        micFrame[micFrameFill++] = (int16_t)v;
+        if (micFrameFill == MIC_FRAME) {
+          micSendFrame();
+          micFrameFill = 0;
+        }
+      }
+    }
+  }
 #endif
 
 #if ENABLE_OLED_DISPLAY
@@ -263,6 +351,11 @@ void processSerialLine(char* line) {
     return;
   }
 
+#if ENABLE_MIC_I2S
+  if (strcmp(line, "MIC_ON") == 0) { micStreaming = true; micFrameFill = 0; return; }
+  if (strcmp(line, "MIC_OFF") == 0) { micStreaming = false; return; }
+#endif
+
   // 2. WELCOME DeckPanel <version>
   if (strncmp(line, "WELCOME", 7) == 0) {
     Serial.println("DECKPANEL_HW_OK ESP32");
@@ -449,6 +542,9 @@ void scanButtons() {
 void setup() {
   Serial.begin(115200);
   delay(100);
+#if ENABLE_MIC_I2S
+  micInit();
+#endif
 
   // Initialize tracks defaults
   for (int i = 0; i < 4; i++) {
@@ -507,6 +603,9 @@ void loop() {
   // 1. Scan Inputs
   scanEncoders();
   scanButtons();
+#if ENABLE_MIC_I2S
+  micPump();
+#endif
 
   // 2. Read Incoming Serial Commands from DeckPanel Agent
   static char serialBuf[128];

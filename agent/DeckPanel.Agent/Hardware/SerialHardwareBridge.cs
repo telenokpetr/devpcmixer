@@ -25,6 +25,7 @@ public sealed class SerialHardwareBridge : BackgroundService
     private readonly ILogger<SerialHardwareBridge> _log;
 
     private SerialPort? _port;
+    private DeckPanel.Core.Hardware.IHardwareMicSink? _micSink;
     private readonly object _writeLock = new();
     private DateTimeOffset _lastVuSent = DateTimeOffset.MinValue;
     private static readonly TimeSpan VuThrottle = TimeSpan.FromMilliseconds(40); // 25 Гц
@@ -77,6 +78,11 @@ public sealed class SerialHardwareBridge : BackgroundService
                         if (!string.IsNullOrWhiteSpace(line))
                         {
                             var cmd = HardwareProtocol.ParseLine(line);
+                            if (cmd.Type == HardwareCommandType.MicFrame)
+                            {
+                                if (hwCfg.Mic.Enabled && cmd.Samples is { } samples) _micSink?.Write(samples);
+                                continue;
+                            }
                             var reply = await HardwareProtocol.ExecuteCommandAsync(
                                 cmd, _state, _mixer, _actions, hwCfg.VolumeStep, stoppingToken);
 
@@ -184,6 +190,10 @@ public sealed class SerialHardwareBridge : BackgroundService
             _vuSubscribed = true;
         }
         SendLine($"WELCOME DeckPanel {_state.Version}");
+        var micCfg = _state.Config.Hardware.Mic;
+        micCfg.Clamp();
+        if (micCfg.Enabled && _micSink is null) _micSink = new EspMicOutput(micCfg, _log);
+        SendLine(micCfg.Enabled ? DeckPanel.Core.Hardware.HardwareMic.StartCommand : DeckPanel.Core.Hardware.HardwareMic.StopCommand);
         SyncAllTracks();
     }
 

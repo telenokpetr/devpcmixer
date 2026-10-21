@@ -44,6 +44,9 @@ public sealed class HardwareConfig
     public string PortName { get; set; } = "auto";
     public int BaudRate { get; set; } = 115200;
     public double VolumeStep { get; set; } = 2.0;
+
+    /// <summary>Микрофон на консоли ESP32-S3 (I2S): звук идёт на виртуальный кабель для голосового помощника.</summary>
+    public Hardware.HardwareMicConfig Mic { get; set; } = new();
 }
 
 /// <summary>Настройки мониторов и сохранённые профили дисплеев.</summary>
