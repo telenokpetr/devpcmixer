@@ -5,6 +5,7 @@
 (function (global) {
   'use strict';
   var doc = global.document, queue = [], audio = null, busy = false, unlocked = false, opts = {}, box = null, watchdog = null;
+  var pending = [], mark = null, markTimer = null, soundTimer = null, blinkTimer = null;
   var COLORS = { info: '#3a6ea5', warning: '#d6a21a', critical: '#d9434d' };
 
   function wavUri(freq, ms, volume) {
@@ -71,11 +72,47 @@
     if (title) { h = doc.createElement('div'); h.style.cssText = 'font-weight:bold;font-size:18px;margin-bottom:4px'; h.textContent = title; b.appendChild(h); }
     if (text) { p = doc.createElement('div'); p.style.cssText = 'color:#d0d3da'; p.textContent = text; b.appendChild(p); }
     function close() { if (b.parentNode) b.parentNode.removeChild(b); }
-    b.addEventListener('click', close, false);
-    b.addEventListener('touchend', function (e) { e.preventDefault(); close(); }, false);
+    function tap() { close(); if (level !== 'info') acknowledge(); }
+    b.addEventListener('click', tap, false);
+    b.addEventListener('touchend', function (e) { e.preventDefault(); tap(); }, false);
     var c = container(); c.appendChild(b);
     while (c.childNodes.length > 3) c.removeChild(c.firstChild);
     if (!sticky) global.setTimeout(close, 15000);
+  }
+
+  // Пока важное предупреждение не подтверждено: жёлтый «!» мигает на экране раз в 10 секунд и раз в минуту звучит сигнал.
+  // Подтверждение: касание баннера или места, где мигает знак.
+  function ensureMark() {
+    if (mark) return mark;
+    mark = doc.createElement('div'); mark.id = 'liteAlertMark'; mark.setAttribute('role', 'button'); mark.setAttribute('aria-label', 'Непрочитанное предупреждение: коснитесь, чтобы подтвердить');
+    mark.style.cssText = 'position:fixed;right:16px;top:16px;z-index:41;width:56px;height:56px;border-radius:28px;background:#f2c200;color:#1a1500;font:bold 38px/56px Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 18px rgba(242,194,0,.8);opacity:0;display:none;-webkit-transition:opacity .15s;transition:opacity .15s;cursor:pointer';
+    mark.textContent = '!';
+    mark.addEventListener('click', acknowledge, false);
+    mark.addEventListener('touchend', function (e) { e.preventDefault(); acknowledge(); }, false);
+    doc.body.appendChild(mark); return mark;
+  }
+  function flash() {
+    if (!pending.length) return;
+    var m = ensureMark(), n = 0;
+    global.clearInterval(blinkTimer);
+    blinkTimer = global.setInterval(function () {                // около двух секунд морганий
+      m.style.opacity = n % 2 === 0 ? '1' : '0.15'; n++;
+      if (n > 5) { global.clearInterval(blinkTimer); blinkTimer = null; m.style.opacity = '0'; }
+    }, 350);
+  }
+  function startReminders() {
+    if (markTimer) return;
+    ensureMark().style.display = 'block';      // невидимый между морганиями, но касание по нему подтверждает предупреждение
+    flash();
+    markTimer = global.setInterval(flash, 10000);
+    soundTimer = global.setInterval(function () { if (pending.length) enqueue(beep('warning'), false); }, 60000);
+  }
+  function acknowledge() {
+    pending = [];
+    global.clearInterval(markTimer); global.clearInterval(soundTimer); global.clearInterval(blinkTimer);
+    markTimer = soundTimer = blinkTimer = null;
+    if (mark) { mark.style.opacity = '0'; mark.style.display = 'none'; }
+    if (box) while (box.firstChild) box.removeChild(box.firstChild);
   }
 
   function onMessage(msg) {
@@ -85,11 +122,12 @@
     } else if (msg.type === 'alert') {
       banner(msg.level, msg.title, msg.text, msg.level === 'critical');
       enqueue(beep(msg.level), true);
+      if (msg.level !== 'info') { pending.push(msg.id || String(pending.length)); startReminders(); }
     }
   }
   function init(options) {
     opts = options || {};
     ['touchend', 'click', 'keydown'].forEach(function (name) { doc.addEventListener(name, unlock, true); });
   }
-  global.DPLiteAlerts = { init: init, onMessage: onMessage, unlock: unlock, test: function () { onMessage({ type: 'alert', level: 'info', title: 'Проверка', text: 'Предупреждения работают' }); } };
+  global.DPLiteAlerts = { init: init, onMessage: onMessage, unlock: unlock, acknowledge: acknowledge, pendingCount: function () { return pending.length; }, test: function () { onMessage({ type: 'alert', level: 'info', title: 'Проверка', text: 'Предупреждения работают' }); } };
 })(window);
