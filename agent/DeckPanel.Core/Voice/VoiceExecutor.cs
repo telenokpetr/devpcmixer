@@ -13,12 +13,17 @@ public sealed class VoiceExecutor
     private readonly AgentState _state;
     private readonly MixerService _mixer;
     private readonly ActionsService _actions;
+    private readonly DeckPanel.Core.Metrics.MetricsService? _metrics;
+    private readonly DeckPanel.Core.Weather.WeatherService? _weather;
 
-    public VoiceExecutor(AgentState state, MixerService mixer, ActionsService actions)
+    public VoiceExecutor(AgentState state, MixerService mixer, ActionsService actions,
+        DeckPanel.Core.Metrics.MetricsService? metrics = null, DeckPanel.Core.Weather.WeatherService? weather = null)
     {
         _state = state;
         _mixer = mixer;
         _actions = actions;
+        _metrics = metrics;
+        _weather = weather;
     }
 
     public async Task<VoiceResult> ExecuteAsync(string? phrase, CancellationToken ct = default)
@@ -89,8 +94,128 @@ public sealed class VoiceExecutor
 
             case VoiceIntentKind.NextDisplay:
                 return await Action("monitor.cursor_next", "Курсор перенесён", ct);
+
+            // Пауза и «продолжить» переключают один и тот же ключ, поэтому смотрим на состояние плеера: «пауза» на уже стоящем плеере ничего не нажимает
+            case VoiceIntentKind.MediaPause:
+                return _actions.Media is { IsPlaying: false }
+                    ? new VoiceResult(true, "Уже на паузе")
+                    : await Action("media.play_pause", "Пауза", ct);
+
+            case VoiceIntentKind.MediaPlay:
+                return _actions.Media is { IsPlaying: true }
+                    ? new VoiceResult(true, "Уже играет")
+                    : await Action("media.play_pause", "Продолжаю", ct);
+
+            case VoiceIntentKind.MediaNext:
+                return await Action("media.next", "Следующий трек", ct);
+
+            case VoiceIntentKind.MediaPrev:
+                return await Action("media.prev", "Предыдущий трек", ct);
+
+            case VoiceIntentKind.Weather:
+                return WeatherReply();
+
+            case VoiceIntentKind.Status:
+                return await StatusReply(intent.Text!, ct);
+
+            case VoiceIntentKind.ObsStream:
+            {
+                var obs = _actions.Obs;
+                if (obs is not { Connected: true }) return new VoiceResult(false, "OBS не подключён");
+                var want = intent.Value == 1;
+                if (obs.Streaming == want) return new VoiceResult(true, want ? "Трансляция уже идёт" : "Трансляция уже остановлена");
+                return await Action("obs.stream_toggle", want ? "Запускаю трансляцию" : "Останавливаю трансляцию", ct);
+            }
+
+            case VoiceIntentKind.ObsRecord:
+            {
+                var obs = _actions.Obs;
+                if (obs is not { Connected: true }) return new VoiceResult(false, "OBS не подключён");
+                var want = intent.Value == 1;
+                if (obs.Recording == want) return new VoiceResult(true, want ? "Запись уже идёт" : "Запись уже остановлена");
+                return await Action("obs.record_toggle", want ? "Начинаю запись" : "Останавливаю запись", ct);
+            }
+
+            case VoiceIntentKind.ObsScene:
+            {
+                var obs = _actions.Obs;
+                if (obs is not { Connected: true }) return new VoiceResult(false, "OBS не подключён");
+                var wanted = intent.Text!.Replace('ё', 'е');
+                var scene = obs.Scenes.FirstOrDefault(s => s.Replace('ё', 'е').Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                    ?? obs.Scenes.FirstOrDefault(s => s.Replace('ё', 'е').Contains(wanted, StringComparison.OrdinalIgnoreCase) || wanted.Contains(s.Replace('ё', 'е'), StringComparison.OrdinalIgnoreCase));
+                return scene is null ? new VoiceResult(false, "Не нашёл такую сцену") : await Action("obs.scene", $"Сцена {scene}", ct, ("scene", scene));
+            }
+
+            case VoiceIntentKind.MicPreset:
+                return await Action("micfx.preset", $"Микрофон: {DeckPanel.Core.Mic.MicPresets.Title(intent.Text!).ToLowerInvariant()}", ct, ("preset", intent.Text!));
         }
         return new VoiceResult(false, "Не понял команду");
+    }
+
+    /// <summary>Число с существительным в нужной форме: 1 градус, 2 градуса, 5 градусов.</summary>
+    public static string Plural(long n, string one, string few, string many)
+    {
+        var a = Math.Abs(n) % 100;
+        var b = a % 10;
+        return a is > 10 and < 20 ? many : b == 1 ? one : b is >= 2 and <= 4 ? few : many;
+    }
+
+    public static string SignedDegrees(double value)
+    {
+        var n = (int)Math.Round(value);
+        var sign = n > 0 ? "плюс " : n < 0 ? "минус " : "";
+        return $"{sign}{Math.Abs(n)}";
+    }
+
+    private VoiceResult WeatherReply()
+    {
+        var w = _weather?.Current;
+        if (w is null) return new VoiceResult(false, "Погода пока не загружена");
+        var condition = DeckPanel.Core.Weather.WeatherCodes.Describe(w.Code) switch
+        {
+            "CLEAR" => "ясно", "MOSTLY CLEAR" => "малооблачно", "CLOUDY" => "облачно", "OVERCAST" => "пасмурно", "FOG" => "туман",
+            "DRIZZLE" => "морось", "RAIN" => "дождь", "SHOWERS" => "ливень", "SNOW" => "снег", "STORM" => "гроза", _ => "",
+        };
+        var parts = new List<string> { $"{w.City} сейчас {SignedDegrees(w.Temperature)} {Plural((long)Math.Round(Math.Abs(w.Temperature)), "градус", "градуса", "градусов")}" };
+        if (condition.Length > 0) parts.Add(condition);
+        if (w.WindSpeed >= 0.5) parts.Add($"ветер {Math.Round(w.WindSpeed)} {Plural((long)Math.Round(w.WindSpeed), "метр", "метра", "метров")} в секунду");
+        if (w.FeelsLike is { } feels && Math.Abs(feels - w.Temperature) >= 2) parts.Add($"ощущается как {SignedDegrees(feels)}");
+        return new VoiceResult(true, string.Join(", ", parts));
+    }
+
+    private async Task<VoiceResult> StatusReply(string what, CancellationToken ct)
+    {
+        if (_metrics is null) return new VoiceResult(false, "Показатели недоступны");
+        DeckPanel.Core.Metrics.MetricsSample? sample;
+        _metrics.Subscribe();
+        try { sample = _metrics.Last ?? await _metrics.WaitForSampleAsync(TimeSpan.FromSeconds(3), ct); }
+        finally { _metrics.Unsubscribe(); }
+        double? Get(string key) => sample is not null && sample.Values.TryGetValue(key, out var v) ? v : null;
+        string Percent(double v) => $"{Math.Round(v)} {Plural((long)Math.Round(v), "процент", "процента", "процентов")}";
+        switch (what)
+        {
+            case "cpu_temp" when Get(DeckPanel.Core.Metrics.MetricCatalog.CpuTemp) is { } t:
+                return new VoiceResult(true, $"Процессор {Math.Round(t)} {Plural((long)Math.Round(t), "градус", "градуса", "градусов")}");
+            case "gpu_temp" when Get(DeckPanel.Core.Metrics.MetricCatalog.GpuTemp) is { } t:
+                return new VoiceResult(true, $"Видеокарта {Math.Round(t)} {Plural((long)Math.Round(t), "градус", "градуса", "градусов")}");
+            case "cpu_load" when Get(DeckPanel.Core.Metrics.MetricCatalog.CpuLoad) is { } l:
+                return new VoiceResult(true, $"Процессор загружен на {Percent(l)}");
+            case "gpu_load" when Get(DeckPanel.Core.Metrics.MetricCatalog.GpuLoad) is { } l:
+                return new VoiceResult(true, $"Видеокарта загружена на {Percent(l)}");
+            case "ram" when Get(DeckPanel.Core.Metrics.MetricCatalog.RamLoad) is { } l:
+            {
+                var used = Get(DeckPanel.Core.Metrics.MetricCatalog.RamUsed);
+                return new VoiceResult(true, used is { } u ? $"Занято {Percent(l)} памяти, {Math.Round(u, 1)} гигабайта" : $"Занято {Percent(l)} памяти");
+            }
+            case "net" when Get(DeckPanel.Core.Metrics.MetricCatalog.NetDown) is { } down:
+            {
+                var up = Get(DeckPanel.Core.Metrics.MetricCatalog.NetUp) ?? 0;
+                return new VoiceResult(true, $"Скачивание {Math.Round(down / 1048576, 1)} мегабайта в секунду, отдача {Math.Round(up / 1048576, 1)}");
+            }
+            case "disk" when Get(DeckPanel.Core.Metrics.MetricCatalog.DiskUsedPrefix + "C") is { } d:
+                return new VoiceResult(true, $"Диск C занят на {Percent(d)}");
+        }
+        return new VoiceResult(false, "Нет данных по этому показателю");
     }
 
     private VoiceResult SetVolume(string? channel, int value)

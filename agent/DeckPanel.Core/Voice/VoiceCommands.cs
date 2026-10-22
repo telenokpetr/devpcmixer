@@ -21,6 +21,16 @@ public enum VoiceIntentKind
     BlackScreen,    // чёрный экран
     Release,        // верни экран
     NextDisplay,    // курсор на следующий экран
+    MediaPause,     // пауза | поставь на паузу | останови музыку
+    MediaPlay,      // продолжи | сними с паузы | возобнови
+    MediaNext,      // следующий трек
+    MediaPrev,      // предыдущий трек
+    Weather,        // какая погода | что на улице
+    Status,         // температура процессора | загрузка видеокарты | сколько памяти | скорость интернета | места на диске (Text: cpu_temp, ...)
+    ObsStream,      // начни | останови стрим (Value: 1 или 0)
+    ObsRecord,      // начни | останови запись (Value: 1 или 0)
+    ObsScene,       // сцена <название> (Text: название)
+    MicPreset,      // микрофон стрим | звонок | подкаст | чистый (Text: набор)
 }
 
 /// <summary>Распознанное намерение. Channel: идентификатор канала микшера или null для основной громкости. Value: число или направление (+1/-1).</summary>
@@ -62,6 +72,38 @@ public static class VoiceCommands
                 Has(text, @"только (основн|главн|первый|компьютер)|один экран") ? "internal" : null;
             if (mode is not null) return new VoiceIntent(VoiceIntentKind.Topology, Text: mode);
         }
+
+        // Погода и состояние ПК: вопросы, на которые помощник отвечает числами
+        if (Has(text, @"погод|что на улиц|сколько градусов на улиц|какая температура на улиц|на улице (тепло|холодно)|нужен ли зонт|будет ли дожд"))
+            return new VoiceIntent(VoiceIntentKind.Weather);
+        if (Has(text, @"температур\w* (процессор|цп|cpu)|(процессор|цп) (горяч|греет|перегре)")) return new VoiceIntent(VoiceIntentKind.Status, Text: "cpu_temp");
+        if (Has(text, @"температур\w* (видеокарт|гпу|gpu)|(видеокарт|гпу) (горяч|греет|перегре)")) return new VoiceIntent(VoiceIntentKind.Status, Text: "gpu_temp");
+        if (Has(text, @"(загрузк|нагрузк)\w* (процессор|цп|cpu)|насколько загружен процессор")) return new VoiceIntent(VoiceIntentKind.Status, Text: "cpu_load");
+        if (Has(text, @"(загрузк|нагрузк)\w* (видеокарт|гпу|gpu)|насколько загружена видеокарт")) return new VoiceIntent(VoiceIntentKind.Status, Text: "gpu_load");
+        if (Has(text, @"(сколько|много|мало).*(памяти|оперативк|озу)|(памят|оперативк|озу)\w* (свобод|занят|осталось)|загрузк\w* памяти")) return new VoiceIntent(VoiceIntentKind.Status, Text: "ram");
+        if (Has(text, @"скорост\w* (интернет|сети|скачивани)|насколько быстр\w* интернет|как интернет")) return new VoiceIntent(VoiceIntentKind.Status, Text: "net");
+        if (Has(text, @"(сколько|мало|много).*(места|свободно).*диск|места на диске|диск (заполнен|забит)")) return new VoiceIntent(VoiceIntentKind.Status, Text: "disk");
+
+        // OBS: «начни» и «останови» считаются от текущего состояния, повторная команда ничего не ломает
+        if (Has(text, @"(запусти|начни|включи|стартуй|пусти) (трансляци|стрим|эфир)")) return new VoiceIntent(VoiceIntentKind.ObsStream, Value: 1);
+        if (Has(text, @"(останови|заверши|выключи|прекрати|закончи) (трансляци|стрим|эфир)")) return new VoiceIntent(VoiceIntentKind.ObsStream, Value: 0);
+        if (Has(text, @"(запусти|начни|включи|стартуй) запис")) return new VoiceIntent(VoiceIntentKind.ObsRecord, Value: 1);
+        if (Has(text, @"(останови|заверши|выключи|прекрати|закончи) запис")) return new VoiceIntent(VoiceIntentKind.ObsRecord, Value: 0);
+        var scene = Regex.Match(text, @"\bсцен\w*\s+(.+)$");
+        if (scene.Success && Has(text, @"^(переключи|включи|покажи|поставь|выбери|сцена)")) return new VoiceIntent(VoiceIntentKind.ObsScene, Text: scene.Groups[1].Value.Trim());
+
+        // Наборы обработки микрофона
+        if (Has(text, @"микрофон|обработк|шумодав|шумоподавл"))
+        {
+            var preset = Has(text, @"стрим") ? "stream" : Has(text, @"звонок|созвон|звонк") ? "call" : Has(text, @"подкаст") ? "podcast" : Has(text, @"чист|без обработк|по умолчанию") ? "clean" : null;
+            if (preset is not null) return new VoiceIntent(VoiceIntentKind.MicPreset, Text: preset);
+        }
+
+        // Плеер: «включи музыку» остаётся включением звука музыки, поэтому для запуска нужны «продолжи», «сними с паузы», «воспроизведи»
+        if (Has(text, @"следующ\w* (трек|песн|композици|клип|видео)|пропусти (трек|песн|композици)|переключи (трек|песн)|дальше (трек|песн)")) return new VoiceIntent(VoiceIntentKind.MediaNext);
+        if (Has(text, @"предыдущ\w* (трек|песн|композици|клип|видео)|прошл\w* (трек|песн|композици)|верни (трек|песн)|назад (трек|песн)")) return new VoiceIntent(VoiceIntentKind.MediaPrev);
+        if (Has(text, @"сними с паузы|\bпродолж\w*|возобнов\w*|\bвоспроизведи\b|включи (воспроизведение|плеер)|играй дальше")) return new VoiceIntent(VoiceIntentKind.MediaPlay);
+        if (Has(text, @"\bпауз\w*|приостанов\w*|останови (музык|видео|воспроизведени|плеер|трек|песн)|стоп музык")) return new VoiceIntent(VoiceIntentKind.MediaPause);
 
         if (Has(text, @"(запри|заблокируй|зафиксируй|держи) (мышь|курсор)")) return new VoiceIntent(VoiceIntentKind.LockMouse);
         if (Has(text, @"(отпусти|разблокируй|освободи|сними замок|сними блокировку)\w*( (мышь|курсор))?") && Has(text, @"мышь|курсор|замок|блокиров"))

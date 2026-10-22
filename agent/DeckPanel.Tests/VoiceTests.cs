@@ -105,4 +105,71 @@ public class VoiceTests
         var bad = await voice.ExecuteAsync("спой песню");
         Assert.False(bad.Success);
     }
+
+    [Theory]
+    [InlineData("пауза", VoiceIntentKind.MediaPause)]
+    [InlineData("поставь на паузу", VoiceIntentKind.MediaPause)]
+    [InlineData("останови музыку", VoiceIntentKind.MediaPause)]
+    [InlineData("приостанови воспроизведение", VoiceIntentKind.MediaPause)]
+    [InlineData("продолжи", VoiceIntentKind.MediaPlay)]
+    [InlineData("сними с паузы", VoiceIntentKind.MediaPlay)]
+    [InlineData("возобнови музыку", VoiceIntentKind.MediaPlay)]
+    [InlineData("следующий трек", VoiceIntentKind.MediaNext)]
+    [InlineData("пропусти песню", VoiceIntentKind.MediaNext)]
+    [InlineData("предыдущий трек", VoiceIntentKind.MediaPrev)]
+    [InlineData("верни песню", VoiceIntentKind.MediaPrev)]
+    public void Media_commands(string phrase, VoiceIntentKind kind) => Assert.Equal(kind, VoiceCommands.Parse(phrase).Kind);
+
+    [Theory]
+    [InlineData("включи музыку", VoiceIntentKind.Unmute)]             // остаётся включением звука музыки
+    [InlineData("выключи звук", VoiceIntentKind.Mute)]
+    [InlineData("следующая страница", VoiceIntentKind.Page)]
+    [InlineData("следующий профиль", VoiceIntentKind.Profile)]
+    public void Media_words_do_not_steal_other_commands(string phrase, VoiceIntentKind kind) => Assert.Equal(kind, VoiceCommands.Parse(phrase).Kind);
+
+    [Theory]
+    [InlineData("какая погода", VoiceIntentKind.Weather, null)]
+    [InlineData("что на улице", VoiceIntentKind.Weather, null)]
+    [InlineData("сколько градусов на улице", VoiceIntentKind.Weather, null)]
+    [InlineData("какая температура процессора", VoiceIntentKind.Status, "cpu_temp")]
+    [InlineData("температура видеокарты", VoiceIntentKind.Status, "gpu_temp")]
+    [InlineData("насколько загружен процессор", VoiceIntentKind.Status, "cpu_load")]
+    [InlineData("сколько свободно оперативной памяти", VoiceIntentKind.Status, "ram")]
+    [InlineData("какая скорость интернета", VoiceIntentKind.Status, "net")]
+    [InlineData("сколько места на диске", VoiceIntentKind.Status, "disk")]
+    [InlineData("микрофон звонок", VoiceIntentKind.MicPreset, "call")]
+    [InlineData("набор микрофона стрим", VoiceIntentKind.MicPreset, "stream")]
+    [InlineData("включи обработку подкаст", VoiceIntentKind.MicPreset, "podcast")]
+    [InlineData("переключи на сцену игра", VoiceIntentKind.ObsScene, "игра")]
+    public void Assistant_questions_and_obs_commands(string phrase, VoiceIntentKind kind, string? text)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(kind, intent.Kind);
+        Assert.Equal(text, intent.Text);
+    }
+
+    [Theory]
+    [InlineData("начни стрим", VoiceIntentKind.ObsStream, 1)]
+    [InlineData("останови трансляцию", VoiceIntentKind.ObsStream, 0)]
+    [InlineData("начни запись", VoiceIntentKind.ObsRecord, 1)]
+    [InlineData("останови запись", VoiceIntentKind.ObsRecord, 0)]
+    public void Obs_start_and_stop(string phrase, VoiceIntentKind kind, int value)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(kind, intent.Kind);
+        Assert.Equal(value, intent.Value);
+    }
+
+    [Theory]
+    [InlineData(1, "градус")]
+    [InlineData(2, "градуса")]
+    [InlineData(5, "градусов")]
+    [InlineData(11, "градусов")]
+    [InlineData(21, "градус")]
+    [InlineData(24, "градуса")]
+    [InlineData(112, "градусов")]
+    public void Russian_plural_forms(int n, string expected) => Assert.Equal(expected, VoiceExecutor.Plural(n, "градус", "градуса", "градусов"));
+
+    [Fact]
+    public void Temperatures_are_spoken_with_sign() => Assert.Equal("минус 5 плюс 7 0", VoiceExecutor.SignedDegrees(-5.2) + " " + VoiceExecutor.SignedDegrees(7.4) + " " + VoiceExecutor.SignedDegrees(0.2));
 }

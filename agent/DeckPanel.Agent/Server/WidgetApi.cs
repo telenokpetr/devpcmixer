@@ -92,7 +92,7 @@ internal static class WidgetApi
 
         // Голосовой помощник (Ирина): присылает распознанную фразу, агент выполняет её и возвращает короткий ответ для озвучки.
         // Доступ по тому же токену устройства, что и у виджета: пройдите подключение по PIN один раз.
-        var voice = new DeckPanel.Core.Voice.VoiceExecutor(state, mixer, actions);
+        var voice = new DeckPanel.Core.Voice.VoiceExecutor(state, mixer, actions, metrics, app.Services.GetService<DeckPanel.Core.Weather.WeatherService>());
         app.MapPost("/api/voice", async (HttpContext ctx) =>
         {
             if (!Authorized(ctx, state, pairing)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
