@@ -20,6 +20,7 @@ internal static class SpeechApi
         var pairing = app.Services.GetRequiredService<PairingService>();
         var hub = app.Services.GetRequiredService<WsHub>();
         var alerts = app.Services.GetRequiredService<AlertService>();
+        var assistant = app.Services.GetRequiredService<DeckPanel.Core.Assistant.AssistantLog>();
         var store = new SpeechStore();
 
         bool Authorized(HttpContext ctx)
@@ -56,6 +57,27 @@ internal static class SpeechApi
             if (data is null) return Results.NotFound();
             ctx.Response.Headers.CacheControl = "no-store";
             return Results.File(data, "audio/wav", enableRangeProcessing: true);
+        });
+
+        // Ирина сообщает о себе: «пульс» с описанием состояния и события разговора (услышала, ответила, выполнила команду, ошибка)
+        app.MapPost("/api/widget/assistant", async (HttpContext ctx) =>
+        {
+            if (!Authorized(ctx)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+            JsonElement body;
+            try { using var doc = await JsonDocument.ParseAsync(ctx.Request.Body); body = doc.RootElement.Clone(); }
+            catch (JsonException) { return Results.Json(new { error = "bad_request" }, statusCode: StatusCodes.Status400BadRequest); }
+            if (body.ValueKind != JsonValueKind.Object) return Results.Json(new { error = "bad_request" }, statusCode: StatusCodes.Status400BadRequest);
+            if (body.TryGetProperty("beat", out var beat) && beat.ValueKind == JsonValueKind.Object)
+            {
+                var info = beat.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.ToString());
+                assistant.Beat(info);
+                return Results.Json(new { ok = true });
+            }
+            var kind = body.TryGetProperty("event", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
+            var text = body.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            return assistant.Add(kind ?? "", text ?? "")
+                ? Results.Json(new { ok = true })
+                : Results.Json(new { error = "bad_request", message = "Нужны event (heard, said, command, error, status) и text" }, statusCode: StatusCodes.Status400BadRequest);
         });
 
         app.MapPost("/api/widget/alert", async (HttpContext ctx) =>

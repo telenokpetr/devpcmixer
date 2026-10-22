@@ -33,6 +33,7 @@ public sealed partial class WsHub
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
     private readonly DeckPanel.Core.Alerts.AlertService _alerts;
+    private readonly DeckPanel.Core.Assistant.AssistantLog _assistant;
     private readonly DeckPanel.Core.Alerts.MetricAlerts _metricAlerts;
 
     public WsHub(
@@ -47,6 +48,7 @@ public sealed partial class WsHub
         DeckPanel.Core.Network.InternetMonitor internet,
         DeckPanel.Core.Updates.UpdateService update,
         DeckPanel.Core.Alerts.AlertService alerts,
+        DeckPanel.Core.Assistant.AssistantLog assistant,
         ActionsService actions,
         ObsActionHandler? obsHandler,
         ILogger<WsHub> log)
@@ -61,6 +63,8 @@ public sealed partial class WsHub
         _weather = weather;
         _internet=internet;
         _alerts = alerts;
+        _assistant = assistant;
+        _assistant.Changed += s => _ = BroadcastAsync(AssistantMessage.From(s));
         _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts);
         _alerts.Raised += a => BroadcastEvent(AlertMessage.From(a));
         _internet.Changed+=status=>_=BroadcastAsync(new{type="internet",state=status});
@@ -175,6 +179,8 @@ public sealed partial class WsHub
             await s.SendAsync(MicMessage.From(_mic.GetState()), ct);
             if (_weather.Current is { } weather) await s.SendAsync(WeatherMessage.From(weather), ct);
             await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
+            await s.SendAsync(AssistantMessage.From(_assistant.GetState()), ct);
+            await s.SendAsync(SettingsSnapshot(), ct);                // общий вид часов и темы нужен сразу при подключении
                     await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
                     await s.SendAsync(_actions.GetState(), ct);
                     break;

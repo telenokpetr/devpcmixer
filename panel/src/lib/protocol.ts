@@ -183,6 +183,8 @@ export interface ActionResultMsg {
   replyTo?: string | null
 }
 
+export interface AssistantEntry { at: number; kind: 'heard' | 'said' | 'command' | 'error' | 'status'; text: string }
+export interface AssistantMsg { type: 'assistant'; ageSeconds: number; everSeen: boolean; info: Record<string, string>; entries: AssistantEntry[] }
 export interface UpdateMsg { type: 'update'; current: string; latest: string | null; available: boolean; status: string; notes: string | null; busy: boolean }
 export interface PairInfoMsg { type: 'pair_info'; pin: string; expiresAt: number; addresses: string[] }
 
@@ -231,6 +233,7 @@ export interface AgentSettingsMsg {
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; refreshMinutes: number; provider: string; rp5Url: string }
   screensaver: { allMonitors: boolean; showWeather: boolean; showSystem: boolean; showAudio: boolean }
   internet?: { automatic: boolean; providerHost: string }
+  appearance?: { scheme: string; saverStyle: 'classic' | 'steampunk' | 'theme'; numerals: 'roman' | 'arabic' | ''; animatedBg: boolean } | null
 }
 export interface InternetState {
   automatic: boolean; providerHost: string; busy: boolean
@@ -256,6 +259,7 @@ export type ServerMsg =
   | ActionResultMsg
   | PairInfoMsg
   | UpdateMsg
+  | AssistantMsg
   | ToolsMsg
   | MicMsg
   | ({ type: 'mic_meters' } & MicMeters)

@@ -14,7 +14,7 @@ public sealed partial class WsHub
         {
             type = "settings", agentName = _state.Config.AgentName, autoStart = AutoStartManager.IsEnabled(),
             weather = _state.Config.Weather, screensaver = _state.Config.Screensaver,
-            internet = _state.Config.Internet,
+            internet = _state.Config.Internet, appearance = _state.Config.Appearance,
             windowsSaverAvailable = File.Exists(Path.Combine(AppContext.BaseDirectory, "screensaver", "DeckPanel.Screensaver.exe")),
         };
     }
@@ -28,6 +28,7 @@ public sealed partial class WsHub
             {
                 if (section == "weather") _state.Config.Weather = PanelSettingsValidation.ReadWeather(value);
                 else if (section == "screensaver") _state.Config.Screensaver = PanelSettingsValidation.ReadScreensaver(value);
+                else if (section == "appearance") _state.Config.Appearance = PanelSettingsValidation.ReadAppearance(value);
                 else if (section == "internet") _state.Config.Internet = PanelSettingsValidation.ReadInternet(value);
                 else if (section == "general")
                 {

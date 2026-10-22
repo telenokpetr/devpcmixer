@@ -15,12 +15,16 @@ class FakeCore:
         self.said = []
         self.executed = []
         self.commands = {"громкость игры|громкость игры на": None, "напомни|напомнить": None}
+        self.contexts = []
 
     def plugin_options(self, name):
         return self.options
 
     def play_voice_assistant_speech(self, text):
         self.said.append(text)
+
+    def context_set(self, context, duration=None):
+        self.contexts.append((context, duration))
 
     def execute_next(self, phrase, context):
         self.executed.append(phrase)
@@ -76,6 +80,18 @@ class BrainTests(unittest.TestCase):
             raise urllib.error.URLError("down")
         brain.brain(self.core, "привет", post=offline)
         self.assertIn("Нет связи", self.core.said[-1])
+
+    def test_chat_and_reference_commands_use_claude(self):
+        answers = []
+        def post(key, body):
+            answers.append(body["messages"][-1]["content"])
+            return reply({"type": "text", "text": "Ответ"})
+        brain.run_chat(self.core, "", post)
+        self.assertEqual(self.core.said, ["Да, давай!"])
+        brain.run_chat(self.core, "расскажи шутку", post)
+        brain.run_reference(self.core, "высота Эвереста", post)
+        self.assertEqual(answers, ["расскажи шутку", "Ответь точно и кратко на вопрос: высота Эвереста"])
+        self.assertEqual(len([c for c in self.core.contexts if c[1] == 20]), 2)       # разговор продолжается после каждой реплики
 
     def test_history_is_kept_and_expires(self):
         brain.brain(self.core, "меня зовут Никита", post=lambda k, b: reply({"type": "text", "text": "Приятно."}))

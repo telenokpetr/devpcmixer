@@ -330,6 +330,7 @@
         <label for="liteClockStyle">Вид часов на заставке<select id="liteClockStyle"><option value="theme">Из темы: скелетон или G-Shock</option><option value="steampunk">Steampunk: латунь, римские цифры</option><option value="classic">Классика: точки и стрелки</option></select></label>
         <label for="liteNumerals">Цифры на циферблате<select id="liteNumerals"><option value="roman">Римские</option><option value="arabic">Арабские</option></select></label>
         <label><input id="liteAnimatedBg" type="checkbox">Анимированный фон темы</label></div></div>
+      <div data-sec="assistant"></div>
       <div data-sec="profiles"></div><div data-sec="obs"></div><div data-sec="connect"></div>
     </div>
   </div>
@@ -339,7 +340,7 @@
 <script src="/idle-clock.js?v=2"></script>
 <script src="/saver-settings.js?v=1"></script>
 <script src="/clocks.js?v=2"></script>
-<script src="/lite-settings.js?v=1"></script>
+<script src="/lite-settings.js?v=2"></script>
 <script src="/lite-alerts.js?v=1"></script>
 <script src="/backdrop.js?v=1"></script>
 <script src="/facts.js?v=1"></script>
@@ -488,6 +489,20 @@
   }
   function clockThemeOf(scheme) { var t = window.DPClocks ? window.DPClocks.themes : []; for (var i = 0; i < t.length; i++) if (t[i] === scheme) return scheme; return 'brass'; }
   // цвета заставки берутся из выбранной темы
+  // Общий вид часов и темы живёт в агенте: выбор на любом устройстве применяется на всех
+  function applyAgentAppearance(a) {
+    if (!a) return;
+    var d = readDesign();
+    if (d.scheme === a.scheme && (d.saverStyle || 'classic') === a.saverStyle && (d.numerals || '') === (a.numerals || '') && (d.animatedBg !== false) === !!a.animatedBg) return;
+    writeDesign({ scheme: a.scheme, saverStyle: a.saverStyle, numerals: a.numerals, animatedBg: !!a.animatedBg });
+    applyLiteTheme(); if (typeof refreshFace === 'function') refreshFace(); if (typeof syncBackdrop === 'function') syncBackdrop();
+  }
+  function pushAppearance() {
+    var d = readDesign();
+    send({ type: 'settings_set', section: 'appearance', value: {
+      scheme: d.scheme || 'studio', saverStyle: d.saverStyle === 'theme' || d.saverStyle === 'steampunk' ? d.saverStyle : 'classic',
+      numerals: d.numerals === 'roman' || d.numerals === 'arabic' ? d.numerals : '', animatedBg: d.animatedBg !== false } });
+  }
   function applyLiteTheme() {
     var o = readDesign(), scheme = o.scheme || 'studio', i, th = null;
     for (i = 0; i < LITE_THEMES.length; i++) if (LITE_THEMES[i][0] === scheme) th = LITE_THEMES[i];
@@ -510,11 +525,11 @@
     // тема из набора часов сразу включает и её часы
     writeDesign(isClockTheme ? { scheme: scheme, saverStyle: 'theme' } : { scheme: scheme });
     $('liteClockStyle').value = isClockTheme ? 'theme' : ($('liteClockStyle').value);
-    applyLiteTheme(); if (typeof refreshFace === 'function') refreshFace();
+    applyLiteTheme(); if (typeof refreshFace === 'function') refreshFace(); pushAppearance();
   }, false);
-  $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
-  $('liteAnimatedBg').addEventListener('change', function () { writeDesign({ animatedBg: this.checked }); applyLiteTheme(); if (typeof syncBackdrop === 'function') syncBackdrop(); }, false);
-  $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); }, false);
+  $('liteClockStyle').addEventListener('change', function () { writeDesign({ saverStyle: this.value }); if (typeof refreshFace === 'function') refreshFace(); pushAppearance(); }, false);
+  $('liteAnimatedBg').addEventListener('change', function () { writeDesign({ animatedBg: this.checked }); applyLiteTheme(); if (typeof syncBackdrop === 'function') syncBackdrop(); pushAppearance(); }, false);
+  $('liteNumerals').addEventListener('change', function () { writeDesign({ numerals: this.value }); if (typeof refreshFace === 'function') refreshFace(); pushAppearance(); }, false);
   // Радио в настройках: станция и время включения (играет час); звук разрешается касанием кнопки
   (function () {
     var stations = window.DeckPanelRadio && DeckPanelRadio.stations || [], sel = $('lsRadioStation'), k, o;
@@ -708,6 +723,7 @@
     show('pair', false); show('modes', true); show('consoleBody', true); show('strips', true); show('muteAll', true); show('actionPads', true);
     if (miniMeter) miniMeter.resize();
     send({type:'internet_get'});
+    if (!embeddedSaver) send({ type: 'settings_get' });         // общий вид часов и темы
     send({ type: 'subscribe', streams: ['vu'] });
     if (!embeddedSaver) send({ type: 'subscribe', streams: ['speech'] });   // озвучка Ирины и предупреждения приходят на планшет
     if (saverOn) send({ type: 'subscribe', streams: ['metrics'] });
@@ -716,6 +732,7 @@
   function handle(msg) {
     recoverSaverClock();
     if (window.DPLiteSettings) DPLiteSettings.onMessage(msg);
+    if (msg.type === 'settings' && !embeddedSaver) applyAgentAppearance(msg.appearance);
     if (window.DPLiteAlerts && (msg.type === 'speech' || msg.type === 'alert')) DPLiteAlerts.onMessage(msg);
     if (msg.type === 'welcome') {
       agentName = msg.agent && msg.agent.name ? msg.agent.name : '';

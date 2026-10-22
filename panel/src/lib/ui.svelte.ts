@@ -1,4 +1,4 @@
-export type SettingsSection = 'general' | 'audio' | 'mic' | 'monitors' | 'clock' | 'voice' | 'weather' | 'radio' | 'keys' | 'design' | 'profiles' | 'obs' | 'connect'
+export type SettingsSection = 'general' | 'audio' | 'mic' | 'monitors' | 'clock' | 'voice' | 'weather' | 'radio' | 'keys' | 'design' | 'profiles' | 'obs' | 'connect' | 'assistant'
 export type View = 'deck' | 'apps' | 'mic' | 'monitors' | 'tools' | 'system' | 'settings'
 
 const VIEW_KEY = 'deckpanel.view'

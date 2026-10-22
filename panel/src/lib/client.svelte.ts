@@ -1,4 +1,5 @@
 import type {
+  AssistantMsg,
   AgentSettingsMsg,
   InternetState,
   ActionDescriptor,
@@ -31,6 +32,7 @@ import type {
 } from './protocol'
 
 import { VolumeSync } from './volumeSync'
+import { design } from './design.svelte'
 import { processKey } from './format'
 
 export const HISTORY_LENGTH = 60
@@ -93,6 +95,8 @@ export class PanelClient {
   pairInfo = $state<PairInfoMsg | null>(null)
   /** Автообновление агента: найденная версия и статус */
   update = $state<UpdateMsg | null>(null)
+  assistant = $state.raw<AssistantMsg | null>(null)
+  assistantAt = $state(0)
   /** Скрипты, автокликер и горячие клавиши */
   tools = $state<ToolsMsg | null>(null)
   /** Обработка микрофона: настройки и состояние; уровни приходят отдельным потоком */
@@ -620,7 +624,7 @@ export class PanelClient {
   }
 
   requestSettings() { this.send({ type: 'settings_get' }) }
-  saveSettings(section: 'general' | 'weather' | 'screensaver' | 'internet', value: unknown) { this.lastError=''; this.send({ type: 'settings_set', section, value }) }
+  saveSettings(section: 'general' | 'weather' | 'screensaver' | 'internet' | 'appearance', value: unknown) { this.lastError=''; this.send({ type: 'settings_set', section, value }) }
   checkInternet(){this.send({type:'internet_check'})}
   screensaverAction(op: 'preview' | 'windows_settings') { this.send({ type: 'screensaver_action', op }) }
 
@@ -663,9 +667,14 @@ export class PanelClient {
       case 'settings':
         this.settings = msg
         this.agentName = msg.agentName
+        if (msg.appearance) design.applyRemote(msg.appearance)     // общий вид часов и темы с других устройств
         break
       case 'mic_meters':
         this.micMeters = { inputDb: msg.inputDb, outputDb: msg.outputDb, reductionDb: msg.reductionDb, gateOpen: msg.gateOpen }
+        break
+      case 'assistant':
+        this.assistant = msg
+        this.assistantAt = Date.now()
         break
       case 'update':
         this.update = msg
@@ -801,3 +810,4 @@ function guessClientName(): string {
 }
 
 export const client = new PanelClient()
+design.syncHook = value => client.saveSettings('appearance', value)

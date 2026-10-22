@@ -151,6 +151,7 @@ internal static class Program
         builder.Services.AddSingleton<SerialHardwareBridge>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SerialHardwareBridge>());
         builder.Services.AddSingleton<DeckPanel.Core.Alerts.AlertService>();
+        builder.Services.AddSingleton<DeckPanel.Core.Assistant.AssistantLog>();
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();
         builder.Services.AddHostedService<ScreensaverFeed>();

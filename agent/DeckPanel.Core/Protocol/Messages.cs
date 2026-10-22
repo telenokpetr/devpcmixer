@@ -166,6 +166,13 @@ public sealed record SpeechMessage(string Id, string Text, string Url)
     public string Type => "speech";
 }
 
+/// <summary>Состояние голосового помощника и журнал общения. ageSeconds — сколько секунд назад помощник выходил на связь (на момент отправки).</summary>
+public sealed record AssistantMessage(int AgeSeconds, bool EverSeen, IReadOnlyDictionary<string, string> Info, IReadOnlyList<DeckPanel.Core.Assistant.AssistantEntry> Entries)
+{
+    public string Type => "assistant";
+    public static AssistantMessage From(DeckPanel.Core.Assistant.AssistantState s) => new(s.AgeSeconds == int.MaxValue ? -1 : s.AgeSeconds, s.EverSeen, s.Info, s.Entries);
+}
+
 public sealed record AlertMessage(string Id, string Level, string Title, string Text, long At)
 {
     public string Type => "alert";

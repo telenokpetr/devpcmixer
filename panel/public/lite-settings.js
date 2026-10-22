@@ -4,11 +4,11 @@
  */
 (function (global) {
   'use strict';
-  var ctx = null, state = { settings: null, mic: null, monitors: null, update: null, pair: null, tools: null }, current = 'general', built = {}, timers = {};
+  var ctx = null, state = { settings: null, mic: null, monitors: null, update: null, pair: null, tools: null, assistant: null, assistantAt: 0 }, current = 'general', built = {}, timers = {};
   var SECTIONS = [
     ['general', 'Основное'], ['audio', 'Звук и устройства'], ['mic', 'Микрофон'], ['monitors', 'Мониторы'], ['clock', 'Часы и заставка'],
     ['voice', 'Голос и языки'], ['weather', 'Погода'], ['radio', 'Радио'], ['keys', 'Клавиши и действия'], ['design', 'Оформление'],
-    ['profiles', 'Профили и страницы'], ['obs', 'OBS Studio'], ['connect', 'Подключение']
+    ['profiles', 'Профили и страницы'], ['obs', 'OBS Studio'], ['connect', 'Подключение'], ['assistant', 'Голосовой помощник']
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -222,7 +222,30 @@
     box.appendChild(c);
   }
 
-  var RENDER = { general: renderGeneral, audio: renderAudio, mic: renderMic, monitors: renderMonitors, weather: renderWeather, keys: renderKeys, obs: renderObs, profiles: renderProfiles, connect: renderConnect, clock: renderScreensaver };
+  // ---- Голосовой помощник: состояние и журнал общения ----
+  var KINDS = { heard: 'Услышал', said: 'Ответил', command: 'Команда', error: 'Ошибка', status: 'Статус' };
+  function clock(ms) { var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function renderAssistant() {
+    var box = sec('assistant'); if (!box) return; clear(box);
+    var a = state.assistant, online = !!a && a.ageSeconds >= 0 && a.ageSeconds + (new Date().getTime() - state.assistantAt) / 1000 < 45;
+    var c = card('Состояние');
+    c.appendChild(note(online ? 'Помощник на связи' : a && a.everSeen ? 'Помощник не отвечает' : 'Помощник ещё не выходил на связь'));
+    var keys = a ? Object.keys(a.info) : [], k;
+    for (k = 0; k < keys.length; k++) { var row = el('div', 'ls-row'); row.appendChild(el('span', 'ls-name', keys[k])); row.appendChild(el('span', '', a.info[keys[k]])); c.appendChild(row); }
+    if (!keys.length) c.appendChild(note('Запустите Ирину и подключите её: python pair-deckpanel.py <PIN> 127.0.0.1:4780'));
+    box.appendChild(c);
+    var log = card('Журнал общения'), entries = a ? a.entries.slice().reverse() : [], i;
+    if (!entries.length) log.appendChild(note('Пока пусто: скажите «Фродо, привет».'));
+    for (i = 0; i < entries.length && i < 60; i++) {
+      var e = entries[i], line = el('div', 'ls-row');
+      line.appendChild(el('span', 'ls-name', clock(e.at) + ' ' + (KINDS[e.kind] || e.kind)));
+      var text = el('span', '', e.text); if (e.kind === 'error') text.style.color = '#ff8b94'; line.appendChild(text);
+      log.appendChild(line);
+    }
+    box.appendChild(log);
+  }
+
+  var RENDER = { assistant: renderAssistant, general: renderGeneral, audio: renderAudio, mic: renderMic, monitors: renderMonitors, weather: renderWeather, keys: renderKeys, obs: renderObs, profiles: renderProfiles, connect: renderConnect, clock: renderScreensaver };
 
   function showSection(name) {
     current = name;
@@ -252,7 +275,7 @@
   function onMessage(msg) {
     var t = msg.type, hidden = $('liteSettings').className.indexOf('hide') >= 0;
     if (t === 'settings') state.settings = msg; else if (t === 'mic') state.mic = msg; else if (t === 'monitors') state.monitors = msg;
-    else if (t === 'update') state.update = msg; else if (t === 'pair_info') state.pair = msg; else if (t === 'mixer' || t === 'snapshot') { /* перерисуем ниже */ } else return;
+    else if (t === 'update') state.update = msg; else if (t === 'pair_info') state.pair = msg; else if (t === 'assistant') { state.assistant = msg; state.assistantAt = new Date().getTime(); } else if (t === 'mixer' || t === 'snapshot') { /* перерисуем ниже */ } else return;
     if (hidden) return;
     // не перерисовываем раздел, пока пользователь двигает ползунок или печатает
     var a = document.activeElement;

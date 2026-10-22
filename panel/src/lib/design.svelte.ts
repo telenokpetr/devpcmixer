@@ -132,6 +132,10 @@ function onAccent([r, g, b]: [number, number, number]): string {
   return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff'
 }
 
+export interface SyncedDesign { scheme: Scheme; saverStyle: Design['saverStyle']; numerals: Design['numerals']; animatedBg: boolean }
+const SYNCED_KEYS = ['scheme', 'saverStyle', 'numerals', 'animatedBg']
+function pickSynced(d: Design): SyncedDesign { return { scheme: d.scheme, saverStyle: d.saverStyle, numerals: d.numerals, animatedBg: d.animatedBg } }
+
 class DesignState {
   value = $state<Design>(load())
   /** true: у каждого профиля своё оформление и раскладка (на этом устройстве) */
@@ -148,8 +152,21 @@ class DesignState {
     this.apply()
   }
 
+  /** Подписчик на смену общих полей (тема, вид часов, цифры, анимация): клиент отправляет их агенту, чтобы они применились на всех устройствах */
+  syncHook: ((value: SyncedDesign) => void) | null = null
+
   update(patch: Partial<Design>) {
     this.value = { ...this.value, ...patch }
+    this.save()
+    this.apply()
+    if (this.syncHook && SYNCED_KEYS.some(key => key in patch)) this.syncHook(pickSynced(this.value))
+  }
+
+  /** Общий вид от агента: применяется без обратной отправки */
+  applyRemote(remote: SyncedDesign) {
+    const next = pickSynced({ ...this.value, ...remote })
+    if (JSON.stringify(next) === JSON.stringify(pickSynced(this.value))) return
+    this.value = { ...this.value, ...next }
     this.save()
     this.apply()
   }

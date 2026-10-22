@@ -55,6 +55,10 @@ def start(core):
             "maxTokens": "Максимальная длина ответа",
             "memoryMinutes": "Сколько минут помнить разговор",
         },
+        "commands": {
+            "поболтаем|поговорим": run_chat,
+            "справка": run_reference,
+        },
         "default_options": {
             "apiKey": "",
             "model": "claude-haiku-5-5",
@@ -109,6 +113,13 @@ def _remember(user_text, answer):
     _last_used = time.time()
 
 
+def _emit(core, kind, text):
+    """Событие для страницы статуса DeckPanel (если плагин статуса подключён)."""
+    emit = getattr(core, "_emit", None)
+    if emit is not None:
+        emit(kind, text)
+
+
 def default_post(api_key, body, timeout=25):
     request = urllib.request.Request(
         API_URL, data=json.dumps(body).encode("utf-8"), method="POST",
@@ -116,6 +127,29 @@ def default_post(api_key, body, timeout=25):
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def run_chat(core, phrase, post=default_post):
+    """«Поболтаем»: следующие реплики идут Claude без имени помощника, пока разговор не затихнет (20 секунд)."""
+    if not phrase:
+        core.play_voice_assistant_speech("Да, давай!")
+        core.context_set(_chat_turn, 20)
+        return
+    _chat_turn(core, phrase, post)
+
+
+def _chat_turn(core, text, post=default_post):
+    brain(core, text, post)
+    core.context_set(_chat_turn, 20)
+
+
+def run_reference(core, phrase, post=default_post):
+    """«Справка»: короткий точный ответ на вопрос (раньше это делал Perplexity через VseGPT)."""
+    if not phrase:
+        core.play_voice_assistant_speech("О чём спросить?")
+        core.context_set(run_reference, 20)
+        return
+    brain(core, "Ответь точно и кратко на вопрос: " + phrase, post)
 
 
 def brain(core, text, post=default_post):
@@ -132,10 +166,12 @@ def brain(core, text, post=default_post):
         data = post(options["apiKey"], build_request(core, options, text))
     except urllib.error.HTTPError as error:
         print("Мозг Фродо: HTTP", error.code)
+        _emit(core, "error", "Claude: HTTP %d%s" % (error.code, " (ключ или баланс)" if error.code in (401, 402, 403, 429) else ""))
         core.play_voice_assistant_speech("Не могу связаться с Клодом. Проверьте ключ и баланс." if error.code in (401, 402, 403, 429) else "Не могу связаться с Клодом.")
         return
     except (urllib.error.URLError, OSError, ValueError) as error:
         print("Мозг Фродо: сбой связи:", type(error).__name__)
+        _emit(core, "error", "Claude: нет связи")
         core.play_voice_assistant_speech("Нет связи с Клодом.")
         return
     answer, phrases = parse_response(data)
@@ -144,6 +180,7 @@ def brain(core, text, post=default_post):
         core.play_voice_assistant_speech(answer)
     for phrase in phrases[:2]:
         print("Мозг Фродо: команда «%s»" % phrase)
+        _emit(core, "command", phrase)
         _busy = True
         try:
             core.execute_next(phrase, None)
