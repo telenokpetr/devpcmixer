@@ -67,6 +67,7 @@ public sealed partial class WsHub
         _assistant.Changed += s => _ = BroadcastAsync(AssistantMessage.From(s));
         _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts);
         _alerts.Raised += a => BroadcastEvent(AlertMessage.From(a));
+        _alerts.Acknowledged += () => BroadcastEvent(new AlertAckMessage());
         _internet.Changed+=status=>_=BroadcastAsync(new{type="internet",state=status});
         _update = update;
         _update.StateChanged += u =>
@@ -701,6 +702,10 @@ public sealed partial class WsHub
                     }
                     break;
                 }
+
+                case "alert_ack":                                  // планшет: коснулись баннера или знака
+                    _alerts.Acknowledge();
+                    break;
 
                 case MessageTypes.ObsConnect:
                 {

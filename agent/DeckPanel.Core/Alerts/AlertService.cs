@@ -24,6 +24,19 @@ public sealed class AlertService
 
     public event Action<AlertItem>? Raised;
 
+    /// <summary>Уведомления подтверждены (отключены): планшеты убирают знак и баннеры.</summary>
+    public event Action? Acknowledged;
+
+    /// <summary>Сколько важных уведомлений ждёт подтверждения. Нужно, чтобы «отключи уведомление» отвечало честно.</summary>
+    public int Pending { get { lock (_lock) return _pending; } }
+    private int _pending;
+
+    public void Acknowledge()
+    {
+        lock (_lock) _pending = 0;
+        Acknowledged?.Invoke();
+    }
+
     public AlertItem? Raise(string level, string title, string text, string? key = null, TimeSpan? cooldown = null)
     {
         if (!AlertLevels.IsValid(level)) level = AlertLevels.Info;
@@ -39,6 +52,7 @@ public sealed class AlertService
             }
         }
         var item = new AlertItem(Guid.NewGuid().ToString("N"), level, title, text, now.ToUnixTimeMilliseconds());
+        if (level != AlertLevels.Info) lock (_lock) _pending++;
         Raised?.Invoke(item);
         return item;
     }

@@ -341,7 +341,7 @@
 <script src="/saver-settings.js?v=1"></script>
 <script src="/clocks.js?v=2"></script>
 <script src="/lite-settings.js?v=2"></script>
-<script src="/lite-alerts.js?v=1"></script>
+<script src="/lite-alerts.js?v=2"></script>
 <script src="/backdrop.js?v=1"></script>
 <script src="/facts.js?v=1"></script>
 <script src="/saver-panels.js?v=1"></script>
@@ -551,7 +551,7 @@
     var value = { enabled: $('lsRadioAuto').checked, start: $('lsRadioStart').value, station: $('lsRadioStation').value };
     setText($('lsRadioError'), radioAction('configure', value) ? 'Сохранено' : 'Укажите время включения в формате ЧЧ:ММ.');
   });
-  if (window.DPLiteAlerts) DPLiteAlerts.init({ onSpeaking: function (busy) { speechBusy = busy; if (radio) radio.setSpeaking(busy || !!(voiceState && voiceState.speaking)); } });
+  if (window.DPLiteAlerts) DPLiteAlerts.init({ send: function (o) { send(o); }, onSpeaking: function (busy) { speechBusy = busy; if (radio) radio.setSpeaking(busy || !!(voiceState && voiceState.speaking)); } });
   var settingsFocus = null;
   if (window.DPLiteSettings) DPLiteSettings.init({ send: function (o) { send(o); }, getMixer: function () { return mixer; }, getSnapshot: function () { return snapshot; } });
   $('liteSettingsBtn').addEventListener('click', function () {
@@ -733,7 +733,7 @@
     recoverSaverClock();
     if (window.DPLiteSettings) DPLiteSettings.onMessage(msg);
     if (msg.type === 'settings' && !embeddedSaver) applyAgentAppearance(msg.appearance);
-    if (window.DPLiteAlerts && (msg.type === 'speech' || msg.type === 'alert')) DPLiteAlerts.onMessage(msg);
+    if (window.DPLiteAlerts && (msg.type === 'speech' || msg.type === 'alert' || msg.type === 'alert_ack')) DPLiteAlerts.onMessage(msg);
     if (msg.type === 'welcome') {
       agentName = msg.agent && msg.agent.name ? msg.agent.name : '';
       $('title').textContent = agentName || 'DeckPanel';

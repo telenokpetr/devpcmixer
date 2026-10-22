@@ -15,10 +15,13 @@ public sealed class VoiceExecutor
     private readonly ActionsService _actions;
     private readonly DeckPanel.Core.Metrics.MetricsService? _metrics;
     private readonly DeckPanel.Core.Weather.WeatherService? _weather;
+    private readonly DeckPanel.Core.Alerts.AlertService? _alerts;
 
     public VoiceExecutor(AgentState state, MixerService mixer, ActionsService actions,
-        DeckPanel.Core.Metrics.MetricsService? metrics = null, DeckPanel.Core.Weather.WeatherService? weather = null)
+        DeckPanel.Core.Metrics.MetricsService? metrics = null, DeckPanel.Core.Weather.WeatherService? weather = null,
+        DeckPanel.Core.Alerts.AlertService? alerts = null)
     {
+        _alerts = alerts;
         _state = state;
         _mixer = mixer;
         _actions = actions;
@@ -111,6 +114,14 @@ public sealed class VoiceExecutor
 
             case VoiceIntentKind.MediaPrev:
                 return await Action("media.prev", "Предыдущий трек", ct);
+
+            case VoiceIntentKind.AlertAck:
+            {
+                if (_alerts is null) return new VoiceResult(false, "Уведомления недоступны");
+                var waiting = _alerts.Pending;
+                _alerts.Acknowledge();
+                return new VoiceResult(true, waiting > 0 ? "Уведомление отключено" : "Активных уведомлений нет");
+            }
 
             case VoiceIntentKind.Weather:
                 return WeatherReply();

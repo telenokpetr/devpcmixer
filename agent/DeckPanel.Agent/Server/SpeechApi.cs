@@ -80,6 +80,13 @@ internal static class SpeechApi
                 : Results.Json(new { error = "bad_request", message = "Нужны event (heard, said, command, error, status) и text" }, statusCode: StatusCodes.Status400BadRequest);
         });
 
+        app.MapPost("/api/widget/alert/ack", (HttpContext ctx) =>
+        {
+            if (!Authorized(ctx)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+            alerts.Acknowledge();
+            return Results.Json(new { ok = true });
+        });
+
         app.MapPost("/api/widget/alert", async (HttpContext ctx) =>
         {
             if (!Authorized(ctx)) return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);

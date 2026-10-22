@@ -172,4 +172,12 @@ public class VoiceTests
 
     [Fact]
     public void Temperatures_are_spoken_with_sign() => Assert.Equal("минус 5 плюс 7 0", VoiceExecutor.SignedDegrees(-5.2) + " " + VoiceExecutor.SignedDegrees(7.4) + " " + VoiceExecutor.SignedDegrees(0.2));
+
+    [Theory]
+    [InlineData("отключи уведомление")]
+    [InlineData("сними уведомление с часов")]
+    [InlineData("убери это уведомление")]
+    [InlineData("я прочитал")]
+    [InlineData("хватит напоминать")]
+    public void Alert_acknowledge_phrases(string phrase) => Assert.Equal(VoiceIntentKind.AlertAck, VoiceCommands.Parse(phrase).Kind);
 }

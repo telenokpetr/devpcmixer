@@ -85,4 +85,20 @@ public class AlertTests
         var last = store.Add(wav);
         Assert.NotNull(store.Get(last));
     }
+
+    [Fact]
+    public void AcknowledgeClearsPendingAndNotifies()
+    {
+        var alerts = new AlertService();
+        var acknowledged = 0;
+        alerts.Acknowledged += () => acknowledged++;
+        alerts.Raise(AlertLevels.Info, "Обновление", "доступно");
+        Assert.Equal(0, alerts.Pending);                       // информационные подтверждения не требуют
+        alerts.Raise(AlertLevels.Warning, "Напоминание", "вода");
+        alerts.Raise(AlertLevels.Critical, "Перегрев", "93");
+        Assert.Equal(2, alerts.Pending);
+        alerts.Acknowledge();
+        Assert.Equal(0, alerts.Pending);
+        Assert.Equal(1, acknowledged);
+    }
 }

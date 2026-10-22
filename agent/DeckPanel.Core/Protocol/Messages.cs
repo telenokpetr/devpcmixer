@@ -173,6 +173,12 @@ public sealed record AssistantMessage(int AgeSeconds, bool EverSeen, IReadOnlyDi
     public static AssistantMessage From(DeckPanel.Core.Assistant.AssistantState s) => new(s.AgeSeconds == int.MaxValue ? -1 : s.AgeSeconds, s.EverSeen, s.Info, s.Entries);
 }
 
+/// <summary>Предупреждения подтверждены: планшеты убирают знак и баннеры.</summary>
+public sealed record AlertAckMessage
+{
+    public string Type => "alert_ack";
+}
+
 public sealed record AlertMessage(string Id, string Level, string Title, string Text, long At)
 {
     public string Type => "alert";

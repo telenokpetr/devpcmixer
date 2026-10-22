@@ -72,7 +72,7 @@
     if (title) { h = doc.createElement('div'); h.style.cssText = 'font-weight:bold;font-size:18px;margin-bottom:4px'; h.textContent = title; b.appendChild(h); }
     if (text) { p = doc.createElement('div'); p.style.cssText = 'color:#d0d3da'; p.textContent = text; b.appendChild(p); }
     function close() { if (b.parentNode) b.parentNode.removeChild(b); }
-    function tap() { close(); if (level !== 'info') acknowledge(); }
+    function tap() { close(); if (level !== 'info') { acknowledge(); sendAck(); } }
     b.addEventListener('click', tap, false);
     b.addEventListener('touchend', function (e) { e.preventDefault(); tap(); }, false);
     var c = container(); c.appendChild(b);
@@ -82,13 +82,14 @@
 
   // Пока важное предупреждение не подтверждено: жёлтый «!» мигает на экране раз в 10 секунд и раз в минуту звучит сигнал.
   // Подтверждение: касание баннера или места, где мигает знак.
+  function sendAck() { if (opts.send) opts.send({ type: 'alert_ack' }); }
   function ensureMark() {
     if (mark) return mark;
     mark = doc.createElement('div'); mark.id = 'liteAlertMark'; mark.setAttribute('role', 'button'); mark.setAttribute('aria-label', 'Непрочитанное предупреждение: коснитесь, чтобы подтвердить');
-    mark.style.cssText = 'position:fixed;right:16px;top:16px;z-index:41;width:56px;height:56px;border-radius:28px;background:#f2c200;color:#1a1500;font:bold 38px/56px Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 18px rgba(242,194,0,.8);opacity:0;display:none;-webkit-transition:opacity .15s;transition:opacity .15s;cursor:pointer';
+    mark.style.cssText = 'position:fixed;right:16px;top:16px;z-index:41;width:56px;height:56px;border-radius:28px;background:#f2c200;color:#1a1500;font:bold 38px/56px Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 18px rgba(242,194,0,.8);opacity:.3;display:none;-webkit-transition:opacity .15s;transition:opacity .15s;cursor:pointer';
     mark.textContent = '!';
-    mark.addEventListener('click', acknowledge, false);
-    mark.addEventListener('touchend', function (e) { e.preventDefault(); acknowledge(); }, false);
+    mark.addEventListener('click', function () { acknowledge(); sendAck(); }, false);
+    mark.addEventListener('touchend', function (e) { e.preventDefault(); acknowledge(); sendAck(); }, false);
     doc.body.appendChild(mark); return mark;
   }
   function flash() {
@@ -97,7 +98,7 @@
     global.clearInterval(blinkTimer);
     blinkTimer = global.setInterval(function () {                // около двух секунд морганий
       m.style.opacity = n % 2 === 0 ? '1' : '0.15'; n++;
-      if (n > 5) { global.clearInterval(blinkTimer); blinkTimer = null; m.style.opacity = '0'; }
+      if (n > 5) { global.clearInterval(blinkTimer); blinkTimer = null; m.style.opacity = '.3'; }
     }, 350);
   }
   function startReminders() {
@@ -111,7 +112,7 @@
     pending = [];
     global.clearInterval(markTimer); global.clearInterval(soundTimer); global.clearInterval(blinkTimer);
     markTimer = soundTimer = blinkTimer = null;
-    if (mark) { mark.style.opacity = '0'; mark.style.display = 'none'; }
+    if (mark) { mark.style.opacity = '.3'; mark.style.display = 'none'; }
     if (box) while (box.firstChild) box.removeChild(box.firstChild);
   }
 
@@ -119,6 +120,8 @@
     if (msg.type === 'speech' && msg.url) {
       if (msg.text) banner('info', 'Фродо', msg.text, false);
       enqueue(msg.url, false);
+    } else if (msg.type === 'alert_ack') {
+      acknowledge();                                  // отключено на другом устройстве или голосом
     } else if (msg.type === 'alert') {
       banner(msg.level, msg.title, msg.text, msg.level === 'critical');
       enqueue(beep(msg.level), true);
