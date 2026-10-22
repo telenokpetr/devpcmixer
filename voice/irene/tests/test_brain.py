@@ -93,6 +93,23 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(answers, ["расскажи шутку", "Ответь точно и кратко на вопрос: высота Эвереста"])
         self.assertEqual(len([c for c in self.core.contexts if c[1] == 20]), 2)       # разговор продолжается после каждой реплики
 
+    def test_memory_is_saved_loaded_and_put_into_the_prompt(self):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "m.json")
+        self.assertEqual(brain.load_memory(path), [])
+        brain.save_memory(["врубай стрим значит микс на зрителей"], path)
+        facts = brain.load_memory(path)
+        self.assertEqual(facts, ["врубай стрим значит микс на зрителей"])
+        self.assertIn("врубай стрим", brain.memory_text(facts))
+        self.assertEqual(brain.memory_text([]), "")
+        brain.save_memory([str(i) for i in range(50)], path)
+        self.assertEqual(len(brain.load_memory(path)), brain.MAX_FACTS)
+
+    def test_guide_lists_the_real_command_forms(self):
+        body = brain.build_request(self.core, self.core.options, "тест")
+        for form in ("громкость игры тридцать", "режим экранов только основной", "напомни через двадцать минут", "запиши в календарь"):
+            self.assertIn(form, body["system"])
+
     def test_history_is_kept_and_expires(self):
         brain.brain(self.core, "меня зовут Никита", post=lambda k, b: reply({"type": "text", "text": "Приятно."}))
         body = brain.build_request(self.core, self.core.options, "как меня зовут")
