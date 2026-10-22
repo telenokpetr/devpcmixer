@@ -156,6 +156,20 @@ public static class Streams
 {
     public const string Metrics = "metrics";
     public const string Vu = "vu";
+    /// <summary>Озвучка и предупреждения для планшета: сообщения speech и alert приходят только подписавшимся.</summary>
+    public const string Speech = "speech";
+}
+
+/// <summary>Голосовая реплика Ирины: планшет скачивает WAV по Url и проигрывает.</summary>
+public sealed record SpeechMessage(string Id, string Text, string Url)
+{
+    public string Type => "speech";
+}
+
+public sealed record AlertMessage(string Id, string Level, string Title, string Text, long At)
+{
+    public string Type => "alert";
+    public static AlertMessage From(DeckPanel.Core.Alerts.AlertItem a) => new(a.Id, a.Level, a.Title, a.Text, a.At);
 }
 
 /// <summary>Сведения об оборудовании и каталог метрик. Шлётся при подписке на поток metrics.</summary>

@@ -32,6 +32,8 @@ public sealed partial class WsHub
     private readonly ObsActionHandler? _obsHandler;
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
+    private readonly DeckPanel.Core.Alerts.AlertService _alerts;
+    private readonly DeckPanel.Core.Alerts.MetricAlerts _metricAlerts;
 
     public WsHub(
         AgentState state,
@@ -44,6 +46,7 @@ public sealed partial class WsHub
         DeckPanel.Core.Weather.WeatherService weather,
         DeckPanel.Core.Network.InternetMonitor internet,
         DeckPanel.Core.Updates.UpdateService update,
+        DeckPanel.Core.Alerts.AlertService alerts,
         ActionsService actions,
         ObsActionHandler? obsHandler,
         ILogger<WsHub> log)
@@ -57,9 +60,16 @@ public sealed partial class WsHub
         _mic = mic;
         _weather = weather;
         _internet=internet;
+        _alerts = alerts;
+        _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts);
+        _alerts.Raised += a => BroadcastEvent(AlertMessage.From(a));
         _internet.Changed+=status=>_=BroadcastAsync(new{type="internet",state=status});
         _update = update;
-        _update.StateChanged += u => _ = BroadcastAsync(UpdateMessage.From(u));
+        _update.StateChanged += u =>
+        {
+            _ = BroadcastAsync(UpdateMessage.From(u));
+            if (u.Available && u.Latest is not null) _alerts.Raise(DeckPanel.Core.Alerts.AlertLevels.Info, "Доступно обновление", $"DeckPanel {u.Latest}. Установка в «Настройки → Основное».", "update:" + u.Latest, TimeSpan.FromHours(24));
+        };
         _weather.Changed += w => _ = BroadcastAsync(WeatherMessage.From(w));
         _actions = actions;
         _obsHandler = obsHandler;
@@ -76,8 +86,11 @@ public sealed partial class WsHub
         _actions.StateChanged += actMsg => _ = BroadcastAsync(actMsg);
     }
 
-    private void OnMetricsSampled(MetricsSample sample) =>
+    private void OnMetricsSampled(MetricsSample sample)
+    {
+        _metricAlerts.Evaluate(sample);
         _ = BroadcastToStreamAsync(Streams.Metrics, new MetricsMessage(sample.Timestamp, sample.Values, sample.CoreLoads));
+    }
 
     public int SessionCount => _sessions.Count;
 
@@ -105,6 +118,7 @@ public sealed partial class WsHub
             _sessions.TryRemove(session.Id, out _);
             if (session.RemoveStream(Streams.Metrics)) _metrics.Unsubscribe();
             if (session.RemoveStream(Streams.Vu)) _mixer.UnsubscribeVu();
+            if (session.RemoveStream(Streams.Speech)) _metrics.Unsubscribe();
             _log.LogInformation("Панель отключилась: {Remote} ({Id})", remote, session.Id);
             if (socket.State == WebSocketState.Open)
             {
@@ -739,6 +753,15 @@ public sealed partial class WsHub
                     if (s.RemoveStream(Streams.Vu)) _mixer.UnsubscribeVu();
                     break;
 
+                // Планшет, который озвучивает Ирину и показывает предупреждения: заодно держим подписку на показатели для правил перегрева
+                case Streams.Speech when subscribe:
+                    if (s.AddStream(Streams.Speech)) _metrics.Subscribe();
+                    break;
+
+                case Streams.Speech:
+                    if (s.RemoveStream(Streams.Speech)) _metrics.Unsubscribe();
+                    break;
+
                 default:
                     await s.SendAsync(new ErrorMessage("unknown_stream", $"Неизвестный поток: {name}", id), ct);
                     break;
@@ -862,6 +885,20 @@ public sealed partial class WsHub
         foreach (var session in _sessions.Values)
             if (session.Authenticated) session.QueueLatest(key, json);
         return Task.CompletedTask;
+    }
+
+    /// <summary>Разовое событие (озвучка, предупреждение) для подписанных на speech; каждое доставляется, без слияния. Возвращает число получателей.</summary>
+    public int BroadcastEvent<T>(T message)
+    {
+        var json = ProtocolJson.Serialize(message);
+        var delivered = 0;
+        foreach (var session in _sessions.Values)
+        {
+            if (!session.Authenticated || !session.HasStream(Streams.Speech)) continue;
+            session.QueueLatest("event:" + Guid.NewGuid().ToString("N"), json);
+            delivered++;
+        }
+        return delivered;
     }
 
     public Task BroadcastToStreamAsync<T>(string stream, T message)

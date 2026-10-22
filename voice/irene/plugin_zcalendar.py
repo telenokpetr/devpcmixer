@@ -17,6 +17,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zgcal  # noqa: E402
 
 try:
+    import zdp  # noqa: E402                              # предупреждение на планшете
+except ImportError:
+    zdp = None
+
+try:
     from plugin_zplanner import parse_when, when_to_speech  # noqa: E402
 except ImportError:                                       # плагин планировщика не установлен: запись событий недоступна
     parse_when = None
@@ -151,6 +156,8 @@ def _reminder_loop():
                         continue
                     reminded.add(key)
                     minutes = max(1, round(left.total_seconds() / 60))
+                    if zdp is not None and _core is not None:
+                        zdp.alert(_core, "Скоро событие", "Через %d мин: %s" % (minutes, event["summary"]), "warning")
                     _say("Через %d %s: %s" % (minutes, zgcal._plural(minutes, "минуту", "минуты", "минут"), event["summary"]))
                 if len(reminded) > 500:
                     reminded.clear()

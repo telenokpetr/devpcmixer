@@ -19,6 +19,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
+try:
+    import zdp                                         # предупреждение на планшете; без него остаётся только голос
+except ImportError:
+    zdp = None
+
 modname = "plugin_zplanner"
 
 # ---------------------------------------------------------------- числа и время (чистые функции, проверяются тестами)
@@ -471,6 +476,8 @@ def _fire(item, options):
         reply = _send_to_deckpanel(item["text"])
         _say(reply or "Не удалось выполнить: " + item["text"])
         return
+    if zdp is not None and _core is not None:
+        zdp.alert(_core, "Напоминание", item["text"], "warning")
     for _ in range(max(1, int(options.get("repeatTimes", 2)))):
         _say("Напоминаю: " + item["text"])
         time.sleep(1)

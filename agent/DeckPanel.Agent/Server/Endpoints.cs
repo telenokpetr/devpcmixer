@@ -48,6 +48,7 @@ internal static class Endpoints
 
         WidgetApi.Map(app);
         RadioStream.Map(app);
+        SpeechApi.Map(app);
 
         app.Map("/ws", async ctx =>
         {
