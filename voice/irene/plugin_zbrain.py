@@ -181,7 +181,7 @@ def build_request(core, options, text, now=None):
     memory = float(options.get("memoryMinutes", 10)) * 60
     if time.time() - _last_used > memory:
         _history = []
-    messages = list(_history) + [{"role": "user", "content": text}]
+    messages = [m for m in _history if str(m.get("content", "")).strip()] + [{"role": "user", "content": text}]
     return {
         "model": options.get("model", "claude-haiku-5-5"),
         "max_tokens": int(options.get("maxTokens", 300)),
@@ -200,7 +200,9 @@ def parse_response(data):
 
 def _remember(user_text, answer):
     global _history, _last_used
-    _history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": answer or "Выполнено."}]
+    if not user_text.strip():
+        return
+    _history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": answer.strip() or "Хорошо."}]
     _history = _history[-12:]
     _last_used = time.time()
 
@@ -246,7 +248,7 @@ def run_reference(core, phrase, post=default_post):
 
 def brain(core, text, post=default_post):
     """Вызывается помощником, когда фраза не совпала ни с одной командой."""
-    global _busy
+    global _busy, _history
     options = core.plugin_options(modname)
     if not options.get("apiKey"):
         core.play_voice_assistant_speech("Прости, я не понял. Для свободной речи нужен ключ Клода.")
@@ -257,8 +259,14 @@ def brain(core, text, post=default_post):
     try:
         data = post(options["apiKey"], build_request(core, options, text))
     except urllib.error.HTTPError as error:
-        print("Мозг Фродо: HTTP", error.code)
-        _emit(core, "error", "Claude: HTTP %d%s" % (error.code, " (ключ или баланс)" if error.code in (401, 402, 403, 429) else ""))
+        try:
+            detail = error.read().decode("utf-8", "replace")[:160].replace(options["apiKey"], "***")
+        except Exception:
+            detail = ""
+        print("Мозг Фродо: HTTP", error.code, detail)
+        _emit(core, "error", "Claude: HTTP %d%s %s" % (error.code, " (ключ или баланс)" if error.code in (401, 402, 403, 429) else "", detail))
+        if error.code == 400:
+            _history = []                              # сбой мог быть из-за испорченной истории: начинаем разговор заново
         core.play_voice_assistant_speech("Не могу связаться с Клодом. Проверьте ключ и баланс." if error.code in (401, 402, 403, 429) else "Не могу связаться с Клодом.")
         return
     except (urllib.error.URLError, OSError, ValueError) as error:
@@ -267,7 +275,10 @@ def brain(core, text, post=default_post):
         core.play_voice_assistant_speech("Нет связи с Клодом.")
         return
     answer, phrases = parse_response(data)
-    _remember(text, answer or ("Выполняю: " + "; ".join(phrases) if phrases else ""))
+    if not answer and not phrases:
+        core.play_voice_assistant_speech("Прости, я не понял")
+        return
+    _remember(text, answer or "Выполняю: " + "; ".join(phrases))
     if answer:
         core.play_voice_assistant_speech(answer)
     for phrase in phrases[:2]:

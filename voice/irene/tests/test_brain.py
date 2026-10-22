@@ -110,6 +110,22 @@ class BrainTests(unittest.TestCase):
         for form in ("громкость игры тридцать", "режим экранов только основной", "напомни через двадцать минут", "запиши в календарь"):
             self.assertIn(form, body["system"])
 
+    def test_empty_answer_never_reaches_history_and_400_resets_it(self):
+        brain.brain(self.core, "тест", post=lambda k, b: reply({"type": "thinking", "thinking": "..."}))
+        self.assertEqual(self.core.said[-1], "Прости, я не понял")
+        self.assertEqual(brain._history, [])
+        brain._history = [{"role": "user", "content": "a"}, {"role": "assistant", "content": ""}]
+        brain._last_used = __import__("time").time()
+        body = brain.build_request(self.core, self.core.options, "дальше")
+        self.assertEqual([m["content"] for m in body["messages"]], ["a", "дальше"])
+        self.assertTrue(all(m["content"].strip() for m in body["messages"]))
+
+        def bad(key, body):
+            raise urllib.error.HTTPError("u", 400, "bad", {}, None)
+        brain._history = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}]
+        brain.brain(self.core, "привет", post=bad)
+        self.assertEqual(brain._history, [])
+
     def test_history_is_kept_and_expires(self):
         brain.brain(self.core, "меня зовут Никита", post=lambda k, b: reply({"type": "text", "text": "Приятно."}))
         body = brain.build_request(self.core, self.core.options, "как меня зовут")
