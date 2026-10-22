@@ -86,7 +86,7 @@
   function ensureMark() {
     if (mark) return mark;
     mark = doc.createElement('div'); mark.id = 'liteAlertMark'; mark.setAttribute('role', 'button'); mark.setAttribute('aria-label', 'Непрочитанное предупреждение: коснитесь, чтобы подтвердить');
-    mark.style.cssText = 'position:fixed;right:16px;top:16px;z-index:41;width:56px;height:56px;border-radius:28px;background:#f2c200;color:#1a1500;font:bold 38px/56px Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 18px rgba(242,194,0,.8);opacity:.3;display:none;-webkit-transition:opacity .15s;transition:opacity .15s;cursor:pointer';
+    mark.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:41;width:56px;height:56px;border-radius:28px;background:#f2c200;color:#1a1500;font:bold 38px/56px Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 0 18px rgba(242,194,0,.8);opacity:.3;display:none;-webkit-transition:opacity .15s;transition:opacity .15s;cursor:pointer';
     mark.textContent = '!';
     mark.addEventListener('click', function () { acknowledge(); sendAck(); }, false);
     mark.addEventListener('touchend', function (e) { e.preventDefault(); acknowledge(); sendAck(); }, false);
