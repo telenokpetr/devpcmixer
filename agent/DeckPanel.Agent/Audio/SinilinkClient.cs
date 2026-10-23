@@ -72,25 +72,35 @@ public sealed class SinilinkClient : IDisposable
 
     private async Task Run(CancellationToken ct)
     {
+        var failures = 0;
         while (!ct.IsCancellationRequested)
         {
-            try { await ConnectAndPoll(ct); }
+            var connectedBefore = false;
+            try { await ConnectAndPoll(ct, () => connectedBefore = true); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (Exception ex) { _log.LogWarning("Sinilink: связь недоступна ({Reason})", ex.GetType().Name); }
+            catch (Exception ex)
+            {
+                if (connectedBefore) failures = 0;                      // связь была и оборвалась: считаем новый обрыв
+                failures++;
+                // Одно предупреждение на обрыв и напоминание раз в полчаса: недоступная крутилка не должна засорять журнал
+                if (failures == 1) _log.LogWarning("Sinilink: связь недоступна ({Reason}: {Message}). Повторяю с растущей паузой до минуты", ex.GetType().Name, ex.Message);
+                else if (failures % 30 == 0) _log.LogWarning("Sinilink: связи по-прежнему нет ({Failures} попыток). Выключите и включите крутилку или заново подключите её в Windows", failures);
+                else _log.LogDebug("Sinilink: попытка {Failures} не удалась ({Reason})", failures, ex.GetType().Name);
+            }
             lock (_sync) { _connected = false; _pending = -1; }
-            try { await Task.Delay(3000, ct); } catch (OperationCanceledException) { break; }
+            try { await Task.Delay(ReconnectBackoff.Delay(failures), ct); } catch (OperationCanceledException) { break; }
         }
     }
 
-    private async Task ConnectAndPoll(CancellationToken ct)
+    private async Task ConnectAndPoll(CancellationToken ct, Action onConnected)
     {
         using var device = await BluetoothLEDevice.FromBluetoothAddressAsync(_binding!.BluetoothAddress).AsTask(ct).WaitAsync(TimeSpan.FromSeconds(15), ct)
             ?? throw new IOException("Sinilink device unavailable");
         var services = await device.GetGattServicesForUuidAsync(ServiceId, BluetoothCacheMode.Uncached).AsTask(ct).WaitAsync(TimeSpan.FromSeconds(15), ct);
-        if (services.Status != GattCommunicationStatus.Success || services.Services.Count != 1) throw new IOException("Sinilink service unavailable");
+        if (services.Status != GattCommunicationStatus.Success || services.Services.Count != 1) throw new IOException($"Sinilink service unavailable: {services.Status}, найдено {services.Services.Count}");
         using var service = services.Services[0];
         var characteristics = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(ct).WaitAsync(TimeSpan.FromSeconds(15), ct);
-        if (characteristics.Status != GattCommunicationStatus.Success) throw new IOException("Sinilink characteristics unavailable");
+        if (characteristics.Status != GattCommunicationStatus.Success) throw new IOException($"Sinilink characteristics unavailable: {characteristics.Status}");
         var notify = characteristics.Characteristics.Single(c => c.Uuid == NotifyId);
         var write = characteristics.Characteristics.Single(c => c.Uuid == WriteId);
         var decoder = new SinilinkVolumeDecoder();
@@ -113,6 +123,8 @@ public sealed class SinilinkClient : IDisposable
             var subscribed = await notify.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
             if (subscribed != GattCommunicationStatus.Success) throw new IOException("Sinilink notify unavailable");
             lock (_sync) { _connected = true; _volume = null; _lastStatus = Environment.TickCount64; }
+            onConnected();
+            _log.LogInformation("Sinilink: связь установлена");
             await Task.Delay(1000, ct);
             long polledAt = long.MinValue / 2;
             while (!ct.IsCancellationRequested)

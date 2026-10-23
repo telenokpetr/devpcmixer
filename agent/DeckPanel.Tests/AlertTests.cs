@@ -1,5 +1,6 @@
 using DeckPanel.Agent.Server;
 using DeckPanel.Core.Alerts;
+using DeckPanel.Core.Audio;
 using DeckPanel.Core.Metrics;
 
 namespace DeckPanel.Tests;
@@ -101,4 +102,15 @@ public class AlertTests
         Assert.Equal(0, alerts.Pending);
         Assert.Equal(1, acknowledged);
     }
+
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(1, 3)]
+    [InlineData(2, 6)]
+    [InlineData(3, 12)]
+    [InlineData(4, 24)]
+    [InlineData(5, 48)]
+    [InlineData(6, 60)]
+    [InlineData(500, 60)]
+    public void ReconnectPauseGrowsAndStopsAtAMinute(int failures, int seconds) => Assert.Equal(TimeSpan.FromSeconds(seconds), ReconnectBackoff.Delay(failures));
 }
