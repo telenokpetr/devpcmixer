@@ -340,6 +340,70 @@ public class MixerServiceTests
         Assert.False(rig.Backend.Mic!.Muted);
     }
 
+    [Fact]
+    public void Mute_all_left_over_from_a_previous_run_is_released_and_sound_returns()
+    {
+        var cfg = new MixerConfig { MuteAll = true };             // агент перезапустился, пока звук был выключен
+        var backend = new FakeBackend();
+        backend.Sessions.Add(Session("g1", "game", muted: true));
+        backend.Sessions.Add(Session("d1", "Discord", muted: true));
+        using var mixer = new MixerService(cfg, new object(), () => { }, () => backend, () => 10_000);
+        mixer.Initialize();
+        mixer.Step();
+
+        Assert.False(mixer.GetState().MuteAll);
+        Assert.All(backend.Sessions, s => Assert.False(s.Muted));
+    }
+
+    [Fact]
+    public void Unmuting_one_app_while_mute_all_is_on_releases_it_and_restores_the_rest()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(Session("g1", "game"));
+        rig.Backend.Sessions.Add(Session("m1", "spotify", muted: true));      // был заглушён до «Mute all»
+        rig.Tick();
+        rig.Mixer.SetMuteAll(true);
+        rig.Mixer.Step();
+        var sources = new List<string>();
+        rig.Mixer.MuteAllChanged += (_, source) => sources.Add(source);
+
+        rig.Mixer.SetApp("game", null, false);
+        rig.Mixer.Step();
+
+        Assert.False(rig.Mixer.GetState().MuteAll);
+        Assert.False(rig.Backend.Sessions.First(s => s.Id == "g1").Muted);
+        Assert.True(rig.Backend.Sessions.First(s => s.Id == "m1").Muted);     // остальные вернулись к прежнему состоянию
+        Assert.Single(sources);
+    }
+
+    [Fact]
+    public void Unmuting_a_channel_while_mute_all_is_on_releases_it()
+    {
+        using var rig = new Rig();
+        rig.Backend.Sessions.Add(Session("g1", "game"));
+        rig.Tick();
+        rig.Mixer.SetMuteAll(true);
+        rig.Mixer.Step();
+        Assert.True(rig.Backend.Sessions[0].Muted);
+
+        rig.Mixer.SetMute(Channels.Game, MixNames.Creator, false);
+        rig.Mixer.Step();
+
+        Assert.False(rig.Mixer.GetState().MuteAll);
+        Assert.False(rig.Backend.Sessions[0].Muted);
+    }
+
+    [Fact]
+    public void Mute_all_reports_who_changed_it()
+    {
+        using var rig = new Rig();
+        var seen = new List<(bool Muted, string Source)>();
+        rig.Mixer.MuteAllChanged += (muted, source) => seen.Add((muted, source));
+        rig.Mixer.SetMuteAll(true);
+        rig.Mixer.SetMuteAll(false);
+        Assert.Equal(new[] { (true, "MixerServiceTests"), (false, "MixerServiceTests") }, seen);
+    }
+
     // ------------------------------------------------------------ привязка приложений
 
     [Fact]

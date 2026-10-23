@@ -85,6 +85,27 @@ public sealed class MixerService : IDisposable
         _factory = backendFactory;
         _nowMs = nowMs ?? (() => Environment.TickCount64);
         _audienceFactory = audienceFactory;
+        // «Mute all» не переживает перезапуск агента: прежние состояния сессий хранятся только в памяти, и после
+        // перезапуска их уже не вернуть. Поэтому при запуске режим снимается, а звук возвращается всем сессиям.
+        if (_cfg.MuteAll)
+        {
+            _cfg.MuteAll = false;
+            _muteAllDirty = true;
+            _micMuteDirty = true;
+        }
+    }
+
+    /// <summary>«Mute all» включён или выключен; второй параметр — откуда пришла команда (для журнала: кто выключил звук).</summary>
+    public event Action<bool, string>? MuteAllChanged;
+
+    /// <summary>Снимает «Mute all», когда пользователь включает звук отдельного канала или приложения: иначе кнопка ничего не делает.</summary>
+    private bool ReleaseMuteAllLocked()
+    {
+        if (!_cfg.MuteAll) return false;
+        _cfg.MuteAll = false;
+        _muteAllDirty = true;
+        _micMuteDirty = true;
+        return true;
     }
 
     // ---------------------------------------------------------------- запуск
@@ -187,6 +208,7 @@ public sealed class MixerService : IDisposable
     public void SetMute(string channel, string mix, bool muted)
     {
         if (!IsKnownChannel(channel) || !MixNames.IsValid(mix)) return;
+        var released = false;
 
         lock (_sync)
         {
@@ -202,8 +224,10 @@ public sealed class MixerService : IDisposable
                 else _dirtyChannels.Add(channel);
             }
             if (affectAudience) level.AudienceMuted = muted;
+            if (!muted && affectCreator && ReleaseMuteAllLocked()) released = true;
             Touched();
         }
+        if (released) MuteAllChanged?.Invoke(false, "включение звука канала " + channel);
         RaiseChanged();
     }
 
@@ -230,7 +254,7 @@ public sealed class MixerService : IDisposable
         RaiseChanged();
     }
 
-    public void SetMuteAll(bool muted)
+    public void SetMuteAll(bool muted, [System.Runtime.CompilerServices.CallerFilePath] string? source = null)
     {
         lock (_sync)
         {
@@ -240,6 +264,7 @@ public sealed class MixerService : IDisposable
             _micMuteDirty = true;
             Touched();
         }
+        MuteAllChanged?.Invoke(muted, System.IO.Path.GetFileNameWithoutExtension(source ?? "?"));
         RaiseChanged();
     }
 
@@ -270,6 +295,7 @@ public sealed class MixerService : IDisposable
         if (string.IsNullOrWhiteSpace(process)) return false;
         if (volume is { } v0 && (double.IsNaN(v0) || v0 < 0 || v0 > 100)) return false;
         var key = NormalizeProcess(process);
+        var released = false;
 
         lock (_sync)
         {
@@ -286,6 +312,7 @@ public sealed class MixerService : IDisposable
                 if (muted is { } m)
                 {
                     o.Muted = m;
+                    if (!m && ReleaseMuteAllLocked()) released = true;
                     // Запоминаем громкость: mute при включённом Audience делается тихой громкостью, и вернуть её после снятия нужно знать откуда
                     o.Volume ??= mine.Count > 0 ? Math.Round(mine.Max(s => s.Volume) * 100) : 100;
                 }
@@ -293,6 +320,7 @@ public sealed class MixerService : IDisposable
             foreach (var s in mine) _applied.Remove(s.Id);
             Touched();
         }
+        if (released) MuteAllChanged?.Invoke(false, "включение звука приложения " + key);
         RaiseChanged();
         return true;
     }
@@ -771,6 +799,10 @@ public sealed class MixerService : IDisposable
                 {
                     muted = level!.CreatorMuted;
                 }
+                else if (_muteAllDirty)
+                {
+                    muted = false;   // «Mute all» снят, а прежнее состояние сессии неизвестно (перезапуск, новая сессия): включаем звук
+                }
 
                 // Своя громкость и mute приложения приоритетнее канала
                 if (app?.Volume is { } appVolume) volume = (float)(appVolume / 100.0);
@@ -814,6 +846,7 @@ public sealed class MixerService : IDisposable
                         micMuted = level.Engaged ? level.CreatorMuted : before;
                     }
                     else if (level.Engaged) micMuted = level.CreatorMuted;
+                    else if (_muteAllDirty) micMuted = false;
                 }
             }
 

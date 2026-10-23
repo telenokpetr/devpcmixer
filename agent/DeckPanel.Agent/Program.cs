@@ -161,6 +161,8 @@ internal static class Program
         var mixer = app.Services.GetRequiredService<MixerService>();
         var hwBridge = app.Services.GetRequiredService<SerialHardwareBridge>();
         mixer.VuSampled += s => hwBridge.SendVuLevels(s.Levels);
+        // Кто включил или выключил «Mute all»: если звук пропал сам по себе, источник виден в журнале
+        mixer.MuteAllChanged += (muted, source) => app.Logger.LogInformation("Mute all: {State} (источник: {Source})", muted ? "включён" : "выключен", source);
         app.Services.GetRequiredService<SinilinkClient>().Start();
         mixer.Start();
         var widget = new DeckPanel.Agent.Widget.MiniMixerHost(mixer, config.Widget, state.Persist);
