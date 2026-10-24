@@ -9,7 +9,7 @@ namespace DeckPanel.Agent.Audio;
 /// <summary>Optional, explicitly bound Sinilink BLE control link; never changes Windows master volume.</summary>
 public sealed class SinilinkClient : IDisposable
 {
-    private sealed record Binding(ulong BluetoothAddress, string OutputDeviceId);
+    private sealed record Binding(ulong BluetoothAddress, string OutputDeviceId, string? OutputDeviceName = null);
     private readonly Binding? _binding;
     private readonly ILogger<SinilinkClient> _log;
     private readonly CancellationTokenSource _stop = new();
@@ -37,7 +37,13 @@ public sealed class SinilinkClient : IDisposable
         { _log.LogWarning("Sinilink: не удалось прочитать привязку устройства"); }
     }
 
-    public bool Controls(string id) => _binding?.OutputDeviceId == id;
+    /// <summary>
+    /// Крутилка управляет устройством с привязанным идентификатором. Windows создаёт для Bluetooth-звука новый идентификатор при каждом
+    /// повторном сопряжении, поэтому дополнительно сопоставляем по имени (OutputDeviceName, например «XinYi»).
+    /// </summary>
+    public bool Controls(string id, string? name = null) =>
+        _binding is { } b && (b.OutputDeviceId == id ||
+            (!string.IsNullOrWhiteSpace(b.OutputDeviceName) && name?.Contains(b.OutputDeviceName, StringComparison.OrdinalIgnoreCase) == true));
 
     public OutputVolumeState GetVolume(string id)
     {

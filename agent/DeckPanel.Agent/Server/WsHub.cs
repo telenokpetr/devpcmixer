@@ -65,7 +65,7 @@ public sealed partial class WsHub
         _alerts = alerts;
         _assistant = assistant;
         _assistant.Changed += s => _ = BroadcastAsync(AssistantMessage.From(s));
-        _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts);
+        _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts, () => _state.Config.Alerts);
         _alerts.Raised += a => BroadcastEvent(AlertMessage.From(a));
         _alerts.Acknowledged += () => BroadcastEvent(new AlertAckMessage());
         _internet.Changed+=status=>_=BroadcastAsync(new{type="internet",state=status});
@@ -73,7 +73,7 @@ public sealed partial class WsHub
         _update.StateChanged += u =>
         {
             _ = BroadcastAsync(UpdateMessage.From(u));
-            if (u.Available && u.Latest is not null) _alerts.Raise(DeckPanel.Core.Alerts.AlertLevels.Info, "Доступно обновление", $"DeckPanel {u.Latest}. Установка в «Настройки → Основное».", "update:" + u.Latest, TimeSpan.FromHours(24));
+            if (u.Available && u.Latest is not null && _state.Config.Alerts.Update) _alerts.Raise(DeckPanel.Core.Alerts.AlertLevels.Info, "Доступно обновление", $"DeckPanel {u.Latest}. Установка в «Настройки → Основное».", "update:" + u.Latest, TimeSpan.FromHours(24));
         };
         _weather.Changed += w => _ = BroadcastAsync(WeatherMessage.From(w));
         _actions = actions;

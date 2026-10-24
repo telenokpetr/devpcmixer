@@ -57,6 +57,18 @@
     if (u && u.available) v.appendChild(button('Установить ' + (u.latest || ''), function () { send({ type: 'update_install' }); }));
     var help = el('a', 'ls-link', 'Руководство пользователя'); help.href = '/help.html'; help.target = '_blank'; v.appendChild(help);
     box.appendChild(v);
+    var al = s && s.alerts;
+    if (al) {
+      var ac = card('Предупреждения на планшете');
+      [['overheat', 'Перегрев процессора и видеокарты'], ['memory', 'Мало оперативной памяти (выше 95%)'], ['disk', 'Диск C почти заполнен'], ['update', 'Доступно обновление DeckPanel']].forEach(function (item) {
+        ac.appendChild(check(item[1], al[item[0]], function (v) {
+          al[item[0]] = v;
+          send({ type: 'settings_set', section: 'alerts', value: { overheat: al.overheat, memory: al.memory, disk: al.disk, update: al.update } });
+        }));
+      });
+      ac.appendChild(note('Напоминания Фродо и событий календаря приходят всегда.'));
+      box.appendChild(ac);
+    }
     var n = card('Проверка интернета');
     var inet = s && s.internet;
     if (inet) {

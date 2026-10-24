@@ -3,7 +3,7 @@ using DeckPanel.Core.Metrics;
 namespace DeckPanel.Core.Alerts;
 
 /// <summary>Правила предупреждений по показателям ПК: перегрев, нехватка памяти и места на диске. Порог должен продержаться несколько отсчётов подряд.</summary>
-public sealed class MetricAlerts(AlertService alerts)
+public sealed class MetricAlerts(AlertService alerts, Func<DeckPanel.Core.Models.AlertsConfig>? config = null)
 {
     private readonly Dictionary<string, int> _streak = new();
 
@@ -17,10 +17,20 @@ public sealed class MetricAlerts(AlertService alerts)
         new(MetricCatalog.DiskUsedPrefix + "C", 95, 1, AlertLevels.Warning, "disk.full", "Диск C почти заполнен", v => $"Занято {v:0}%.", TimeSpan.FromHours(6)),
     };
 
+    private static bool Enabled(DeckPanel.Core.Models.AlertsConfig c, string key) => key switch
+    {
+        "cpu.hot" or "gpu.hot" => c.Overheat,
+        "ram.full" => c.Memory,
+        "disk.full" => c.Disk,
+        _ => true,
+    };
+
     public void Evaluate(MetricsSample sample)
     {
+        var settings = config?.Invoke() ?? new DeckPanel.Core.Models.AlertsConfig { Memory = true };
         foreach (var rule in Rules)
         {
+            if (!Enabled(settings, rule.Key)) { _streak[rule.Key] = 0; continue; }
             var hot = sample.Values.TryGetValue(rule.Metric, out var v) && v is { } value && value >= rule.Limit;
             var count = hot ? _streak.GetValueOrDefault(rule.Key) + 1 : 0;
             _streak[rule.Key] = count;

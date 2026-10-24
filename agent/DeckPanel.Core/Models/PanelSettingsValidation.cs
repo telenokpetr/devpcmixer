@@ -21,6 +21,7 @@ public static class PanelSettingsValidation
         cfg.City = cfg.City.Trim(); return cfg;
     }
     public static AppearanceConfig ReadAppearance(JsonElement value) => AppearanceConfig.Validate(value.Deserialize<AppearanceConfig>(Options) ?? throw new ArgumentException("Нужны настройки вида"));
+    public static AlertsConfig ReadAlerts(JsonElement value) => value.Deserialize<AlertsConfig>(Options) ?? throw new ArgumentException("Нужны настройки предупреждений");
     public static ScreensaverConfig ReadScreensaver(JsonElement value) => value.Deserialize<ScreensaverConfig>(Options) ?? throw new ArgumentException("Нужны настройки заставки");
     public static Network.InternetConfig ReadInternet(JsonElement value)
     {

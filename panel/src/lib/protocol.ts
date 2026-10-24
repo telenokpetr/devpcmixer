@@ -233,6 +233,7 @@ export interface AgentSettingsMsg {
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; refreshMinutes: number; provider: string; rp5Url: string }
   screensaver: { allMonitors: boolean; showWeather: boolean; showSystem: boolean; showAudio: boolean }
   internet?: { automatic: boolean; providerHost: string }
+  alerts?: { overheat: boolean; memory: boolean; disk: boolean; update: boolean }
   appearance?: { scheme: string; saverStyle: 'classic' | 'steampunk' | 'theme'; numerals: 'roman' | 'arabic' | ''; animatedBg: boolean } | null
 }
 export interface InternetState {

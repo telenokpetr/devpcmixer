@@ -60,6 +60,14 @@
           <p>Закрытие окна панели оставляет агент в трее. Полный выход — через его значок.</p>
           <button type="submit" disabled={!client.settings}>Сохранить параметры ПК</button>
         </form>
+        {#if client.settings?.alerts}
+          <article class="settings-card"><h3>Предупреждения на планшете</h3>
+            {#each [['overheat', 'Перегрев процессора и видеокарты'], ['memory', 'Мало оперативной памяти (выше 95%)'], ['disk', 'Диск C почти заполнен'], ['update', 'Доступно обновление DeckPanel']] as item}
+              <label class="check"><input type="checkbox" checked={client.settings.alerts[item[0] as 'overheat']} onchange={e => client.saveSettings('alerts', { ...client.settings!.alerts, [item[0]]: e.currentTarget.checked })} /> {item[1]}</label>
+            {/each}
+            <p>Напоминания Фродо и событий календаря приходят всегда.</p>
+          </article>
+        {/if}
         <article class="settings-card"><h3>Версия и обновления</h3><p>DeckPanel {client.update?.current ?? client.agentVersion}. {client.update?.status ?? ''}</p><button onclick={() => client.updateCheck()}>Проверить обновления</button><a href="/help.html" target="_blank" rel="noopener">Руководство пользователя</a></article>
       {:else if ui.settingsSection==='audio'}
         <DeviceSelectorModal embedded onclose={leave} />

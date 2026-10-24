@@ -31,7 +31,7 @@ public sealed class NAudioBackend : IAudioBackend
         {
             var device = deviceId is null ? _renders[0] : _renders.Find(d => d.ID == deviceId);
             if (device is null) return null;
-            if (_sinilink?.Controls(device.ID) == true) return _sinilink.GetVolume(device.ID);
+            if (_sinilink?.Controls(device.ID, device.FriendlyName) == true) return _sinilink.GetVolume(device.ID);
             var volume = device.AudioEndpointVolume;
             return new OutputVolumeState(device.ID, volume.MasterVolumeLevelScalar, volume.Mute);
         }
@@ -226,7 +226,7 @@ public sealed class NAudioBackend : IAudioBackend
                     }
                     catch (COMException) { }
 
-                    var mapped = _sinilink?.Controls(d.ID) == true ? _sinilink.GetVolume(d.ID) : new OutputVolumeState(d.ID, vol, muted);
+                    var mapped = _sinilink?.Controls(d.ID, d.FriendlyName) == true ? _sinilink.GetVolume(d.ID) : new OutputVolumeState(d.ID, vol, muted);
                     list.Add(new AudioDeviceDef(
                         d.ID,
                         d.FriendlyName,
@@ -267,7 +267,7 @@ public sealed class NAudioBackend : IAudioBackend
 
     public void SetDeviceVolume(string deviceId, float? volume, bool? muted)
     {
-        if (_sinilink?.Controls(deviceId) == true)
+        if (_sinilink?.Controls(deviceId, _renders.Find(r => r.ID == deviceId)?.FriendlyName) == true)
         {
             _sinilink.SetVolume(volume, muted);
             return;

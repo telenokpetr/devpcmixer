@@ -624,7 +624,7 @@ export class PanelClient {
   }
 
   requestSettings() { this.send({ type: 'settings_get' }) }
-  saveSettings(section: 'general' | 'weather' | 'screensaver' | 'internet' | 'appearance', value: unknown) { this.lastError=''; this.send({ type: 'settings_set', section, value }) }
+  saveSettings(section: 'general' | 'weather' | 'screensaver' | 'internet' | 'appearance' | 'alerts', value: unknown) { this.lastError=''; this.send({ type: 'settings_set', section, value }) }
   checkInternet(){this.send({type:'internet_check'})}
   screensaverAction(op: 'preview' | 'windows_settings') { this.send({ type: 'screensaver_action', op }) }
 

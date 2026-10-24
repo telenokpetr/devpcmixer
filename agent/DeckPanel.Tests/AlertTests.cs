@@ -113,4 +113,24 @@ public class AlertTests
     [InlineData(6, 60)]
     [InlineData(500, 60)]
     public void ReconnectPauseGrowsAndStopsAtAMinute(int failures, int seconds) => Assert.Equal(TimeSpan.FromSeconds(seconds), ReconnectBackoff.Delay(failures));
+
+    [Fact]
+    public void DisabledCategoriesDoNotAlert()
+    {
+        var alerts = new AlertService();
+        var raised = new List<AlertItem>();
+        alerts.Raised += raised.Add;
+        var config = new DeckPanel.Core.Models.AlertsConfig { Memory = false, Overheat = true, Disk = false };
+        var rules = new MetricAlerts(alerts, () => config);
+        for (var i = 0; i < 20; i++) rules.Evaluate(Sample((MetricCatalog.RamLoad, 97), (MetricCatalog.DiskUsedPrefix + "C", 99)));
+        Assert.Empty(raised);                                    // память и диск выключены
+
+        config.Memory = true;
+        for (var i = 0; i < 12; i++) rules.Evaluate(Sample((MetricCatalog.RamLoad, 97)));
+        Assert.Single(raised);
+        Assert.Equal("Мало оперативной памяти", raised[0].Title);
+    }
+
+    [Fact]
+    public void MemoryAlertsAreOffByDefault() => Assert.False(new DeckPanel.Core.Models.AlertsConfig().Memory);
 }
