@@ -180,4 +180,45 @@ public class VoiceTests
     [InlineData("я прочитал")]
     [InlineData("хватит напоминать")]
     public void Alert_acknowledge_phrases(string phrase) => Assert.Equal(VoiceIntentKind.AlertAck, VoiceCommands.Parse(phrase).Kind);
+
+    [Theory]
+    [InlineData("поставь будильник на семь тридцать", VoiceIntentKind.ScheduleAdd)]
+    [InlineData("напомни через двадцать минут выпить воду", VoiceIntentKind.ScheduleAdd)]
+    [InlineData("разбуди меня завтра в восемь", VoiceIntentKind.ScheduleAdd)]
+    [InlineData("что запланировано", VoiceIntentKind.ScheduleList)]
+    [InlineData("какие у меня будильники", VoiceIntentKind.ScheduleList)]
+    [InlineData("отмени будильники", VoiceIntentKind.ScheduleClear)]
+    [InlineData("отмени напоминания", VoiceIntentKind.ScheduleClear)]
+    [InlineData("выключи будильник", VoiceIntentKind.AlarmStop)]
+    [InlineData("стоп", VoiceIntentKind.AlarmStop)]
+    [InlineData("отложи будильник", VoiceIntentKind.AlarmSnooze)]
+    [InlineData("ещё пять минут", VoiceIntentKind.AlarmSnooze)]
+    [InlineData("отключи уведомление", VoiceIntentKind.AlertAck)]
+    [InlineData("убери напоминание с часов", VoiceIntentKind.AlertAck)]
+    public void Scheduler_phrases(string phrase, VoiceIntentKind kind) => Assert.Equal(kind, VoiceCommands.Parse(phrase).Kind);
+
+    [Fact]
+    public async Task Scheduler_executor_creates_lists_snoozes_and_stops()
+    {
+        var now = new DateTime(2026, 10, 26, 6, 0, 0);
+        var storage = new List<DeckPanel.Core.Schedule.ScheduleTask>();
+        var schedule = new DeckPanel.Core.Schedule.ScheduleService(storage, () => { });
+        var (state, mixer, actions, _) = HardwareProtocolTests.CreateSetup();
+        var voice = new VoiceExecutor(state, mixer, actions, null, null, null, schedule, () => now);
+
+        var added = await voice.ExecuteAsync("поставь будильник на семь тридцать");
+        Assert.True(added.Success);
+        Assert.Equal("Будильник сегодня в 07:30", added.Reply);
+        Assert.Single(storage);
+        Assert.Contains("07:30", (await voice.ExecuteAsync("что запланировано")).Reply);
+
+        Assert.False((await voice.ExecuteAsync("выключи будильник")).Success);          // ничего не звонит
+        schedule.StartAlarm(storage[0]);
+        Assert.Equal("Отложил на девять минут", (await voice.ExecuteAsync("отложи будильник")).Reply);
+        Assert.NotNull(storage[0].SnoozedUntil);
+        schedule.StartAlarm(storage[0]);
+        Assert.True((await voice.ExecuteAsync("выключи будильник")).Success);
+        Assert.Equal("Будильники удалены", (await voice.ExecuteAsync("отмени будильники")).Reply);
+        Assert.Empty(storage);
+    }
 }

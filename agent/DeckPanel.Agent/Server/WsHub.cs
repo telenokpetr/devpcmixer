@@ -33,6 +33,8 @@ public sealed partial class WsHub
     private readonly ILogger<WsHub> _log;
     private readonly ConcurrentDictionary<Guid, WsSession> _sessions = new();
     private readonly DeckPanel.Core.Alerts.AlertService _alerts;
+    private readonly DeckPanel.Core.Schedule.ScheduleService _schedule;
+    private readonly System.Threading.Timer _scheduleTimer;
     private readonly DeckPanel.Core.Assistant.AssistantLog _assistant;
     private readonly DeckPanel.Core.Alerts.MetricAlerts _metricAlerts;
 
@@ -49,6 +51,7 @@ public sealed partial class WsHub
         DeckPanel.Core.Updates.UpdateService update,
         DeckPanel.Core.Alerts.AlertService alerts,
         DeckPanel.Core.Assistant.AssistantLog assistant,
+        DeckPanel.Core.Schedule.ScheduleService schedule,
         ActionsService actions,
         ObsActionHandler? obsHandler,
         ILogger<WsHub> log)
@@ -63,6 +66,12 @@ public sealed partial class WsHub
         _weather = weather;
         _internet=internet;
         _alerts = alerts;
+        _schedule = schedule;
+        _schedule.Changed += () => _ = BroadcastAsync(ScheduleSnapshot());
+        _schedule.AlarmStarted += t => { BroadcastEvent(new AlarmMessage(t.Id, t.Title)); };
+        _schedule.AlarmStopped += id => { BroadcastEvent(new AlarmStopMessage(id)); };
+        // Ближайшие срабатывания «двигаются» со временем: раз в минуту обновляем их у всех
+        _scheduleTimer = new System.Threading.Timer(_ => _ = BroadcastAsync(ScheduleSnapshot()), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         _assistant = assistant;
         _assistant.Changed += s => _ = BroadcastAsync(AssistantMessage.From(s));
         _metricAlerts = new DeckPanel.Core.Alerts.MetricAlerts(alerts, () => _state.Config.Alerts);
@@ -183,6 +192,8 @@ public sealed partial class WsHub
             await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
             await s.SendAsync(AssistantMessage.From(_assistant.GetState()), ct);
             await s.SendAsync(SettingsSnapshot(), ct);                // общий вид часов и темы нужен сразу при подключении
+            await s.SendAsync(ScheduleSnapshot(), ct);
+            if (_schedule.ActiveAlarm is { } ringing) await s.SendAsync(new AlarmMessage(ringing.Id, ringing.Title), ct);   // будильник уже звонит: планшет, подключившийся позже, тоже зазвонит
                     await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
                     await s.SendAsync(_actions.GetState(), ct);
                     break;
@@ -709,6 +720,37 @@ public sealed partial class WsHub
                     _log.LogInformation("Планшет {Remote}: звук для озвучки Ирины разрешён", s.Remote);
                     break;
 
+                case "schedule_get":
+                    await s.SendAsync(ScheduleSnapshot(), ct);
+                    if (_schedule.ActiveAlarm is { } active) await s.SendAsync(new AlarmMessage(active.Id, active.Title), ct);   // планшет подключился, пока будильник звонит
+                    break;
+
+                case "schedule_set":
+                    try
+                    {
+                        var json = root.GetProperty("task").GetRawText();
+                        var task = System.Text.Json.JsonSerializer.Deserialize<DeckPanel.Core.Schedule.ScheduleTask>(json, ProtocolJson.Options) ?? throw new ArgumentException("Пустая задача");
+                        _schedule.Upsert(task);
+                    }
+                    catch (Exception e) when (e is ArgumentException or JsonException or KeyNotFoundException or InvalidOperationException)
+                    { await s.SendAsync(new ErrorMessage("bad_request", e is ArgumentException ? e.Message : "Проверьте задачу", id), ct); }
+                    break;
+
+                case "schedule_delete":
+                    if (root.TryGetProperty("id", out var taskIdEl) && taskIdEl.ValueKind == JsonValueKind.String) _schedule.Delete(taskIdEl.GetString() ?? "");
+                    break;
+
+                case "alarm_dismiss":
+                    _schedule.StopAlarm();
+                    break;
+
+                case "alarm_snooze":
+                {
+                    var current = _schedule.ActiveAlarm;
+                    if (current is not null) { _schedule.Snooze(current.Id, DateTimeOffset.UtcNow); _schedule.StopAlarm(); }
+                    break;
+                }
+
                 case "alert_ack":                                  // планшет: коснулись баннера или знака
                     _alerts.Acknowledge();
                     break;
@@ -893,6 +935,14 @@ public sealed partial class WsHub
             await s.SendAsync(UpdateMessage.From(_update.GetState()), ct);
         await s.SendAsync(new ActionDescriptorsMessage(_actions.GetAllDescriptors()), ct);
         await s.SendAsync(_actions.GetState(), ct);
+    }
+
+    private ScheduleMessage ScheduleSnapshot()
+    {
+        var now = DateTime.Now;
+        var tasks = _schedule.List().Select(t => new ScheduleItem(t.Id, t.Title, t.Kind, t.Time, t.Date, t.Repeat, t.Days, t.Command, t.Enabled)).ToList();
+        var upcoming = _schedule.Upcoming(now).Select(u => new UpcomingItem(u.Task.Id, u.Task.Title, u.Task.Kind, new DateTimeOffset(u.At).ToUnixTimeMilliseconds())).ToList();
+        return new ScheduleMessage(tasks, upcoming, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
     public Task BroadcastAsync<T>(T message)

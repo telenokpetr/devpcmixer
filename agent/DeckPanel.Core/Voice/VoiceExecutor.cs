@@ -16,12 +16,16 @@ public sealed class VoiceExecutor
     private readonly DeckPanel.Core.Metrics.MetricsService? _metrics;
     private readonly DeckPanel.Core.Weather.WeatherService? _weather;
     private readonly DeckPanel.Core.Alerts.AlertService? _alerts;
+    private readonly DeckPanel.Core.Schedule.ScheduleService? _schedule;
+    private readonly Func<DateTime> _now;
 
     public VoiceExecutor(AgentState state, MixerService mixer, ActionsService actions,
         DeckPanel.Core.Metrics.MetricsService? metrics = null, DeckPanel.Core.Weather.WeatherService? weather = null,
-        DeckPanel.Core.Alerts.AlertService? alerts = null)
+        DeckPanel.Core.Alerts.AlertService? alerts = null, DeckPanel.Core.Schedule.ScheduleService? schedule = null, Func<DateTime>? now = null)
     {
         _alerts = alerts;
+        _schedule = schedule;
+        _now = now ?? (() => DateTime.Now);
         _state = state;
         _mixer = mixer;
         _actions = actions;
@@ -114,6 +118,48 @@ public sealed class VoiceExecutor
 
             case VoiceIntentKind.MediaPrev:
                 return await Action("media.prev", "Предыдущий трек", ct);
+
+            case VoiceIntentKind.ScheduleAdd:
+            {
+                if (_schedule is null) return new VoiceResult(false, "Планировщик недоступен");
+                var now = _now();
+                var parsed = DeckPanel.Core.Schedule.ScheduleVoice.Parse(intent.Text ?? "", now);
+                if (parsed is null) return new VoiceResult(false, "Не понял время. Скажите, например: будильник на семь тридцать");
+                _schedule.Upsert(new DeckPanel.Core.Schedule.ScheduleTask
+                {
+                    Kind = parsed.Kind, Time = parsed.Time, Date = parsed.Date, Repeat = parsed.Repeat, Title = parsed.Title,
+                });
+                return new VoiceResult(true, DeckPanel.Core.Schedule.ScheduleVoice.Spoken(parsed, now));
+            }
+
+            case VoiceIntentKind.ScheduleList:
+            {
+                if (_schedule is null) return new VoiceResult(false, "Планировщик недоступен");
+                var next = _schedule.Upcoming(_now(), 3);
+                if (next.Count == 0) return new VoiceResult(true, "Ничего не запланировано");
+                var parts = next.Select(n => $"{(n.At.Date == _now().Date ? "сегодня" : n.At.Date == _now().Date.AddDays(1) ? "завтра" : n.At.ToString("dd.MM"))} в {n.At:HH:mm} {(n.Task.Kind == DeckPanel.Core.Schedule.TaskKinds.Alarm ? "будильник" : n.Task.Title)}");
+                return new VoiceResult(true, "Ближайшее: " + string.Join("; ", parts));
+            }
+
+            case VoiceIntentKind.ScheduleClear:
+            {
+                if (_schedule is null) return new VoiceResult(false, "Планировщик недоступен");
+                var kind = intent.Text == "alarm" ? DeckPanel.Core.Schedule.TaskKinds.Alarm : DeckPanel.Core.Schedule.TaskKinds.Reminder;
+                var removed = _schedule.DeleteKind(kind);
+                return new VoiceResult(true, removed == 0 ? "Таких задач нет" : kind == DeckPanel.Core.Schedule.TaskKinds.Alarm ? "Будильники удалены" : "Напоминания удалены");
+            }
+
+            case VoiceIntentKind.AlarmStop:
+                if (_schedule is null) return new VoiceResult(false, "Планировщик недоступен");
+                return _schedule.StopAlarm() ? new VoiceResult(true, "Будильник выключен") : new VoiceResult(false, "Сейчас ничего не звонит");
+
+            case VoiceIntentKind.AlarmSnooze:
+            {
+                if (_schedule?.ActiveAlarm is not { } ringing) return new VoiceResult(false, "Сейчас ничего не звонит");
+                _schedule.Snooze(ringing.Id, DateTimeOffset.UtcNow);
+                _schedule.StopAlarm();
+                return new VoiceResult(true, "Отложил на девять минут");
+            }
 
             case VoiceIntentKind.AlertAck:
             {

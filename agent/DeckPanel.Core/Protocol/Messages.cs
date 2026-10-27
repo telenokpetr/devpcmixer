@@ -179,6 +179,26 @@ public sealed record AlertAckMessage
     public string Type => "alert_ack";
 }
 
+public sealed record ScheduleItem(string Id, string Title, string Kind, string Time, string? Date, string Repeat, int Days, string? Command, bool Enabled);
+public sealed record UpcomingItem(string Id, string Title, string Kind, long At);
+
+/// <summary>Задачи планировщика и ближайшие срабатывания. serverNow нужен, чтобы планшет с неточными часами показывал верное время.</summary>
+public sealed record ScheduleMessage(IReadOnlyList<ScheduleItem> Tasks, IReadOnlyList<UpcomingItem> Upcoming, long ServerNow)
+{
+    public string Type => "schedule";
+}
+
+/// <summary>Будильник звонит: планшет играет сигнал и показывает «Стоп» и «Отложить».</summary>
+public sealed record AlarmMessage(string Id, string Title)
+{
+    public string Type => "alarm";
+}
+
+public sealed record AlarmStopMessage(string Id)
+{
+    public string Type => "alarm_stop";
+}
+
 public sealed record AlertMessage(string Id, string Level, string Title, string Text, long At)
 {
     public string Type => "alert";

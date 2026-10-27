@@ -21,6 +21,8 @@ public sealed class AgentConfig
     public WidgetConfig Widget { get; set; } = new();
     public ScreensaverConfig Screensaver { get; set; } = new();
     public AlertsConfig Alerts { get; set; } = new();
+    /// <summary>Задачи планировщика: будильники, напоминания и команды по расписанию.</summary>
+    public List<DeckPanel.Core.Schedule.ScheduleTask> Schedule { get; set; } = new();
     /// <summary>Общий вид часов и темы; null, пока его не выбрали: тогда каждое устройство использует свой.</summary>
     public AppearanceConfig? Appearance { get; set; }
     public Network.InternetConfig Internet { get; set; } = new();

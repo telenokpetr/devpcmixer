@@ -331,6 +331,7 @@
         <label for="liteNumerals">Цифры на циферблате<select id="liteNumerals"><option value="roman">Римские</option><option value="arabic">Арабские</option></select></label>
         <label><input id="liteAnimatedBg" type="checkbox">Анимированный фон темы</label></div></div>
       <div data-sec="assistant"></div>
+      <div data-sec="schedule"></div>
       <div data-sec="profiles"></div><div data-sec="obs"></div><div data-sec="connect"></div>
     </div>
   </div>
@@ -340,8 +341,8 @@
 <script src="/idle-clock.js?v=2"></script>
 <script src="/saver-settings.js?v=1"></script>
 <script src="/clocks.js?v=2"></script>
-<script src="/lite-settings.js?v=3"></script>
-<script src="/lite-alerts.js?v=4"></script>
+<script src="/lite-settings.js?v=4"></script>
+<script src="/lite-alerts.js?v=5"></script>
 <script src="/backdrop.js?v=1"></script>
 <script src="/facts.js?v=1"></script>
 <script src="/saver-panels.js?v=1"></script>
@@ -553,7 +554,7 @@
   });
   if (window.DPLiteAlerts) DPLiteAlerts.init({ send: function (o) { send(o); }, onSpeaking: function (busy) { speechBusy = busy; if (radio) radio.setSpeaking(busy || !!(voiceState && voiceState.speaking)); } });
   var settingsFocus = null;
-  if (window.DPLiteSettings) DPLiteSettings.init({ send: function (o) { send(o); }, getMixer: function () { return mixer; }, getSnapshot: function () { return snapshot; } });
+  if (window.DPLiteSettings) DPLiteSettings.init({ send: function (o) { send(o); }, getMixer: function () { return mixer; }, getSnapshot: function () { return snapshot; }, getSchedule: function () { return window.DPLiteAlerts ? DPLiteAlerts.schedule() : null; } });
   $('liteSettingsBtn').addEventListener('click', function () {
     var design = readDesign();
     $('liteTheme').value = design.scheme || 'studio';
@@ -725,7 +726,7 @@
     send({type:'internet_get'});
     if (!embeddedSaver) send({ type: 'settings_get' });         // общий вид часов и темы
     send({ type: 'subscribe', streams: ['vu'] });
-    if (!embeddedSaver) { send({ type: 'subscribe', streams: ['speech'] }); if (window.DPLiteAlerts) DPLiteAlerts.reannounce(); }   // озвучка Ирины и предупреждения приходят на планшет
+    if (!embeddedSaver) { send({ type: 'subscribe', streams: ['speech'] }); if (window.DPLiteAlerts) DPLiteAlerts.reannounce(); send({ type: 'schedule_get' }); }   // озвучка Ирины и предупреждения приходят на планшет
     if (saverOn) send({ type: 'subscribe', streams: ['metrics'] });
   }
 
@@ -733,7 +734,7 @@
     recoverSaverClock();
     if (window.DPLiteSettings) DPLiteSettings.onMessage(msg);
     if (msg.type === 'settings' && !embeddedSaver) applyAgentAppearance(msg.appearance);
-    if (window.DPLiteAlerts && (msg.type === 'speech' || msg.type === 'alert' || msg.type === 'alert_ack')) DPLiteAlerts.onMessage(msg);
+    if (window.DPLiteAlerts && (msg.type === 'speech' || msg.type === 'alert' || msg.type === 'alert_ack' || msg.type === 'schedule' || msg.type === 'alarm' || msg.type === 'alarm_stop')) DPLiteAlerts.onMessage(msg);
     if (msg.type === 'welcome') {
       agentName = msg.agent && msg.agent.name ? msg.agent.name : '';
       $('title').textContent = agentName || 'DeckPanel';

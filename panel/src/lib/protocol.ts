@@ -183,6 +183,9 @@ export interface ActionResultMsg {
   replyTo?: string | null
 }
 
+export interface ScheduleItem { id: string; title: string; kind: string; time: string; date?: string | null; repeat: string; days: number; command?: string | null; enabled: boolean }
+export interface UpcomingItem { id: string; title: string; kind: string; at: number }
+export interface ScheduleMsg { type: 'schedule'; tasks: ScheduleItem[]; upcoming: UpcomingItem[]; serverNow: number }
 export interface AssistantEntry { at: number; kind: 'heard' | 'said' | 'command' | 'error' | 'status'; text: string }
 export interface AssistantMsg { type: 'assistant'; ageSeconds: number; everSeen: boolean; info: Record<string, string>; entries: AssistantEntry[] }
 export interface UpdateMsg { type: 'update'; current: string; latest: string | null; available: boolean; status: string; notes: string | null; busy: boolean }
@@ -261,6 +264,7 @@ export type ServerMsg =
   | PairInfoMsg
   | UpdateMsg
   | AssistantMsg
+  | ScheduleMsg
   | ToolsMsg
   | MicMsg
   | ({ type: 'mic_meters' } & MicMeters)

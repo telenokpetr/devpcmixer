@@ -8,7 +8,7 @@
   var SECTIONS = [
     ['general', 'Основное'], ['audio', 'Звук и устройства'], ['mic', 'Микрофон'], ['monitors', 'Мониторы'], ['clock', 'Часы и заставка'],
     ['voice', 'Голос и языки'], ['weather', 'Погода'], ['radio', 'Радио'], ['keys', 'Клавиши и действия'], ['design', 'Оформление'],
-    ['profiles', 'Профили и страницы'], ['obs', 'OBS Studio'], ['connect', 'Подключение'], ['assistant', 'Голосовой помощник']
+    ['profiles', 'Профили и страницы'], ['obs', 'OBS Studio'], ['connect', 'Подключение'], ['assistant', 'Голосовой помощник'], ['schedule', 'Планировщик']
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -257,7 +257,41 @@
     box.appendChild(log);
   }
 
-  var RENDER = { assistant: renderAssistant, general: renderGeneral, audio: renderAudio, mic: renderMic, monitors: renderMonitors, weather: renderWeather, keys: renderKeys, obs: renderObs, profiles: renderProfiles, connect: renderConnect, clock: renderScreensaver };
+  // ---- Планировщик: задачи, быстрое добавление ----
+  var KIND_NAMES = { alarm: 'Будильник', reminder: 'Напоминание', command: 'Команда' };
+  var REPEAT_NAMES = { once: 'один раз', daily: 'каждый день', weekdays: 'по будням', weekends: 'по выходным', custom: 'по дням' };
+  function renderSchedule() {
+    var box = sec('schedule'); if (!box) return; clear(box);
+    var sched = ctx.getSchedule && ctx.getSchedule(), tasks = sched ? sched.tasks : [];
+    var add = card('Добавить');
+    var kind = selectOf([['alarm', 'Будильник'], ['reminder', 'Напоминание']], 'alarm');
+    var time = textInput('07:30', 'time');
+    var repeat = selectOf([['once', 'Один раз'], ['daily', 'Каждый день'], ['weekdays', 'По будням'], ['weekends', 'По выходным']], 'daily');
+    var title = textInput(''); title.placeholder = 'Название (необязательно)';
+    add.appendChild(field('Вид', kind)); add.appendChild(field('Время', time)); add.appendChild(field('Повторять', repeat)); add.appendChild(field('Название', title));
+    var msg = note('');
+    add.appendChild(button('Добавить', function () {
+      var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }, parts = (time.value || '').split(':');
+      var date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+      if (repeat.value === 'once' && parts.length === 2 && (Number(parts[0]) * 60 + Number(parts[1])) * 60000 <= (d.getHours() * 60 + d.getMinutes()) * 60000) { d.setDate(d.getDate() + 1); date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+      send({ type: 'schedule_set', task: { kind: kind.value, time: time.value, repeat: repeat.value, date: repeat.value === 'once' ? date : null, title: title.value, days: 0, enabled: true } });
+      msg.textContent = 'Отправлено';
+    }));
+    add.appendChild(msg); box.appendChild(add);
+    var list = card('Задачи');
+    if (!tasks.length) list.appendChild(note('Задач нет. Голосом: «Фродо, поставь будильник на семь тридцать». Подробнее редактируется на ПК: Настройки → Планировщик.'));
+    tasks.forEach(function (t) {
+      var row = el('div', 'ls-row'), name = el('span', 'ls-name', t.time + ' · ' + t.title + ' (' + (KIND_NAMES[t.kind] || t.kind) + ', ' + (REPEAT_NAMES[t.repeat] || t.repeat) + ')');
+      if (!t.enabled) name.style.opacity = '.5';
+      row.appendChild(name);
+      row.appendChild(button(t.enabled ? 'Выкл.' : 'Вкл.', function () { send({ type: 'schedule_set', task: { id: t.id, title: t.title, kind: t.kind, time: t.time, date: t.date || null, repeat: t.repeat, days: t.days, command: t.command || null, enabled: !t.enabled } }); }));
+      row.appendChild(button('Удалить', function () { send({ type: 'schedule_delete', id: t.id }); }));
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+  }
+
+  var RENDER = { schedule: renderSchedule, assistant: renderAssistant, general: renderGeneral, audio: renderAudio, mic: renderMic, monitors: renderMonitors, weather: renderWeather, keys: renderKeys, obs: renderObs, profiles: renderProfiles, connect: renderConnect, clock: renderScreensaver };
 
   function showSection(name) {
     current = name;
@@ -287,7 +321,7 @@
   function onMessage(msg) {
     var t = msg.type, hidden = $('liteSettings').className.indexOf('hide') >= 0;
     if (t === 'settings') state.settings = msg; else if (t === 'mic') state.mic = msg; else if (t === 'monitors') state.monitors = msg;
-    else if (t === 'update') state.update = msg; else if (t === 'pair_info') state.pair = msg; else if (t === 'assistant') { state.assistant = msg; state.assistantAt = new Date().getTime(); } else if (t === 'mixer' || t === 'snapshot') { /* перерисуем ниже */ } else return;
+    else if (t === 'update') state.update = msg; else if (t === 'pair_info') state.pair = msg; else if (t === 'schedule') { state.schedule = msg; } else if (t === 'assistant') { state.assistant = msg; state.assistantAt = new Date().getTime(); } else if (t === 'mixer' || t === 'snapshot') { /* перерисуем ниже */ } else return;
     if (hidden) return;
     // не перерисовываем раздел, пока пользователь двигает ползунок или печатает
     var a = document.activeElement;

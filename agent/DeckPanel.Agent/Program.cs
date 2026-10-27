@@ -151,6 +151,11 @@ internal static class Program
         builder.Services.AddSingleton<SerialHardwareBridge>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SerialHardwareBridge>());
         builder.Services.AddSingleton<DeckPanel.Core.Alerts.AlertService>();
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Schedule.ScheduleService(state.Config.Schedule, () => state.Persist()));
+        builder.Services.AddSingleton(sp => new DeckPanel.Core.Voice.VoiceExecutor(state, sp.GetRequiredService<MixerService>(), sp.GetRequiredService<ActionsService>(),
+            sp.GetRequiredService<MetricsService>(), sp.GetRequiredService<DeckPanel.Core.Weather.WeatherService>(), sp.GetRequiredService<DeckPanel.Core.Alerts.AlertService>(),
+            sp.GetRequiredService<DeckPanel.Core.Schedule.ScheduleService>()));
+        builder.Services.AddHostedService<DeckPanel.Agent.Server.ScheduleHost>();
         builder.Services.AddSingleton<DeckPanel.Core.Assistant.AssistantLog>();
         builder.Services.AddSingleton<WsHub>();
         builder.Services.AddHostedService<DiscoveryResponder>();

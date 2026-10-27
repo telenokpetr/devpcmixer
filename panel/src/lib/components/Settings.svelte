@@ -15,11 +15,12 @@
   import MicFx from './MicFx.svelte'
   import Monitors from './Monitors.svelte'
   import Tools from './Tools.svelte'
+  import SchedulePlanner from './SchedulePlanner.svelte'
   const sections: [SettingsSection, string, string][] = [
     ['general','Основное','ПК-агент'],['audio','Звук и устройства','ПК-агент'],['mic','Микрофон','ПК-агент'],['monitors','Мониторы','ПК-агент'],
     ['clock','Часы и заставка','Устройство / ПК'],['voice','Голос и языки','Это устройство'],['weather','Погода','ПК-агент'],
     ['radio','Радио','Это устройство'],['keys','Клавиши и действия','ПК-агент'],['design','Оформление','Это устройство'],
-    ['profiles','Профили и страницы','Профиль'],['obs','OBS Studio','ПК-агент'],['connect','Подключение','ПК-агент'],['assistant','Голосовой помощник','ПК-агент'],
+    ['profiles','Профили и страницы','Профиль'],['obs','OBS Studio','ПК-агент'],['connect','Подключение','ПК-агент'],['assistant','Голосовой помощник','ПК-агент'],['schedule','Планировщик','ПК-агент'],
   ]
   const current = $derived(sections.find(s => s[0] === ui.settingsSection) ?? sections[0])
   const local = $derived(saverPreferences.value)
@@ -99,6 +100,8 @@
         </form>
       {:else if ui.settingsSection==='weather'}
         {#if weatherDraft}<form class="settings-card weather-settings" onsubmit={e=>{e.preventDefault();saveWeather()}}><h3>Прогноз погоды</h3><label class="check"><input type="checkbox" bind:checked={weatherDraft.enabled} /> Загружать прогноз</label><label>Город<input bind:value={weatherDraft.city} maxlength="80" required /></label><div class="field-pair"><label>Широта<input type="number" min="-90" max="90" step="any" bind:value={weatherDraft.latitude} required /></label><label>Долгота<input type="number" min="-180" max="180" step="any" bind:value={weatherDraft.longitude} required /></label></div><label>Источник<select bind:value={weatherDraft.provider}><option value="auto">Автоматически: RP5 для Саратова</option><option value="rp5">RP5</option><option value="open-meteo">Open-Meteo</option></select></label><label>Страница RP5<input type="url" bind:value={weatherDraft.rp5Url} required /></label><label>Обновлять каждые, минут<input type="number" min="5" max="180" bind:value={weatherDraft.refreshMinutes} required /></label><p>Изменения затрагивают погоду на всех подключённых устройствах. Последняя загрузка: {updated}.</p><button type="submit">Сохранить и обновить погоду</button>{#if submitted}<p role="status">Запрос отправлен агенту. Источник и время результата: {client.weather?.source ?? 'Нет данных'}, {updated}.</p>{/if}</form>{:else}<p>Для настройки погоды установите агент 0.3.15 или новее.</p>{/if}
+      {:else if ui.settingsSection==='schedule'}
+        <SchedulePlanner />
       {:else if ui.settingsSection==='assistant'}
         <article class="settings-card">
           <div class="card-heading"><h3>Состояние</h3><span class="assistant-badge" class:on={assistantOnline}>{assistantOnline ? 'на связи' : client.assistant?.everSeen ? 'не отвечает' : 'ещё не выходил на связь'}</span></div>

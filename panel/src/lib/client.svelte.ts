@@ -1,5 +1,6 @@
 import type {
   AssistantMsg,
+  ScheduleMsg,
   AgentSettingsMsg,
   InternetState,
   ActionDescriptor,
@@ -96,6 +97,7 @@ export class PanelClient {
   /** Автообновление агента: найденная версия и статус */
   update = $state<UpdateMsg | null>(null)
   assistant = $state.raw<AssistantMsg | null>(null)
+  schedule = $state.raw<ScheduleMsg | null>(null)
   assistantAt = $state(0)
   /** Скрипты, автокликер и горячие клавиши */
   tools = $state<ToolsMsg | null>(null)
@@ -430,6 +432,9 @@ export class PanelClient {
 
   updateCheck() { this.send({ type: 'update_check' }) }
 
+  scheduleSet(task: Record<string, unknown>) { this.lastError = ''; this.send({ type: 'schedule_set', task } as never) }
+  scheduleDelete(id: string) { this.send({ type: 'schedule_delete', id } as never) }
+
   updateInstall() { this.send({ type: 'update_install' }) }
 
   setMicConfig(config: MicConfig) {
@@ -671,6 +676,9 @@ export class PanelClient {
         break
       case 'mic_meters':
         this.micMeters = { inputDb: msg.inputDb, outputDb: msg.outputDb, reductionDb: msg.reductionDb, gateOpen: msg.gateOpen }
+        break
+      case 'schedule':
+        this.schedule = msg
         break
       case 'assistant':
         this.assistant = msg
