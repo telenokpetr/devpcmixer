@@ -526,6 +526,8 @@ export class PanelClient {
     this.send({ type: 'apply_display_profile', profileId })
   }
 
+  identifyMonitors() { this.send({ type: 'monitor_identify' } as never) }
+  matchBrightness() { this.send({ type: 'monitor_match_brightness' } as never) }
   saveImagePreset(name: string) { this.send({ type: 'monitor_preset_save', name } as never) }
   applyImagePreset(id: string) { this.send({ type: 'monitor_preset_apply', id } as never) }
   deleteImagePreset(id: string) { this.send({ type: 'monitor_preset_delete', id } as never) }

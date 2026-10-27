@@ -271,4 +271,21 @@ public class VoiceTests
     [InlineData("убавь звук", VoiceIntentKind.Quieter)]
     [InlineData("тише", VoiceIntentKind.Quieter)]
     public void Monitor_words_do_not_steal_other_commands(string phrase, VoiceIntentKind kind) => Assert.Equal(kind, VoiceCommands.Parse(phrase).Kind);
+
+    [Theory]
+    [InlineData("покажи номера мониторов", VoiceIntentKind.IdentifyMonitors, 0)]
+    [InlineData("какой это монитор", VoiceIntentKind.IdentifyMonitors, 0)]
+    [InlineData("выровняй яркость", VoiceIntentKind.MatchBrightness, 0)]
+    [InlineData("сделай основным второй монитор", VoiceIntentKind.PrimaryMonitor, 2)]
+    [InlineData("смени основной монитор", VoiceIntentKind.PrimaryMonitor, 0)]
+    [InlineData("выключи второй монитор", VoiceIntentKind.BlackScreen, 2)]
+    [InlineData("чёрный экран", VoiceIntentKind.BlackScreen, 2)]
+    [InlineData("погаси третий монитор", VoiceIntentKind.BlackScreen, 3)]
+    [InlineData("выключи основной монитор", VoiceIntentKind.BlackScreen, 1)]
+    public void Multi_monitor_phrases(string phrase, VoiceIntentKind kind, int value)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(kind, intent.Kind);
+        Assert.Equal(value, intent.Value);
+    }
 }

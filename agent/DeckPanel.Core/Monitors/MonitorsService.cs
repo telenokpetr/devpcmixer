@@ -337,17 +337,52 @@ public sealed class MonitorsService : IDisposable
     /// <summary>Яркость в процентах. false, если монитор неизвестен или не поддерживает регулировку по DDC/CI.</summary>
     public bool SetBrightness(string monitorId, int value)
     {
-        if (!QueueDdc(monitorId, value, MonitorCapabilities.Brightness)) return false;
-        // «Связать яркость»: остальные мониторы получают то же значение
-        bool link;
-        List<string> others;
+        value = Math.Clamp(value, 0, 100);
+        // «Связать яркость»: остальные мониторы сдвигаются на столько же, на сколько сдвинули этот, поэтому разница между ними сохраняется
+        // (у телевизора может быть 30%, у монитора 60%: ползунок двигает обоих вместе, а не выравнивает)
+        int delta = 0;
+        List<(string Id, int Value)> others = new();
         lock (_sync)
         {
-            link = _cfg.LinkBrightness;
-            others = link ? _monitors.Where(m => m.Id != monitorId && m.SupportedCapabilities.Contains(MonitorCapabilities.Brightness)).Select(m => m.Id).ToList() : new();
+            var current = _monitors.FirstOrDefault(m => m.Id == monitorId);
+            if (_cfg.LinkBrightness && current?.Brightness is { } before)
+            {
+                delta = value - before;
+                others = _monitors.Where(m => m.Id != monitorId && m.Brightness is not null && m.SupportedCapabilities.Contains(MonitorCapabilities.Brightness))
+                    .Select(m => (m.Id, Math.Clamp(m.Brightness!.Value + delta, 0, 100))).ToList();
+            }
         }
-        foreach (var id in others) QueueDdc(id, value, MonitorCapabilities.Brightness);
+        if (!QueueDdc(monitorId, value, MonitorCapabilities.Brightness)) return false;
+        foreach (var (id, v) in others) QueueDdc(id, v, MonitorCapabilities.Brightness);
         return true;
+    }
+
+    /// <summary>Выравнивает яркость всех мониторов по основному (или по первому, если основной не поддерживает регулировку). Возвращает значение или null.</summary>
+    public int? MatchBrightness()
+    {
+        int? level;
+        List<string> ids;
+        lock (_sync)
+        {
+            var capable = _monitors.Where(m => m.Brightness is not null && m.SupportedCapabilities.Contains(MonitorCapabilities.Brightness)).ToList();
+            level = (capable.FirstOrDefault(m => m.IsPrimary) ?? capable.FirstOrDefault())?.Brightness;
+            ids = capable.Select(m => m.Id).ToList();
+        }
+        if (level is null) return null;
+        foreach (var id in ids) QueueDdc(id, level.Value, MonitorCapabilities.Brightness);
+        return level;
+    }
+
+    /// <summary>Показывает номера мониторов (как в списке панели) на самих экранах на пару секунд. Возвращает число мониторов.</summary>
+    public int IdentifyMonitors(int milliseconds = 2500)
+    {
+        List<(int Number, ScreenRect Area)> items;
+        lock (_sync)
+        {
+            items = _monitors.Where(m => m.Width > 0).Select((m, i) => (i + 1, AreaOf(m))).ToList();
+            if (items.Count > 0) _screenCommands.Enqueue(screen => screen.Identify(items, milliseconds));
+        }
+        return items.Count;
     }
 
     public void SetLinkBrightness(bool enabled)

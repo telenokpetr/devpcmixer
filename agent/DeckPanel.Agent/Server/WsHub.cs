@@ -764,6 +764,14 @@ public sealed partial class WsHub
                     if (root.TryGetProperty("id", out var deleteId) && deleteId.ValueKind == JsonValueKind.String) _monitors.DeleteImagePreset(deleteId.GetString() ?? "");
                     break;
 
+                case "monitor_identify":
+                    _monitors.IdentifyMonitors();
+                    break;
+
+                case "monitor_match_brightness":
+                    _monitors.MatchBrightness();
+                    break;
+
                 case "monitor_link":
                     if (root.TryGetProperty("enabled", out var linkValue) && linkValue.ValueKind is JsonValueKind.True or JsonValueKind.False) _monitors.SetLinkBrightness(linkValue.GetBoolean());
                     break;

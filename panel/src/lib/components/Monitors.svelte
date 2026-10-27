@@ -59,6 +59,18 @@
     newProfileName = ''
   }
 
+  // Схема расположения мониторов: прямоугольники в масштабе, номера как в списке (и на экранах по кнопке «Показать номера»)
+  let selectedId = $state<string | null>(null)
+  const placed = $derived(monitors.filter(m => (m.width ?? 0) > 0).map((m, i) => ({ m, n: i + 1 })))
+  const bounds = $derived.by(() => {
+    if (placed.length === 0) return { x: 0, y: 0, w: 1, h: 1 }
+    const x = Math.min(...placed.map(p => p.m.x ?? 0)), y = Math.min(...placed.map(p => p.m.y ?? 0))
+    const r = Math.max(...placed.map(p => (p.m.x ?? 0) + (p.m.width ?? 0))), b = Math.max(...placed.map(p => (p.m.y ?? 0) + (p.m.height ?? 0)))
+    return { x, y, w: Math.max(1, r - x), h: Math.max(1, b - y) }
+  })
+  const selected = $derived(placed.find(p => p.m.id === selectedId) ?? null)
+  const pct = (v: number, total: number) => `${(v / total) * 100}%`
+
   // Расчёт средней или общей яркости для регулятора "Все мониторы"
   const brightMonitors = $derived(monitors.filter(m => m.supportedCapabilities.includes('brightness') && m.brightness !== null))
   const avgBrightness = $derived.by(() => {
@@ -104,6 +116,41 @@
       {/each}
     </div>
   </article>
+
+  <!-- Схема расположения: выбрать монитор, показать номера, выровнять яркость -->
+  {#if placed.length > 0}
+    <article class="card map-card">
+      <header>
+        <h2>Расположение мониторов</h2>
+        <div class="map-actions">
+          <button type="button" onclick={() => client.identifyMonitors()} title="Показать крупные номера на самих экранах на пару секунд">Показать номера</button>
+          {#if brightMonitors.length > 1}<button type="button" onclick={() => client.matchBrightness()} title="Привести яркость всех мониторов к яркости основного">Выровнять яркость</button>{/if}
+        </div>
+      </header>
+      <div class="map" style={`aspect-ratio: ${bounds.w} / ${bounds.h}`}>
+        {#each placed as p (p.m.id)}
+          <button type="button" class="mon" class:primary={p.m.isPrimary} class:sel={p.m.id === selectedId}
+            style={`left:${pct((p.m.x ?? 0) - bounds.x, bounds.w)};top:${pct((p.m.y ?? 0) - bounds.y, bounds.h)};width:${pct(p.m.width ?? 0, bounds.w)};height:${pct(p.m.height ?? 0, bounds.h)}`}
+            onclick={() => (selectedId = selectedId === p.m.id ? null : p.m.id)}>
+            <span class="mon-n">{p.n}</span>
+            <span class="mon-name">{p.m.name}</span>
+            <span class="mon-res">{p.m.width}×{p.m.height}{p.m.isPrimary ? ' · основной' : ''}{p.m.dim ? ' · затемнён' : ''}{p.m.cursorLocked ? ' · мышь заперта' : ''}</span>
+          </button>
+        {/each}
+      </div>
+      {#if selected}
+        <div class="map-sel">
+          <b>Монитор {selected.n}: {selected.m.name}</b>
+          <div class="map-actions">
+            <button type="button" onclick={() => client.monitorCursor(selected.m.id)}>Курсор сюда</button>
+            {#if !selected.m.isPrimary}<button type="button" onclick={() => client.monitorPrimary(selected.m.id)}>Сделать основным</button>{/if}
+            <button type="button" onclick={() => client.monitorDim(selected.m.id, selected.m.dim ? 0 : 100)}>{selected.m.dim ? 'Вернуть экран' : 'Чёрный экран'}</button>
+            <button type="button" onclick={() => client.monitorLock(selected.m.cursorLocked ? null : selected.m.id)}>{selected.m.cursorLocked ? 'Снять замок мыши' : 'Запереть мышь'}</button>
+          </div>
+        </div>
+      {/if}
+    </article>
+  {/if}
 
   <!-- Общий регулятор всех мониторов, если доступно больше одного -->
   {#if brightMonitors.length > 1}
@@ -551,6 +598,16 @@
   .save-btn:not(:disabled):hover {
     border-color: var(--accent);
   }
+  .map-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .map-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .map { position: relative; width: 100%; max-height: 260px; margin: 10px auto 0; background: var(--well, #111); border: 1px solid var(--line); border-radius: 10px; }
+  .mon { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; overflow: hidden; text-align: center; border: 2px solid var(--line); border-radius: 6px; background: var(--panel-2, #222); color: var(--fg); cursor: pointer; min-height: 0; }
+  .mon.primary { border-color: var(--accent); }
+  .mon.sel { background: rgba(var(--accent-rgb, 244, 191, 69), .25); }
+  .mon-n { font-size: 26px; font-weight: 700; color: var(--accent-hi); line-height: 1; }
+  .mon-name { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mon-res { font-size: 11px; color: var(--fg-muted); }
+  .map-sel { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
   .link-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; color: var(--fg); }
   .link-row input { width: 20px; height: 20px; accent-color: #f0525c; }
   .profile-list {

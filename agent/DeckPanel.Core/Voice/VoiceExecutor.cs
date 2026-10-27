@@ -96,7 +96,7 @@ public sealed class VoiceExecutor
                 return await Action("monitor.release", "Замок снят", ct);
 
             case VoiceIntentKind.BlackScreen:
-                return await Action("monitor.blank_toggle", "Готово", ct, ("monitor", "2"));
+                return await Action("monitor.blank_toggle", "Готово", ct, ("monitor", (intent.Value > 0 ? intent.Value : 2).ToString()));
 
             case VoiceIntentKind.Release:
                 return await Action("monitor.release", "Экраны возвращены", ct);
@@ -120,6 +120,29 @@ public sealed class VoiceExecutor
 
             case VoiceIntentKind.MediaPrev:
                 return await Action("media.prev", "Предыдущий трек", ct);
+
+            case VoiceIntentKind.PrimaryMonitor:
+            {
+                if (_monitors is null || intent.Value <= 0) return await Action("monitor.primary_next", "Основной монитор сменён", ct);
+                var list = _monitors.GetState().Monitors.Where(m => m.Width > 0).ToList();
+                return intent.Value <= list.Count && _monitors.SetPrimary(list[intent.Value - 1].Id)
+                    ? new VoiceResult(true, $"Основным станет монитор {intent.Value}")
+                    : new VoiceResult(false, "Нет монитора с таким номером");
+            }
+
+            case VoiceIntentKind.IdentifyMonitors:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var count = _monitors.IdentifyMonitors();
+                return count == 0 ? new VoiceResult(false, "Мониторы не найдены") : new VoiceResult(true, $"Показываю номера: {count} {Plural(count, "монитор", "монитора", "мониторов")}");
+            }
+
+            case VoiceIntentKind.MatchBrightness:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var level = _monitors.MatchBrightness();
+                return level is null ? new VoiceResult(false, "Нет мониторов с регулировкой яркости") : new VoiceResult(true, $"Яркость выровнена: {level} {Plural(level.Value, "процент", "процента", "процентов")}");
+            }
 
             case VoiceIntentKind.Brightness:
             {

@@ -255,6 +255,23 @@ internal sealed class WindowsScreenBackend : IScreenBackend
         });
     }
 
+    public void Identify(IReadOnlyList<(int Number, ScreenRect Area)> items, int milliseconds)
+    {
+        OnUi(() =>
+        {
+            foreach (var (number, area) in items)
+            {
+                var form = new IdentifyForm(number.ToString());
+                form.Show();
+                var size = Math.Max(160, Math.Min(area.Width, area.Height) / 4);
+                SetWindowPos(form.Handle, new IntPtr(-1), area.CenterX - size / 2, area.CenterY - size / 2, size, size, SwpNoActivate | SwpShowWindow);
+                var timer = new System.Windows.Forms.Timer { Interval = Math.Clamp(milliseconds, 500, 10_000) };
+                timer.Tick += (_, _) => { timer.Stop(); timer.Dispose(); form.Close(); };
+                timer.Start();
+            }
+        });
+    }
+
     public void ClearDim()
     {
         OnUi(() =>
@@ -271,6 +288,46 @@ internal sealed class WindowsScreenBackend : IScreenBackend
         _disposed = true;
         try { _marshal?.BeginInvoke(() => Application.ExitThread()); } catch (Exception) { }
         _ui.Join(TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>Большая цифра на тёмной подложке: номер монитора. Прозрачна для мыши, не берёт фокус.</summary>
+    private sealed class IdentifyForm : Form
+    {
+        private readonly string _text;
+        public IdentifyForm(string text)
+        {
+            _text = text;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(18, 18, 22);
+            Opacity = 0.9;
+            TopMost = true;
+            DoubleBuffered = true;
+        }
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= WsExToolWindow | WsExTransparent | WsExLayered | WsExNoActivate;
+                return cp;
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var border = new Pen(Color.FromArgb(242, 194, 0), 6);
+            e.Graphics.DrawRectangle(border, 3, 3, Width - 7, Height - 7);
+            using var font = new Font("Helvetica Neue", Height * 0.55f, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var brush = new SolidBrush(Color.FromArgb(242, 194, 0));
+            var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            e.Graphics.DrawString(_text, font, brush, new RectangleF(0, 0, Width, Height), format);
+        }
     }
 
     /// <summary>Чёрное окно без рамки, прозрачное для мыши, без фокуса и значка на панели задач.</summary>

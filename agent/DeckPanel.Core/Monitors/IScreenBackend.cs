@@ -21,6 +21,9 @@ public interface IScreenBackend : IDisposable
     /// <summary>Затемняет монитор чёрным слоем: 0 убирает слой, 100 даёт полностью чёрный экран. Слой не мешает мыши и клавиатуре.</summary>
     void SetDim(string device, ScreenRect area, int percent);
 
+    /// <summary>Показывает на каждом мониторе его номер крупными цифрами на заданное время (чтобы понять, какой монитор в списке какой).</summary>
+    void Identify(IReadOnlyList<(int Number, ScreenRect Area)> items, int milliseconds) { }
+
     /// <summary>Убирает все слои затемнения.</summary>
     void ClearDim();
 

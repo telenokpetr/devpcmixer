@@ -30,6 +30,9 @@ public enum VoiceIntentKind
     ObsStream,      // начни | останови стрим (Value: 1 или 0)
     ObsRecord,      // начни | останови запись (Value: 1 или 0)
     ObsScene,       // сцена <название> (Text: название)
+    PrimaryMonitor,   // сделай основным второй монитор | смени основной монитор (Value: номер или 0 = следующий)
+    IdentifyMonitors, // покажи номера мониторов
+    MatchBrightness,  // выровняй яркость
     Brightness,     // яркость монитора 50 | яркость основного монитора 30 (Value: процент, Text: all|primary|secondary)
     BrightnessStep, // ярче | темнее | чуть ярче на десять (Value: со знаком, Text: цель)
     Contrast,       // контраст 60
@@ -83,6 +86,15 @@ public static class VoiceCommands
                 Has(text, @"только (основн|главн|первый|компьютер)|один экран") ? "internal" : null;
             if (mode is not null) return new VoiceIntent(VoiceIntentKind.Topology, Text: mode);
         }
+
+        // Несколько мониторов: основной монитор, номера на экранах и выравнивание яркости
+        if (Has(text, @"(сделай|поставь|назначь|смени|переключи)\w* (на )?(основн|главн)\w*( монитор| экран)?") || Has(text, @"основн\w* (монитор|экран)\w* (на )?(втор|трет|перв|следующ)"))
+        {
+            var which = Has(text, @"перв") ? 1 : Has(text, @"втор") ? 2 : Has(text, @"трет") ? 3 : Has(text, @"четв") ? 4 : number ?? 0;
+            return new VoiceIntent(VoiceIntentKind.PrimaryMonitor, Value: which);
+        }
+        if (Has(text, @"(покажи|показать|выведи|включи)\w* (номера|номер) (мониторов|экранов)|идентифицир\w* (монитор|экран)|какой (это )?монитор|пронумеруй")) return new VoiceIntent(VoiceIntentKind.IdentifyMonitors);
+        if (Has(text, @"(выровняй|уравняй|выравняй|синхронизируй)\w* яркост|одинаков\w* яркост")) return new VoiceIntent(VoiceIntentKind.MatchBrightness);
 
         // Изображение мониторов: яркость, контраст, вход, пресеты (как в BetterDisplay и DisplayBuddy)
         var monitorTarget = Has(text, @"основн|главн") ? "primary" : Has(text, @"втор|внешн|телевизор") ? "secondary" : "all";
@@ -153,7 +165,12 @@ public static class VoiceCommands
         if (Has(text, @"(запри|заблокируй|зафиксируй|держи) (мышь|курсор)")) return new VoiceIntent(VoiceIntentKind.LockMouse);
         if (Has(text, @"(отпусти|разблокируй|освободи|сними замок|сними блокировку)\w*( (мышь|курсор))?") && Has(text, @"мышь|курсор|замок|блокиров"))
             return new VoiceIntent(VoiceIntentKind.UnlockMouse);
-        if (Has(text, @"(чёрный|черный|выключи|погаси) экран") && !Has(text, @"режим")) return new VoiceIntent(VoiceIntentKind.BlackScreen);
+        if (Has(text, @"(чёрный|черный|выключи|погаси|затемни)\w*( \w+)? (экран|монитор)") && !Has(text, @"режим"))
+        {
+            // «выключи второй монитор» / «чёрный экран третьего»: номер в порядке списка панели, без уточнения — второй
+            var which = Has(text, @"перв|основн|главн") ? 1 : Has(text, @"втор|внешн") ? 2 : Has(text, @"трет") ? 3 : Has(text, @"четв") ? 4 : number ?? 2;
+            return new VoiceIntent(VoiceIntentKind.BlackScreen, Value: Math.Clamp(which, 1, 8));
+        }
         if (Has(text, @"(верни|включи|зажги|покажи|сними затемнение)\w* (экран|затемнение)|сними затемнение")) return new VoiceIntent(VoiceIntentKind.Release);
         if (Has(text, @"курсор на (следующ|другой|соседн)")) return new VoiceIntent(VoiceIntentKind.NextDisplay);
 

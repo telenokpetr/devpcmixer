@@ -558,9 +558,13 @@ public class MonitorsServiceTests
 
         rig.Service.SetLinkBrightness(true);
         Assert.True(rig.Service.GetState().LinkBrightness);
-        rig.Service.SetBrightness("A", 70);
-        Assert.Equal(70, rig.Monitor("C").Brightness);
+        rig.Service.SetBrightness("A", 70);                           // A: 60 → 70 (+10), C: 20 → 30: разница между мониторами сохраняется
+        Assert.Equal(70, rig.Monitor("A").Brightness);
+        Assert.Equal(30, rig.Monitor("C").Brightness);
         Assert.Null(rig.Monitor("B").Brightness);
+
+        Assert.Equal(70, rig.Service.MatchBrightness());              // «выровнять»: все как у основного/первого
+        Assert.Equal(70, rig.Monitor("C").Brightness);
     }
 
     [Fact]
