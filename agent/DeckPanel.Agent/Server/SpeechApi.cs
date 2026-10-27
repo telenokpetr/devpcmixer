@@ -45,7 +45,7 @@ internal static class SpeechApi
             if (!SpeechStore.LooksLikeWav(data)) return Results.Json(new { error = "bad_request", message = "Нужен WAV" }, statusCode: StatusCodes.Status400BadRequest);
             var text = Uri.UnescapeDataString(ctx.Request.Headers["X-Text"].ToString());
             var id = store.Add(data);
-            var delivered = hub.BroadcastEvent(new SpeechMessage(id, text.Length > 300 ? text[..300] : text, $"/api/speech/{id}.wav"));
+            var delivered = hub.BroadcastEvent(new SpeechMessage(id, text.Length > 300 ? text[..300] : text, $"/api/speech/{id}.wav"), needsAudio: true);
             return Results.Json(new { ok = true, delivered });
         });
 

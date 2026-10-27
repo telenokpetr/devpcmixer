@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
   var doc = global.document, queue = [], audio = null, busy = false, unlocked = false, opts = {}, box = null, watchdog = null;
-  var pending = [], mark = null, markTimer = null, soundTimer = null, blinkTimer = null;
+  var ready = false, pending = [], mark = null, markTimer = null, soundTimer = null, blinkTimer = null;
   var COLORS = { info: '#3a6ea5', warning: '#d6a21a', critical: '#d9434d' };
 
   function wavUri(freq, ms, volume) {
@@ -34,6 +34,8 @@
     audio = doc.createElement('audio'); audio.setAttribute('playsinline', ''); audio.setAttribute('aria-hidden', 'true'); audio.preload = 'auto';
     doc.body.appendChild(audio);
     audio.addEventListener('ended', next, false);
+    // «playing» — единственный надёжный признак, что iOS разрешила звук: только тогда сообщаем агенту, что можно присылать озвучку
+    audio.addEventListener('playing', function () { if (!ready) { ready = true; announceReady(); } }, false);
     audio.addEventListener('error', function () { if (busy) next(); }, false);
   }
   function unlock() {
@@ -45,6 +47,7 @@
       if (p && p.then) p.then(function () {}, function () { unlocked = false; });
     } catch (e) { unlocked = false; }
   }
+  function announceReady() { if (ready && opts.send) opts.send({ type: 'speech_ready' }); }
   function setBusy(value) { if (busy !== value) { busy = value; if (opts.onSpeaking) opts.onSpeaking(value); } }
   function next() {
     global.clearTimeout(watchdog); watchdog = null;
@@ -132,5 +135,5 @@
     opts = options || {};
     ['touchend', 'click', 'keydown'].forEach(function (name) { doc.addEventListener(name, unlock, true); });
   }
-  global.DPLiteAlerts = { init: init, onMessage: onMessage, unlock: unlock, acknowledge: acknowledge, pendingCount: function () { return pending.length; }, test: function () { onMessage({ type: 'alert', level: 'info', title: 'Проверка', text: 'Предупреждения работают' }); } };
+  global.DPLiteAlerts = { init: init, reannounce: announceReady, onMessage: onMessage, unlock: unlock, acknowledge: acknowledge, pendingCount: function () { return pending.length; }, test: function () { onMessage({ type: 'alert', level: 'info', title: 'Проверка', text: 'Предупреждения работают' }); } };
 })(window);

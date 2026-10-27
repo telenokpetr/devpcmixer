@@ -124,6 +124,7 @@ public sealed partial class WsHub
             if (session.RemoveStream(Streams.Metrics)) _metrics.Unsubscribe();
             if (session.RemoveStream(Streams.Vu)) _mixer.UnsubscribeVu();
             if (session.RemoveStream(Streams.Speech)) _metrics.Unsubscribe();
+            session.SpeechReady = false;
             _log.LogInformation("Панель отключилась: {Remote} ({Id})", remote, session.Id);
             if (socket.State == WebSocketState.Open)
             {
@@ -703,6 +704,11 @@ public sealed partial class WsHub
                     break;
                 }
 
+                case "speech_ready":                              // планшет: звук разрешён (первое касание экрана)
+                    s.SpeechReady = true;
+                    _log.LogInformation("Планшет {Remote}: звук для озвучки Ирины разрешён", s.Remote);
+                    break;
+
                 case "alert_ack":                                  // планшет: коснулись баннера или знака
                     _alerts.Acknowledge();
                     break;
@@ -899,13 +905,14 @@ public sealed partial class WsHub
     }
 
     /// <summary>Разовое событие (озвучка, предупреждение) для подписанных на speech; каждое доставляется, без слияния. Возвращает число получателей.</summary>
-    public int BroadcastEvent<T>(T message)
+    public int BroadcastEvent<T>(T message, bool needsAudio = false)
     {
         var json = ProtocolJson.Serialize(message);
         var delivered = 0;
         foreach (var session in _sessions.Values)
         {
             if (!session.Authenticated || !session.HasStream(Streams.Speech)) continue;
+            if (needsAudio && !session.SpeechReady) continue;     // звук не разрешён: Ирина заговорит на ПК, а не в пустоту
             session.QueueLatest("event:" + Guid.NewGuid().ToString("N"), json);
             delivered++;
         }

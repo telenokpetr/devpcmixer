@@ -20,6 +20,8 @@ public sealed class WsSession
     public Guid Id { get; } = Guid.NewGuid();
     public IPAddress Remote { get; }
     public bool Authenticated { get; set; }
+    /// <summary>Планшет сообщил, что звук на нём разрешён и играет: только таким отправляется озвучка Ирины.</summary>
+    public volatile bool SpeechReady;
     public string? DeviceId { get; set; }
     public string ClientName { get; set; } = "";
     internal int PendingLatestCount { get { lock (_latestSync) return _latest.Count; } }
