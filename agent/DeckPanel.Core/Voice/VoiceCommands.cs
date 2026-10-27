@@ -30,6 +30,11 @@ public enum VoiceIntentKind
     ObsStream,      // начни | останови стрим (Value: 1 или 0)
     ObsRecord,      // начни | останови запись (Value: 1 или 0)
     ObsScene,       // сцена <название> (Text: название)
+    Brightness,     // яркость монитора 50 | яркость основного монитора 30 (Value: процент, Text: all|primary|secondary)
+    BrightnessStep, // ярче | темнее | чуть ярче на десять (Value: со знаком, Text: цель)
+    Contrast,       // контраст 60
+    MonitorInput,   // переключи вход на HDMI (Text: hdmi|displayport|dvi|vga|usbc, Value: номер или 0)
+    ImagePreset,    // режим кино | пресет ночь (Text: название)
     ScheduleAdd,    // поставь будильник на семь тридцать | напомни через двадцать минут выпить воду (Text: фраза)
     ScheduleList,   // что запланировано | какие будильники
     ScheduleClear,  // отмени будильники | отмени напоминания (Text: alarm или reminder)
@@ -78,6 +83,25 @@ public static class VoiceCommands
                 Has(text, @"только (основн|главн|первый|компьютер)|один экран") ? "internal" : null;
             if (mode is not null) return new VoiceIntent(VoiceIntentKind.Topology, Text: mode);
         }
+
+        // Изображение мониторов: яркость, контраст, вход, пресеты (как в BetterDisplay и DisplayBuddy)
+        var monitorTarget = Has(text, @"основн|главн") ? "primary" : Has(text, @"втор|внешн|телевизор") ? "secondary" : "all";
+        if (Has(text, @"яркост") && number is { } bright && !Has(text, @"ярче|темнее|убавь|прибавь|добавь|уменьши|увеличь"))
+            return new VoiceIntent(VoiceIntentKind.Brightness, Value: Math.Clamp(bright, 0, 100), Text: monitorTarget);
+        if (Has(text, @"\bярче|\bпоярче|\bтемнее|\bпотемнее|(убавь|прибавь|добавь|уменьши|увеличь|приглуши)\w* яркост"))
+        {
+            var up = Has(text, @"ярче|поярче|прибавь|добавь|увеличь");
+            var step = number ?? (Has(text, @"чуть|немного|слегка") ? 5 : Has(text, @"сильно|намного") ? 25 : 10);
+            return new VoiceIntent(VoiceIntentKind.BrightnessStep, Value: up ? step : -step, Text: monitorTarget);
+        }
+        if (Has(text, @"контраст") && number is { } contrast) return new VoiceIntent(VoiceIntentKind.Contrast, Value: Math.Clamp(contrast, 0, 100), Text: monitorTarget);
+        if (Has(text, @"\bвход\w*|(переключи|смени|поставь)\w* (монитор|экран)\w* на") && Has(text, @"hdmi|хдми|эйчдиэмай|display ?port|дисплей ?порт|\bdp\b|dvi|дви|vga|вга|usb ?c|юсб|тайп ?си"))
+        {
+            var kind = Has(text, @"hdmi|хдми|эйчдиэмай") ? "hdmi" : Has(text, @"display ?port|дисплей ?порт|\bdp\b") ? "displayport" : Has(text, @"dvi|дви") ? "dvi" : Has(text, @"vga|вга") ? "vga" : "usbc";
+            return new VoiceIntent(VoiceIntentKind.MonitorInput, Value: number ?? 0, Text: kind);
+        }
+        var presetMatch = Regex.Match(text, @"^(?:включи |поставь |активируй )?(?:режим|пресет)(?: изображени\w*)? (.+)$");
+        if (presetMatch.Success && !Has(text, @"экран|дублир|расшир|только")) return new VoiceIntent(VoiceIntentKind.ImagePreset, Text: presetMatch.Groups[1].Value.Trim());
 
         // Планировщик: будильники, напоминания и список задач
         if (Has(text, @"^(отложи|отодвинь)\w*|^еще (пять|5|десять) минут|дай (мне )?поспать|^подожди (пять|5) минут"))

@@ -250,11 +250,13 @@ public sealed record MonitorsMessage(
     string? CurrentTopology,
     MonitorsNotice? Notice = null,
     IReadOnlyDictionary<string, string>? AppMonitors = null,
-    IReadOnlyList<string>? AppMouseLock = null)
+    IReadOnlyList<string>? AppMouseLock = null,
+    IReadOnlyList<DeckPanel.Core.Monitors.ImagePreset>? ImagePresets = null,
+    bool LinkBrightness = false)
 {
     public string Type => MessageTypes.Monitors;
 
-    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors, s.AppMouseLock);
+    public static MonitorsMessage From(MonitorsState s) => new(s.Monitors, s.Profiles, s.ActiveProfileId, s.CurrentTopology, s.Notice, s.AppMonitors, s.AppMouseLock, s.ImagePresets, s.LinkBrightness);
 }
 
 /// <summary>Обработка микрофона: настройки, состояние движка и уровни.</summary>

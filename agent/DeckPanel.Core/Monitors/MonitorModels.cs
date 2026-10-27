@@ -46,6 +46,9 @@ public sealed record DisplayProfile(
 /// <summary>
 /// Полный снимок состояния мониторов и профилей дисплеев для панели.
 /// </summary>
+/// <summary>Пресет изображения для списка в панели.</summary>
+public sealed record ImagePreset(string Id, string Name);
+
 public sealed record MonitorsState(
     IReadOnlyList<DisplayMonitor> Monitors,
     IReadOnlyList<DisplayProfile> Profiles,
@@ -53,7 +56,9 @@ public sealed record MonitorsState(
     string? CurrentTopology,
     MonitorsNotice? Notice = null,
     IReadOnlyDictionary<string, string>? AppMonitors = null,
-    IReadOnlyList<string>? AppMouseLock = null);
+    IReadOnlyList<string>? AppMouseLock = null,
+    IReadOnlyList<ImagePreset>? ImagePresets = null,
+    bool LinkBrightness = false);
 
 /// <summary>Итог последней долгой команды (смена режима экранов, применение профиля) для показа в панели.</summary>
 public sealed record MonitorsNotice(bool Ok, string Message, long At);

@@ -8,6 +8,9 @@
   const profiles = $derived(client.displayProfiles)
   const activeProfileId = $derived(client.activeDisplayProfileId)
   const currentTopology = $derived(client.currentTopology)
+  const presets = $derived(client.imagePresets)
+  let newPresetName = $state('')
+  function savePreset(e: Event) { e.preventDefault(); const name = newPresetName.trim(); if (name) { client.saveImagePreset(name); newPresetName = '' } }
 
   // Итог последней команды показываем, пока пользователь его не закроет, но не дольше полуминуты
   let dismissedAt = $state(0)
@@ -273,6 +276,32 @@
   </div>
 
   {:else}
+  <!-- Пресеты изображения -->
+  <article class="card profiles-card">
+    <header>
+      <h2>Пресеты изображения</h2>
+      <span class="muted">Яркость, контраст и вход всех мониторов («День», «Ночь», «Кино»). Голосом: «режим ночь»</span>
+    </header>
+    <label class="link-row"><input type="checkbox" checked={client.linkBrightness} onchange={e => client.setLinkBrightness(e.currentTarget.checked)} /> Связать яркость: ползунок любого монитора меняет все</label>
+    <form class="save-form" onsubmit={savePreset}>
+      <input type="text" placeholder="Название пресета (напр. «Ночь»)" bind:value={newPresetName} />
+      <button type="submit" class="save-btn" disabled={!newPresetName.trim()}>Сохранить текущие</button>
+    </form>
+    {#if presets.length > 0}
+      <ul class="profile-list">
+        {#each presets as p (p.id)}
+          <li>
+            <div class="prof-info"><span class="prof-name">{p.name}</span></div>
+            <div class="prof-actions">
+              <button type="button" class="apply-btn" onclick={() => client.applyImagePreset(p.id)}>Применить</button>
+              <button type="button" class="del-btn" title="Удалить пресет" onclick={() => client.deleteImagePreset(p.id)}>✕</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </article>
+
   <!-- Профили дисплеев -->
   <article class="card profiles-card">
     <header>
@@ -522,6 +551,8 @@
   .save-btn:not(:disabled):hover {
     border-color: var(--accent);
   }
+  .link-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; color: var(--fg); }
+  .link-row input { width: 20px; height: 20px; accent-color: #f0525c; }
   .profile-list {
     list-style: none;
     margin: 0;

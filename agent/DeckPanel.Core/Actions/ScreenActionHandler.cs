@@ -28,6 +28,11 @@ public sealed class ScreenActionHandler : IActionHandler
         new ActionDescriptor("monitor.topology_next", "Следующий режим экранов (расширение, только основной, только второй, дублирование)", ActionCategories.System, "🖥️", Array.Empty<ActionParamDef>()),
         new ActionDescriptor("monitor.blank_toggle", "Чёрный экран монитора (вкл/выкл)", ActionCategories.System, "⬛",
             new[] { new ActionParamDef("monitor", "Номер монитора", "select", MonitorNumbers, "1") }),
+        new ActionDescriptor("monitor.brightness_step", "Яркость мониторов: ярче или темнее на шаг", ActionCategories.System, "🔆",
+            new[] { new ActionParamDef("step", "Шаг, % (минус делает темнее)", "select", new[] { "-20", "-10", "-5", "5", "10", "20" }, "10"),
+                    new ActionParamDef("target", "Какие мониторы", "select", new[] { "all", "primary", "secondary" }, "all") }),
+        new ActionDescriptor("monitor.image_preset", "Применить пресет изображения (яркость, контраст, вход)", ActionCategories.System, "🎚️",
+            new[] { new ActionParamDef("preset", "Название пресета", "text", Array.Empty<string>(), "") }),
         new ActionDescriptor("monitor.release", "Снять затемнение и замок мыши", ActionCategories.System, "🔓", Array.Empty<ActionParamDef>()),
     };
 
@@ -74,6 +79,16 @@ public sealed class ScreenActionHandler : IActionHandler
                 if (Pick(monitors, parameters) is not { } m) return Done(false, "Нет монитора с таким номером");
                 return Done(_monitors.SetDim(m.Id, m.Dim >= 100 ? 0 : 100), "Не удалось затемнить монитор");
             }
+
+            case "monitor.brightness_step":
+            {
+                var step = parameters.TryGetValue("step", out var raw) && int.TryParse(raw, out var n) ? n : 10;
+                var target = parameters.TryGetValue("target", out var t) ? t : "all";
+                return Done(_monitors.AdjustBrightness(step, target) is not null, "Монитор не поддерживает регулировку яркости");
+            }
+
+            case "monitor.image_preset":
+                return Done(parameters.TryGetValue("preset", out var presetName) && _monitors.ApplyImagePreset(presetName) is not null, "Нет такого пресета изображения");
 
             case "monitor.release":
                 _monitors.ReleaseScreenTools();

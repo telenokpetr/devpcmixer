@@ -116,6 +116,8 @@ export interface MonitorsMsg {
   appMonitors?: Record<string, string>
   /** Приложения, для которых мышь запирается на их мониторе, пока они активны */
   appMouseLock?: string[]
+  imagePresets?: { id: string; name: string }[]
+  linkBrightness?: boolean
 }
 
 export interface ActionParamDef {

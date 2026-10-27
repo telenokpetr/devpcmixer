@@ -116,6 +116,8 @@ export class PanelClient {
   appMouseLock = $state.raw<string[]>([])
   monitorsNotice = $state.raw<MonitorsNotice | null>(null)
   displayProfiles = $state.raw<DisplayProfile[]>([])
+  imagePresets = $state.raw<{ id: string; name: string }[]>([])
+  linkBrightness = $state(false)
   activeDisplayProfileId = $state.raw<string | null>(null)
   currentTopology = $state.raw<string | null>(null)
   private monitorTimers = new Map<string, { timer: number; pending: number | null }>()
@@ -524,6 +526,11 @@ export class PanelClient {
     this.send({ type: 'apply_display_profile', profileId })
   }
 
+  saveImagePreset(name: string) { this.send({ type: 'monitor_preset_save', name } as never) }
+  applyImagePreset(id: string) { this.send({ type: 'monitor_preset_apply', id } as never) }
+  deleteImagePreset(id: string) { this.send({ type: 'monitor_preset_delete', id } as never) }
+  setLinkBrightness(enabled: boolean) { this.linkBrightness = enabled; this.send({ type: 'monitor_link', enabled } as never) }
+
   deleteDisplayProfile(profileId: string) {
     this.send({ type: 'delete_display_profile', profileId })
   }
@@ -736,6 +743,8 @@ export class PanelClient {
       case 'monitors':
         this.monitors = msg.monitors
         this.displayProfiles = msg.profiles
+        this.imagePresets = msg.imagePresets ?? []
+        this.linkBrightness = !!msg.linkBrightness
         this.activeDisplayProfileId = msg.activeProfileId ?? null
         this.currentTopology = msg.currentTopology ?? null
         this.monitorsNotice = msg.notice ?? null

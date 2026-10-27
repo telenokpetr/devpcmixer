@@ -65,6 +65,27 @@ public sealed class MonitorsConfig
 
     /// <summary>Приложения, для которых мышь запирается на их мониторе, пока они активны (на переднем плане).</summary>
     public List<string> AppMouseLock { get; set; } = new();
+
+    /// <summary>Связать яркость: изменение на одном мониторе применяется ко всем, которые её поддерживают.</summary>
+    public bool LinkBrightness { get; set; }
+
+    /// <summary>Пресеты изображения: яркость, контраст и вход каждого монитора («день», «ночь», «кино»).</summary>
+    public List<ImagePresetConfig> ImagePresets { get; set; } = new();
+}
+
+public sealed class ImagePresetConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Пресет";
+    /// <summary>Настройки по идентификатору монитора.</summary>
+    public Dictionary<string, MonitorImageConfig> Monitors { get; set; } = new();
+}
+
+public sealed class MonitorImageConfig
+{
+    public int? Brightness { get; set; }
+    public int? Contrast { get; set; }
+    public int? Input { get; set; }
 }
 
 public sealed class DisplayProfileConfig

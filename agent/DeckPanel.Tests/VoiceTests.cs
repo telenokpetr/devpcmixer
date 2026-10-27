@@ -221,4 +221,54 @@ public class VoiceTests
         Assert.Equal("Будильники удалены", (await voice.ExecuteAsync("отмени будильники")).Reply);
         Assert.Empty(storage);
     }
+
+    [Theory]
+    [InlineData("яркость пятьдесят", VoiceIntentKind.Brightness, 50, "all")]
+    [InlineData("яркость монитора 30", VoiceIntentKind.Brightness, 30, "all")]
+    [InlineData("яркость основного монитора семьдесят", VoiceIntentKind.Brightness, 70, "primary")]
+    [InlineData("яркость второго монитора 20", VoiceIntentKind.Brightness, 20, "secondary")]
+    [InlineData("ярче", VoiceIntentKind.BrightnessStep, 10, "all")]
+    [InlineData("чуть ярче", VoiceIntentKind.BrightnessStep, 5, "all")]
+    [InlineData("темнее", VoiceIntentKind.BrightnessStep, -10, "all")]
+    [InlineData("сделай темнее основной монитор на двадцать", VoiceIntentKind.BrightnessStep, -20, "primary")]
+    [InlineData("убавь яркость", VoiceIntentKind.BrightnessStep, -10, "all")]
+    [InlineData("контраст шестьдесят", VoiceIntentKind.Contrast, 60, "all")]
+    public void Monitor_brightness_and_contrast(string phrase, VoiceIntentKind kind, int value, string target)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(kind, intent.Kind);
+        Assert.Equal(value, intent.Value);
+        Assert.Equal(target, intent.Text);
+    }
+
+    [Theory]
+    [InlineData("переключи вход на HDMI", "hdmi", 0)]
+    [InlineData("переключи вход на эйчдиэмай два", "hdmi", 2)]
+    [InlineData("вход дисплей порт", "displayport", 0)]
+    [InlineData("смени вход на vga", "vga", 0)]
+    public void Monitor_input_phrases(string phrase, string kind, int number)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(VoiceIntentKind.MonitorInput, intent.Kind);
+        Assert.Equal(kind, intent.Text);
+        Assert.Equal(number, intent.Value);
+    }
+
+    [Theory]
+    [InlineData("режим кино", "кино")]
+    [InlineData("включи режим ночь", "ночь")]
+    [InlineData("пресет день", "день")]
+    public void Image_preset_phrases(string phrase, string name)
+    {
+        var intent = VoiceCommands.Parse(phrase);
+        Assert.Equal(VoiceIntentKind.ImagePreset, intent.Kind);
+        Assert.Equal(name, intent.Text);
+    }
+
+    [Theory]
+    [InlineData("режим экранов расширение", VoiceIntentKind.Topology)]
+    [InlineData("громкость игры тридцать", VoiceIntentKind.SetVolume)]
+    [InlineData("убавь звук", VoiceIntentKind.Quieter)]
+    [InlineData("тише", VoiceIntentKind.Quieter)]
+    public void Monitor_words_do_not_steal_other_commands(string phrase, VoiceIntentKind kind) => Assert.Equal(kind, VoiceCommands.Parse(phrase).Kind);
 }

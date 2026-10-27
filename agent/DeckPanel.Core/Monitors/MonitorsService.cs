@@ -335,7 +335,109 @@ public sealed class MonitorsService : IDisposable
     }
 
     /// <summary>Яркость в процентах. false, если монитор неизвестен или не поддерживает регулировку по DDC/CI.</summary>
-    public bool SetBrightness(string monitorId, int value) => QueueDdc(monitorId, value, MonitorCapabilities.Brightness);
+    public bool SetBrightness(string monitorId, int value)
+    {
+        if (!QueueDdc(monitorId, value, MonitorCapabilities.Brightness)) return false;
+        // «Связать яркость»: остальные мониторы получают то же значение
+        bool link;
+        List<string> others;
+        lock (_sync)
+        {
+            link = _cfg.LinkBrightness;
+            others = link ? _monitors.Where(m => m.Id != monitorId && m.SupportedCapabilities.Contains(MonitorCapabilities.Brightness)).Select(m => m.Id).ToList() : new();
+        }
+        foreach (var id in others) QueueDdc(id, value, MonitorCapabilities.Brightness);
+        return true;
+    }
+
+    public void SetLinkBrightness(bool enabled)
+    {
+        lock (_sync) { if (_cfg.LinkBrightness == enabled) return; _cfg.LinkBrightness = enabled; _persist(); }
+        Raise();
+    }
+
+    /// <summary>Сдвигает яркость на delta процентов. target: all, primary, secondary (все, кроме основного). Возвращает новую яркость или null.</summary>
+    public int? AdjustBrightness(int delta, string target = "all")
+    {
+        List<(string Id, int Value)> work;
+        lock (_sync)
+        {
+            work = _monitors
+                .Where(m => m.SupportedCapabilities.Contains(MonitorCapabilities.Brightness) && m.Brightness is not null)
+                .Where(m => target switch { "primary" => m.IsPrimary, "secondary" => !m.IsPrimary, _ => true })
+                .Select(m => (m.Id, Math.Clamp(m.Brightness!.Value + delta, 0, 100))).ToList();
+        }
+        if (work.Count == 0) return null;
+        foreach (var (id, value) in work) QueueDdc(id, value, MonitorCapabilities.Brightness);
+        return work[0].Value;
+    }
+
+    /// <summary>Задаёт яркость или контраст всем подходящим мониторам (target: all, primary, secondary). Возвращает число затронутых мониторов.</summary>
+    public int SetImage(string capability, int value, string target = "all")
+    {
+        List<string> ids;
+        lock (_sync)
+        {
+            ids = _monitors.Where(m => m.SupportedCapabilities.Contains(capability))
+                .Where(m => target switch { "primary" => m.IsPrimary, "secondary" => !m.IsPrimary, _ => true }).Select(m => m.Id).ToList();
+        }
+        foreach (var id in ids) QueueDdc(id, value, capability);
+        return ids.Count;
+    }
+
+    // ----- пресеты изображения -----
+
+    public bool SaveImagePreset(string name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) return false;
+        if (name.Length > 40) name = name[..40];
+        lock (_sync)
+        {
+            var settings = new Dictionary<string, MonitorImageConfig>();
+            foreach (var m in _monitors.Where(m => m.Brightness is not null || m.Contrast is not null || m.ActiveInput is not null))
+                settings[m.Id] = new MonitorImageConfig { Brightness = m.Brightness, Contrast = m.Contrast, Input = m.ActiveInput };
+            if (settings.Count == 0) return false;
+            var existing = _cfg.ImagePresets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
+            if (existing is not null) existing.Monitors = settings;
+            else _cfg.ImagePresets.Add(new ImagePresetConfig { Name = name, Monitors = settings });
+            _persist();
+        }
+        Raise();
+        return true;
+    }
+
+    /// <summary>Применяет пресет по идентификатору или названию (достаточно части названия). Возвращает название применённого пресета или null.</summary>
+    public string? ApplyImagePreset(string idOrName)
+    {
+        ImagePresetConfig? preset;
+        lock (_sync)
+        {
+            var key = (idOrName ?? "").Trim();
+            preset = _cfg.ImagePresets.FirstOrDefault(p => p.Id == key)
+                ?? _cfg.ImagePresets.FirstOrDefault(p => string.Equals(p.Name, key, StringComparison.CurrentCultureIgnoreCase))
+                ?? _cfg.ImagePresets.FirstOrDefault(p => key.Length > 1 && p.Name.Contains(key, StringComparison.CurrentCultureIgnoreCase));
+        }
+        if (preset is null) return null;
+        foreach (var (id, s) in preset.Monitors)
+        {
+            if (s.Brightness is { } b) QueueDdc(id, b, MonitorCapabilities.Brightness);
+            if (s.Contrast is { } c) QueueDdc(id, c, MonitorCapabilities.Contrast);
+            if (s.Input is { } i) SetInput(id, i);
+        }
+        return preset.Name;
+    }
+
+    public bool DeleteImagePreset(string id)
+    {
+        lock (_sync)
+        {
+            if (_cfg.ImagePresets.RemoveAll(p => p.Id == id) == 0) return false;
+            _persist();
+        }
+        Raise();
+        return true;
+    }
 
     public bool SetContrast(string monitorId, int value) => QueueDdc(monitorId, value, MonitorCapabilities.Contrast);
 
@@ -470,7 +572,8 @@ public sealed class MonitorsService : IDisposable
             var profiles = _cfg.Profiles.Select(p => new DisplayProfile(p.Id, p.Name, p.Topology, p.EncodedConfig)).ToList();
             var monitors = _monitors.Select(m => m with { Dim = _dim.GetValueOrDefault(m.Id), CursorLocked = m.Id == _lockedId }).ToList();
             return new MonitorsState(monitors, profiles, _cfg.ActiveProfileId, _currentTopology, _notice,
-                new Dictionary<string, string>(_cfg.AppMonitors), _cfg.AppMouseLock.ToList());
+                new Dictionary<string, string>(_cfg.AppMonitors), _cfg.AppMouseLock.ToList(),
+                _cfg.ImagePresets.Select(p => new ImagePreset(p.Id, p.Name)).ToList(), _cfg.LinkBrightness);
         }
     }
 

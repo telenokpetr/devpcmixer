@@ -751,6 +751,23 @@ public sealed partial class WsHub
                     break;
                 }
 
+                case "monitor_preset_save":
+                    if (root.TryGetProperty("name", out var presetName) && presetName.ValueKind == JsonValueKind.String && !_monitors.SaveImagePreset(presetName.GetString() ?? ""))
+                        await s.SendAsync(new ErrorMessage("bad_request", "Нечего сохранять: нет мониторов с регулировкой яркости, контраста или входа", id), ct);
+                    break;
+
+                case "monitor_preset_apply":
+                    if (root.TryGetProperty("id", out var applyId) && applyId.ValueKind == JsonValueKind.String) _monitors.ApplyImagePreset(applyId.GetString() ?? "");
+                    break;
+
+                case "monitor_preset_delete":
+                    if (root.TryGetProperty("id", out var deleteId) && deleteId.ValueKind == JsonValueKind.String) _monitors.DeleteImagePreset(deleteId.GetString() ?? "");
+                    break;
+
+                case "monitor_link":
+                    if (root.TryGetProperty("enabled", out var linkValue) && linkValue.ValueKind is JsonValueKind.True or JsonValueKind.False) _monitors.SetLinkBrightness(linkValue.GetBoolean());
+                    break;
+
                 case "alert_ack":                                  // планшет: коснулись баннера или знака
                     _alerts.Acknowledge();
                     break;

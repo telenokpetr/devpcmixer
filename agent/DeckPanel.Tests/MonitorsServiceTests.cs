@@ -539,4 +539,68 @@ public class MonitorsServiceTests
         rig.Dispose();
         Assert.True(rig.Backend.Disposed);
     }
+
+    // ------------------------------------------------------------ связанная яркость и пресеты изображения
+
+    [Fact]
+    public void Linked_brightness_changes_every_monitor_that_supports_it()
+    {
+        using var rig = new Rig(withDefaults: false);
+        rig.Backend.Monitors.Add(Ddc("A", "Dell", brightness: 40, contrast: 75));
+        rig.Backend.Monitors.Add(Ddc("C", "LG", brightness: 20, contrast: 50));
+        rig.Backend.Monitors.Add(NoDdc("B", "TV"));
+        rig.Service.RequestRefresh(true);
+        rig.Tick(Refresh);
+
+        rig.Service.SetBrightness("A", 60);
+        Assert.Equal(60, rig.Monitor("A").Brightness);
+        Assert.Equal(20, rig.Monitor("C").Brightness);                 // без связи второй монитор не трогается
+
+        rig.Service.SetLinkBrightness(true);
+        Assert.True(rig.Service.GetState().LinkBrightness);
+        rig.Service.SetBrightness("A", 70);
+        Assert.Equal(70, rig.Monitor("C").Brightness);
+        Assert.Null(rig.Monitor("B").Brightness);
+    }
+
+    [Fact]
+    public void Image_presets_store_and_restore_brightness_contrast_and_input()
+    {
+        using var rig = new Rig();
+        Assert.True(rig.Service.SaveImagePreset("Ночь"));
+        rig.Service.SetBrightness("A", 90);
+        rig.Service.SetContrast("A", 10);
+        Assert.Equal(90, rig.Monitor("A").Brightness);
+
+        Assert.Equal("Ночь", rig.Service.ApplyImagePreset("ночь"));            // регистр не важен
+        Assert.Equal(40, rig.Monitor("A").Brightness);
+        Assert.Equal(75, rig.Monitor("A").Contrast);
+
+        rig.Service.SetBrightness("A", 55);
+        Assert.True(rig.Service.SaveImagePreset("ночь"));                        // то же имя обновляет пресет, а не плодит копии
+        Assert.Single(rig.Service.GetState().ImagePresets!);
+        Assert.Equal("Ночь", rig.Service.ApplyImagePreset("ноч"));               // достаточно части названия
+        Assert.Null(rig.Service.ApplyImagePreset("кино"));
+
+        var id = rig.Service.GetState().ImagePresets![0].Id;
+        Assert.True(rig.Service.DeleteImagePreset(id));
+        Assert.Empty(rig.Service.GetState().ImagePresets!);
+    }
+
+    [Fact]
+    public void Brightness_steps_clamp_and_target_the_chosen_monitors()
+    {
+        using var rig = new Rig(withDefaults: false);
+        rig.Backend.Monitors.Add(Ddc("A", "Dell", brightness: 95, contrast: 75) with { IsPrimary = true });
+        rig.Backend.Monitors.Add(Ddc("C", "LG", brightness: 20, contrast: 50));
+        rig.Service.RequestRefresh(true);
+        rig.Tick(Refresh);
+
+        Assert.Equal(100, rig.Service.AdjustBrightness(10, "primary"));
+        Assert.Equal(20, rig.Monitor("C").Brightness);
+        Assert.Equal(10, rig.Service.AdjustBrightness(-10, "secondary"));
+        Assert.Equal(1, rig.Service.SetImage(MonitorCapabilities.Contrast, 33, "primary"));
+        Assert.Equal(33, rig.Monitor("A").Contrast);
+        Assert.Equal(2, rig.Service.SetImage(MonitorCapabilities.Brightness, 50));
+    }
 }

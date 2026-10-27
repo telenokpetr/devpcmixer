@@ -18,11 +18,13 @@ public sealed class VoiceExecutor
     private readonly DeckPanel.Core.Alerts.AlertService? _alerts;
     private readonly DeckPanel.Core.Schedule.ScheduleService? _schedule;
     private readonly Func<DateTime> _now;
+    private readonly DeckPanel.Core.Monitors.MonitorsService? _monitors;
 
     public VoiceExecutor(AgentState state, MixerService mixer, ActionsService actions,
         DeckPanel.Core.Metrics.MetricsService? metrics = null, DeckPanel.Core.Weather.WeatherService? weather = null,
-        DeckPanel.Core.Alerts.AlertService? alerts = null, DeckPanel.Core.Schedule.ScheduleService? schedule = null, Func<DateTime>? now = null)
+        DeckPanel.Core.Alerts.AlertService? alerts = null, DeckPanel.Core.Schedule.ScheduleService? schedule = null, Func<DateTime>? now = null, DeckPanel.Core.Monitors.MonitorsService? monitors = null)
     {
+        _monitors = monitors;
         _alerts = alerts;
         _schedule = schedule;
         _now = now ?? (() => DateTime.Now);
@@ -118,6 +120,50 @@ public sealed class VoiceExecutor
 
             case VoiceIntentKind.MediaPrev:
                 return await Action("media.prev", "Предыдущий трек", ct);
+
+            case VoiceIntentKind.Brightness:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var n = _monitors.SetImage(DeckPanel.Core.Monitors.MonitorCapabilities.Brightness, intent.Value, intent.Text ?? "all");
+                return n == 0 ? new VoiceResult(false, "Монитор не поддерживает регулировку яркости") : new VoiceResult(true, $"Яркость {intent.Value} {Plural(intent.Value, "процент", "процента", "процентов")}");
+            }
+
+            case VoiceIntentKind.BrightnessStep:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var level = _monitors.AdjustBrightness(intent.Value, intent.Text ?? "all");
+                return level is null ? new VoiceResult(false, "Монитор не поддерживает регулировку яркости") : new VoiceResult(true, $"Яркость {level} {Plural(level.Value, "процент", "процента", "процентов")}");
+            }
+
+            case VoiceIntentKind.Contrast:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var n = _monitors.SetImage(DeckPanel.Core.Monitors.MonitorCapabilities.Contrast, intent.Value, intent.Text ?? "all");
+                return n == 0 ? new VoiceResult(false, "Монитор не поддерживает регулировку контраста") : new VoiceResult(true, $"Контраст {intent.Value}");
+            }
+
+            case VoiceIntentKind.MonitorInput:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var keyword = intent.Text switch { "hdmi" => "HDMI", "displayport" => "DisplayPort", "dvi" => "DVI", "vga" => "VGA", _ => "USB" };
+                var switched = 0;
+                string? title = null;
+                foreach (var m in _monitors.GetState().Monitors.Where(m => m.SupportedCapabilities.Contains(DeckPanel.Core.Monitors.MonitorCapabilities.Input)))
+                {
+                    var matches = m.Inputs.Where(i => i.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var chosen = (intent.Value > 0 ? matches.FirstOrDefault(i => i.Name.Contains(intent.Value.ToString())) : null) ?? matches.FirstOrDefault();
+                    if (chosen is null || !_monitors.SetInput(m.Id, chosen.Code)) continue;
+                    switched++; title ??= chosen.Name;
+                }
+                return switched == 0 ? new VoiceResult(false, "Не нашёл такой вход") : new VoiceResult(true, $"Вход {title}");
+            }
+
+            case VoiceIntentKind.ImagePreset:
+            {
+                if (_monitors is null) return new VoiceResult(false, "Мониторы недоступны");
+                var applied = _monitors.ApplyImagePreset(intent.Text ?? "");
+                return applied is null ? new VoiceResult(false, "Нет такого режима изображения") : new VoiceResult(true, $"Режим {applied}");
+            }
 
             case VoiceIntentKind.ScheduleAdd:
             {
